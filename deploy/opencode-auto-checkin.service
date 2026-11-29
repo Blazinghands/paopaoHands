@@ -1,0 +1,22 @@
+[Unit]
+Description=OpenCode Auto Checkin Engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opencode-checkin
+Group=opencode-checkin
+WorkingDirectory=/opt/opencode-auto-checkin
+Environment=NODE_ENV=production
+Environment=OAC_DATA_DIR=/opt/opencode-auto-checkin/data
+Environment=OAC_PORT=8787
+Environment=OAC_AUTH_TOKEN=CHANGE_ME
+Environment=OAC_TIMEZONE=Asia/Shanghai
+Environment=CHROMIUM_PATH=/usr/bin/chromium
+ExecStart=/usr/bin/node packages/server/dist/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

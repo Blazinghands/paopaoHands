@@ -1,0 +1,72 @@
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Quiet Console — quiet blue-grey console. Only colour changes with theme; all
+   spacing, type, radii and motion tokens stay fixed across themes. */
+:root {
+  color-scheme: light;
+
+  --bg: #FFFFFF;
+  --surface: #F5F5F5;
+  --border: #EFEFEF;
+  --text-primary: #1D1E20;
+  --text-secondary: #6B7078;
+  --accent: #3B5CCC;
+  --accent-ink: #FFFFFF;
+  --focus: #3B5CCC;
+  --success: #1F7A46;
+  --warning: #8A6A1F;
+  --danger: #B4343E;
+  --overlay: rgba(0, 0, 0, 0.32);
+  --hover: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  --pressed: color-mix(in srgb, var(--text-primary) 8%, transparent);
+
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+
+  --font-body-sm: 14px;
+  --font-body: 16px;
+  --font-section: 18px;
+  --font-title: 24px;
+  --font-display: 40px;
+
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-24: 24px;
+  --radius-32: 32px;
+
+  --duration: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --font-sans: "Geist", "PingFang SC", "HarmonyOS Sans", "Noto Sans SC", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #121314;
+  --surface: #1C1D1F;
+  --border: #242628;
+  --text-primary: #F2F3F3;
+  --text-secondary: #9A9DA4;
+  --accent: #8095E6;
+  --accent-ink: #0E1014;
+  --focus: #8095E6;
+  --success: #4CC38A;
+  --warning: #D4B36A;
+  --danger: #E08A92;
+  --hover: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  --pressed: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}

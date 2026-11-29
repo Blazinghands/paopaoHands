@@ -1,0 +1,539 @@
+import { asString, safeScriptId } from "./utils"
+import type {
+  AppSettings,
+  BatchRunInput,
+  BatchRunResult,
+  CleanupResult,
+  CreateScriptInput,
+  CreateScriptResult,
+  CreateTaskInput,
+  CronPreview,
+  DailyStat,
+  FieldDescriptor,
+  GeneratedScript,
+  Health,
+  ParamsSchemaLike,
+  RunRecord,
+  ScriptDescriptor,
+  ScriptStat,
+  SecretInput,
+  SecretMeta,
+  SettingsPatch,
+  StatsSummary,
+  Task,
+  TrialInput,
+  TrialResult,
+  UpdateScriptInput,
+  UpdateTaskInput
+} from "./types"
+
+export class ApiError extends Error {
+  readonly status: number | undefined
+
+  constructor(message: string, status?: number) {
+    super(message)
+    this.name = "ApiError"
+    this.status = status
+  }
+}
+
+const TOKEN_KEY = "oac.token"
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "")
+
+function withBase(path: string): string {
+  return BASE + path
+}
+
+const API = {
+  health: "/api/health",
+  scripts: "/api/scripts",
+  script: (id: string) => "/api/scripts/" + encodeURIComponent(id),
+  trial: (id: string) => "/api/scripts/" + encodeURIComponent(id) + "/trial",
+  aiGenerate: "/api/ai/generate",
+  cronPreview: "/api/cron/preview",
+  tasks: "/api/tasks",
+  task: (id: string) => "/api/tasks/" + encodeURIComponent(id),
+  taskRun: (id: string) => "/api/tasks/" + encodeURIComponent(id) + "/run",
+  taskToggle: (id: string) => "/api/tasks/" + encodeURIComponent(id) + "/toggle",
+  batchRun: "/api/tasks/batch-run",
+  runs: "/api/runs",
+  run: (id: string) => "/api/runs/" + encodeURIComponent(id),
+  stats: "/api/stats",
+  runsCleanup: "/api/runs/cleanup",
+  secrets: "/api/secrets",
+  secret: (id: string) => "/api/secrets/" + encodeURIComponent(id),
+  settings: "/api/settings",
+  events: "/api/events"
+} as const
+
+export function readToken(): string {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+export function writeToken(token: string): void {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token)
+    else window.localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* 存储不可用时静默降级 */
+  }
+}
+
+export function captureTokenFromUrl(): void {
+  try {
+    const value = new URLSearchParams(window.location.search).get("token")
+    if (value) writeToken(value)
+  } catch {
+    /* 忽略异常 URL */
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set("Accept", "application/json")
+  const token = readToken()
+  if (token) headers.set("Authorization", "Bearer " + token)
+  if (init.body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
+
+  let response: Response
+  try {
+    response = await fetch(withBase(path), { ...init, headers })
+  } catch {
+    throw new ApiError("无法连接到服务，请检查服务地址和连接设置后重试")
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new ApiError("连接未授权，请在连接设置中更新令牌后重试", response.status)
+    }
+    throw new ApiError("操作未完成，请重试；若持续失败请检查连接设置", response.status)
+  }
+
+  if (response.status === 204) return undefined as T
+
+  try {
+    return (await response.json()) as T
+  } catch {
+    throw new ApiError("服务返回异常，请稍后重试")
+  }
+}
+
+function jsonBody(value: unknown): string {
+  return JSON.stringify(value)
+}
+
+/** 新增接口可能落在不同路径；404 时尝试候选路径，其他错误立即抛出。 */
+async function requestFirst<T>(paths: readonly string[], init: RequestInit): Promise<T> {
+  let last: unknown
+  for (const path of paths) {
+    try {
+      return await request<T>(path, init)
+    } catch (cause) {
+      last = cause
+      if (!(cause instanceof ApiError) || cause.status !== 404) throw cause
+    }
+  }
+  throw last
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+  return value as Record<string, unknown>
+}
+
+function finiteNumber(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0
+}
+
+function optionalString(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value
+  return undefined
+}
+
+function stringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.map((item) => asString(item)).filter(Boolean)
+}
+
+function fieldArray(value: unknown): FieldDescriptor[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const fields: FieldDescriptor[] = []
+  for (const item of value) {
+    const record = asRecord(item)
+    const key = asString(record.key ?? record.name)
+    const label = asString(record.label ?? record.title ?? key)
+    if (!key) continue
+    const type = record.type
+    const allowed = type === "boolean" || type === "number" || type === "password" || type === "select" ? type : "text"
+    const options = Array.isArray(record.options) ? stringArray(record.options) : undefined
+    fields.push({
+      key,
+      label,
+      type: allowed,
+      ...(record.required === true ? { required: true } : {}),
+      ...(options && options.length > 0 ? { options } : {}),
+      ...(optionalString(record.placeholder) ? { placeholder: optionalString(record.placeholder) } : {}),
+      ...(optionalString(record.help ?? record.description) ? { help: optionalString(record.help ?? record.description) } : {})
+    })
+  }
+  return fields
+}
+
+function normalizeScript(raw: unknown): ScriptDescriptor {
+  const record = asRecord(raw)
+  const params = fieldArray(record.params ?? (Array.isArray(record.paramsSchema) ? record.paramsSchema : undefined))
+  const paramsSchemaRecord = asRecord(record.paramsSchema)
+  const paramsSchema = Object.keys(paramsSchemaRecord).length > 0
+    ? (paramsSchemaRecord as unknown as ParamsSchemaLike)
+    : undefined
+  return {
+    id: asString(record.id),
+    name: asString(record.name ?? record.title) || "未命名脚本",
+    mode: record.mode === "browser" ? "browser" : "http",
+    summary: asString(record.summary ?? record.description),
+    credentials: fieldArray(record.credentials) ?? [],
+    params: params ?? [],
+    ...(optionalString(record.description) ? { description: optionalString(record.description) } : {}),
+    ...(paramsSchema ? { paramsSchema } : {}),
+    ...(record.builtin === true ? { builtin: true } : {}),
+    ...(optionalString(record.code) ? { code: optionalString(record.code) } : {}),
+    ...(optionalString(record.source) ? { source: optionalString(record.source) } : {}),
+    ...(typeof record.usageCount === "number" ? { usageCount: record.usageCount } : {})
+  }
+}
+
+function normalizeGenerated(raw: unknown): GeneratedScript {
+  const root = asRecord(raw)
+  const source = asRecord(root.script ?? root.generated ?? root)
+  const name = asString(source.name ?? source.title)
+  const paramsSchema = asRecord(source.paramsSchema)
+  return {
+    name,
+    scriptId: asString(source.scriptId ?? source.id) || safeScriptId(name),
+    mode: source.mode === "browser" ? "browser" : "http",
+    code: asString(source.code ?? source.source ?? contentOf(source)),
+    ...(optionalString(source.description) ? { description: optionalString(source.description) } : {}),
+    ...(optionalString(source.summary) ? { summary: optionalString(source.summary) } : {}),
+    ...(fieldArray(source.params ?? source.fields) ? { params: fieldArray(source.params ?? source.fields) } : {}),
+    ...(Object.keys(paramsSchema).length > 0 ? { paramsSchema: paramsSchema as unknown as ParamsSchemaLike } : {}),
+    ...(fieldArray(source.credentials) ? { credentials: fieldArray(source.credentials) } : {}),
+    ...(optionalString(source.cron) ? { cron: optionalString(source.cron) } : {})
+  }
+}
+
+function contentOf(source: Record<string, unknown>): unknown {
+  return source.content
+}
+
+function normalizeScriptResult(raw: unknown): CreateScriptResult {
+  const root = asRecord(raw)
+  return {
+    ok: true,
+    descriptor: normalizeScript(root.descriptor ?? root.script ?? root)
+  }
+}
+
+function normalizeTrial(raw: unknown): TrialResult {
+  const record = asRecord(raw)
+  const status = record.status
+  const resolved = status === "success" || status === "already" || status === "failed" || status === "queued"
+    ? status
+    : "success"
+  return {
+    status: resolved,
+    message: asString(record.message ?? record.summary),
+    logs: asString(record.logs ?? record.output ?? record.result)
+  }
+}
+
+function normalizeCronPreview(raw: unknown): CronPreview {
+  const record = asRecord(raw)
+  const source = Array.isArray(raw) ? raw : (record.times ?? record.previews ?? record.result)
+  return { times: stringArray(source) }
+}
+
+function normalizeDaily(raw: unknown): DailyStat[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((item) => {
+    const record = asRecord(item)
+    return {
+      date: asString(record.date),
+      total: finiteNumber(record.total),
+      success: finiteNumber(record.success),
+      failed: finiteNumber(record.failed)
+    }
+  }).filter((day) => Boolean(day.date))
+}
+
+function normalizeScriptStat(raw: unknown): ScriptStat[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((item) => {
+    const record = asRecord(item)
+    return {
+      scriptId: asString(record.scriptId ?? record.id),
+      scriptName: asString(record.scriptName ?? record.name) || "未命名脚本",
+      total: finiteNumber(record.total),
+      success: finiteNumber(record.success),
+      failed: finiteNumber(record.failed),
+      already: finiteNumber(record.already),
+      successRate: finiteNumber(record.successRate),
+      completionRate: finiteNumber(record.completionRate)
+    }
+  })
+}
+
+function normalizeStats(raw: unknown): StatsSummary {
+  const record = asRecord(raw)
+  return {
+    totalRuns: finiteNumber(record.totalRuns),
+    successRuns: finiteNumber(record.successRuns),
+    failedRuns: finiteNumber(record.failedRuns),
+    alreadyRuns: finiteNumber(record.alreadyRuns),
+    successRate: finiteNumber(record.successRate),
+    completionRate: finiteNumber(record.completionRate),
+    todayRuns: finiteNumber(record.todayRuns),
+    todaySuccess: finiteNumber(record.todaySuccess),
+    byScript: normalizeScriptStat(record.byScript),
+    daily: normalizeDaily(record.daily),
+    retentionDays: finiteNumber(record.retentionDays),
+    oldestRunAt: optionalString(record.oldestRunAt) ?? null
+  }
+}
+
+function normalizeBatch(raw: unknown): BatchRunResult {
+  const record = asRecord(raw)
+  const source = Array.isArray(raw) ? raw : (record.queued ?? record.ids)
+  return { queued: stringArray(source) }
+}
+
+function normalizeSettings(raw: unknown): AppSettings {
+  const record = asRecord(raw)
+  const policy = record.notifyPolicy ?? record.notify
+  const theme = record.theme
+  return {
+    notifyPolicy: policy === "failure" ? "failure" : "always",
+    channels: asString(record.channels),
+    engineUrl: asString(record.engineUrl ?? record.baseUrl),
+    token: asString(record.token),
+    theme: theme === "light" || theme === "dark" || theme === "system" ? theme : "system"
+  }
+}
+
+function normalizeTask(raw: unknown): Task {
+  const record = asRecord(raw)
+  const params = asRecord(record.params)
+  return {
+    id: asString(record.id),
+    name: asString(record.name) || "未命名任务",
+    scriptId: asString(record.scriptId),
+    mode: record.mode === "browser" ? "browser" : "http",
+    cron: asString(record.cron) || "0 9 * * *",
+    timezone: asString(record.timezone) || "UTC",
+    enabled: record.enabled === true,
+    secretId: optionalString(record.secretId) ?? null,
+    params,
+    ...(optionalString(record.targetValue) ? { targetValue: optionalString(record.targetValue) } : {}),
+    ...(optionalString(record.targetKeyword) ? { targetKeyword: optionalString(record.targetKeyword) } : {}),
+    timeoutMs: typeof record.timeoutMs === "number" ? record.timeoutMs : 60000,
+    retries: typeof record.retries === "number" ? record.retries : 0,
+    ...(record.notify === "failure" || record.notify === "always" ? { notify: record.notify } : {}),
+    status: record.status === "running" || record.status === "success" || record.status === "failed"
+      ? record.status
+      : "idle",
+    lastRunAt: optionalString(record.lastRunAt) ?? null,
+    nextRunAt: optionalString(record.nextRunAt) ?? null,
+    lastMessage: optionalString(record.lastMessage) ?? null,
+    createdAt: asString(record.createdAt),
+    updatedAt: asString(record.updatedAt)
+  }
+}
+
+function normalizeRun(raw: unknown): RunRecord {
+  const record = asRecord(raw)
+  const status = record.status
+  return {
+    id: asString(record.id),
+    taskId: asString(record.taskId),
+    taskName: asString(record.taskName ?? record.name),
+    status: status === "success" || status === "already" || status === "failed" ? status : "failed",
+    message: asString(record.message),
+    startedAt: asString(record.startedAt),
+    finishedAt: asString(record.finishedAt),
+    durationMs: typeof record.durationMs === "number" ? record.durationMs : 0,
+    logs: asString(record.logs),
+    ...(optionalString(record.targetValue) ? { targetValue: optionalString(record.targetValue) } : {}),
+    ...(optionalString(record.targetKeyword) ? { targetKeyword: optionalString(record.targetKeyword) } : {}),
+    ...(optionalString(record.achievedValue) ? { achievedValue: optionalString(record.achievedValue) } : {}),
+    ...(typeof record.goalAchieved === "boolean" ? { goalAchieved: record.goalAchieved } : {})
+  }
+}
+
+function normalizeSecret(raw: unknown): SecretMeta {
+  const record = asRecord(raw)
+  return {
+    id: asString(record.id),
+    name: asString(record.name),
+    keys: stringArray(record.keys),
+    createdAt: asString(record.createdAt),
+    updatedAt: asString(record.updatedAt)
+  }
+}
+
+function normalizeArray<T>(raw: unknown, normalize: (item: unknown) => T): T[] {
+  return Array.isArray(raw) ? raw.map(normalize) : []
+}
+
+export const api = {
+  health: () => request<Health>(API.health),
+
+  scripts: () => request<unknown>(API.scripts).then((raw) => normalizeArray(raw, normalizeScript)),
+
+  listScripts: () => api.scripts(),
+
+  createScript: (input: CreateScriptInput) =>
+    request<unknown>(API.scripts, { method: "POST", body: jsonBody(input) }).then(normalizeScriptResult),
+
+  updateScript: (id: string, input: UpdateScriptInput) =>
+    request<unknown>(API.script(id), { method: "PATCH", body: jsonBody(input) }).then(normalizeScript),
+
+  trialScript: (id: string, input: TrialInput = {}) =>
+    requestFirst<unknown>([API.trial(id), "/api/trial/" + encodeURIComponent(id)], { method: "POST", body: jsonBody(input) })
+      .then(normalizeTrial),
+
+  deleteScript: (id: string) => request<void>(API.script(id), { method: "DELETE" }),
+
+  generateScript: (description: string, mode?: "http" | "browser") =>
+    request<unknown>(API.aiGenerate, {
+      method: "POST",
+      body: jsonBody({ description, ...(mode ? { mode } : {}) })
+    }).then(normalizeGenerated),
+
+  previewCron: (cron: string, timezone?: string, count = 3) =>
+    requestFirst<unknown>([API.cronPreview, "/api/preview/cron"], {
+      method: "POST",
+      body: jsonBody({ cron, ...(timezone ? { timezone } : {}), count })
+    }).then(normalizeCronPreview),
+
+  tasks: () => request<unknown>(API.tasks).then((raw) => normalizeArray(raw, normalizeTask)),
+
+  task: (id: string) => request<unknown>(API.task(id)).then(normalizeTask),
+
+  createTask: (input: CreateTaskInput) =>
+    request<unknown>(API.tasks, { method: "POST", body: jsonBody(input) }).then(normalizeTask),
+
+  updateTask: (id: string, input: UpdateTaskInput) =>
+    request<unknown>(API.task(id), { method: "PATCH", body: jsonBody(input) }).then(normalizeTask),
+
+  deleteTask: (id: string) =>
+    request<void>(API.task(id), { method: "DELETE" }),
+
+  runTask: (id: string) =>
+    request<unknown>(API.taskRun(id), { method: "POST" }).then((raw) => {
+      const record = asRecord(raw)
+      return {
+        runId: asString(record.runId),
+        taskId: asString(record.taskId) || id,
+        queued: record.queued !== false
+      }
+    }),
+
+  toggleTask: (id: string) =>
+    request<unknown>(API.taskToggle(id), { method: "POST" }).then(normalizeTask),
+
+  batchRun: (input: BatchRunInput = {}) =>
+    requestFirst<unknown>([API.batchRun, "/api/runs/batch", "/api/tasks/batch"], { method: "POST", body: jsonBody(input) })
+      .then(normalizeBatch),
+
+  runs: (taskId?: string, limit?: number) => {
+    const query = new URLSearchParams()
+    if (taskId) query.set("taskId", taskId)
+    if (limit !== undefined) query.set("limit", String(limit))
+    const suffix = query.toString()
+    return request<unknown>(suffix ? API.runs + "?" + suffix : API.runs)
+      .then((raw) => normalizeArray(raw, normalizeRun))
+  },
+
+  run: (id: string) => request<unknown>(API.run(id)).then(normalizeRun),
+
+  getStats: () => request<unknown>(API.stats).then(normalizeStats),
+
+  cleanupRuns: (): Promise<CleanupResult> =>
+    request<unknown>(API.runsCleanup, { method: "POST" }).then((raw) => {
+      const record = asRecord(raw)
+      return { deleted: finiteNumber(record.deleted ?? record.count) }
+    }),
+
+  secrets: () => request<unknown>(API.secrets).then((raw) => normalizeArray(raw, normalizeSecret)),
+
+  secret: (id: string) => request<unknown>(API.secret(id)).then(normalizeSecret),
+
+  createSecret: (input: SecretInput) =>
+    request<unknown>(API.secrets, { method: "POST", body: jsonBody(input) }).then(normalizeSecret),
+
+  updateSecret: (id: string, input: SecretInput) =>
+    request<unknown>(API.secret(id), { method: "PATCH", body: jsonBody(input) }).then(normalizeSecret),
+
+  deleteSecret: (id: string) =>
+    request<void>(API.secret(id), { method: "DELETE" }),
+
+  getSettings: () => request<unknown>(API.settings).then(normalizeSettings),
+
+  updateSettings: (patch: SettingsPatch) =>
+    request<unknown>(API.settings, { method: "PATCH", body: jsonBody(patch) }).then(normalizeSettings)
+}
+
+export type EventKind = "task.updated" | "run.started" | "run.finished" | "log"
+
+const EVENT_KINDS: readonly EventKind[] = ["task.updated", "run.started", "run.finished", "log"]
+
+/** SSE 只作为刷新信号，事件体由后续 REST 请求重新获取；onLive 报告连接状态。 */
+export function subscribeEvents(
+  onKind: (kind: EventKind) => void,
+  onLive?: (live: boolean) => void
+): () => void {
+  const token = readToken()
+  const url = withBase(token ? API.events + "?token=" + encodeURIComponent(token) : API.events)
+  let source: EventSource
+  try {
+    source = new EventSource(url)
+  } catch {
+    onLive?.(false)
+    return () => {}
+  }
+
+  const listeners: Array<() => void> = EVENT_KINDS.map(() => () => {})
+  EVENT_KINDS.forEach((kind, index) => {
+    const listener = () => onKind(kind)
+    listeners[index] = listener
+    source.addEventListener(kind, listener)
+  })
+  source.onopen = () => onLive?.(true)
+  source.onerror = () => onLive?.(false)
+
+  return () => {
+    EVENT_KINDS.forEach((kind, index) => {
+      const listener = listeners[index]
+      if (listener) source.removeEventListener(kind, listener)
+    })
+    source.close()
+  }
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : "操作未完成，请重试"
+}
+
+/** 独立导出的脚本相关助手，便于按需引用。 */
+export const listScripts = () => api.listScripts()
+export const createScript = (input: CreateScriptInput) => api.createScript(input)
+export const deleteScript = (id: string) => api.deleteScript(id)
+export const generateScript = (description: string, mode?: "http" | "browser") =>
+  api.generateScript(description, mode)
+export const getStats = (): Promise<StatsSummary> => api.getStats()
+export const cleanupRuns = (): Promise<CleanupResult> => api.cleanupRuns()

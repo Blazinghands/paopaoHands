@@ -1,0 +1,27 @@
+services:
+  auto-checkin:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: opencode-auto-checkin:local
+    container_name: opencode-auto-checkin
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      OAC_AUTH_TOKEN: ${OAC_AUTH_TOKEN:?请在 .env 中设置 OAC_AUTH_TOKEN}
+      OAC_TIMEZONE: ${OAC_TIMEZONE:-Asia/Shanghai}
+      OAC_CONCURRENCY: ${OAC_CONCURRENCY:-4}
+      OAC_WEBHOOK_URL: ${OAC_WEBHOOK_URL:-}
+      OAC_LLM_BASE_URL: ${OAC_LLM_BASE_URL:-}
+      OAC_LLM_API_KEY: ${OAC_LLM_API_KEY:-}
+      OAC_LLM_MODEL: ${OAC_LLM_MODEL:-}
+      OAC_LLM_SESSION_ID: ${OAC_LLM_SESSION_ID:-}
+    volumes:
+      - ./data:/app/data
+      - ./scripts:/app/data/scripts:rw
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health?token='+encodeURIComponent(process.env.OAC_AUTH_TOKEN||'')).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

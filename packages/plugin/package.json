@@ -1,0 +1,27 @@
+{
+  "name": "opencode-auto-checkin-plugin",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./rpc": "./dist/rpc.js",
+    "./gui-experimental": "./dist/gui.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@oac/shared": "*",
+    "@opencode/plugin": "latest",
+    "effect": "^4.1.0",
+    "solid-js": "^1.9.20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

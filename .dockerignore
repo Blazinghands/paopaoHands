@@ -1,0 +1,7 @@
+node_modules
+data
+**/*.tsbuildinfo
+packages/*/dist
+deploy/.env
+deploy/data
+.tmp-*
