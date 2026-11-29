@@ -1,4 +1,4 @@
-@import "./tokens.css";
+﻿@import "./tokens.css";
 
 /* ============================================================
    Quiet Console — base
@@ -1270,7 +1270,7 @@ svg {
 }
 
 .menu {
-  position: fixed;
+  position: absolute;
   z-index: 100;
   display: flex;
   flex-direction: column;

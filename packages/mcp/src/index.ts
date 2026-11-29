@@ -210,7 +210,7 @@ server.registerTool(
       enabled: z.boolean().optional(),
     }),
   },
-  async (args) => {
+  async (args: Record<string, unknown>) => {
     const task = await api("POST", "/api/tasks", args);
     return out(task);
   }
@@ -222,7 +222,7 @@ server.registerTool(
     description: "立即触发一次任务运行，返回运行 ID。",
     inputSchema: z.object({ taskId: z.string().min(1).describe("任务 ID") }),
   },
-  async ({ taskId }) => {
+  async ({ taskId }: { taskId: string }) => {
     const result = await api("POST", "/api/tasks/" + encode(taskId) + "/run");
     return out(result);
   }
@@ -234,7 +234,7 @@ server.registerTool(
     description: "启用或停用任务。",
     inputSchema: z.object({ taskId: z.string().min(1).describe("任务 ID") }),
   },
-  async ({ taskId }) => {
+  async ({ taskId }: { taskId: string }) => {
     const result = await api("POST", "/api/tasks/" + encode(taskId) + "/toggle");
     return out(result);
   }
@@ -246,7 +246,7 @@ server.registerTool(
     description: "删除任务（不可恢复）。",
     inputSchema: z.object({ taskId: z.string().min(1).describe("任务 ID") }),
   },
-  async ({ taskId }) => {
+  async ({ taskId }: { taskId: string }) => {
     await api("DELETE", "/api/tasks/" + encode(taskId));
     return out("任务已删除：" + taskId);
   }
@@ -262,7 +262,7 @@ server.registerTool(
       limit: z.number().optional().describe("按任务查询时的条数，默认 10"),
     }),
   },
-  async ({ taskId, runId, limit }) => {
+  async ({ taskId, runId, limit }: { taskId?: string; runId?: string; limit?: number }) => {
     if (runId) {
       const run = await api("GET", "/api/runs/" + encode(runId));
       return out(run);
@@ -292,7 +292,7 @@ server.registerTool(
       secretId: z.string().optional().describe("传入则更新已有凭证"),
     }),
   },
-  async ({ name, values, secretId }) => {
+  async ({ name, values, secretId }: { name: string; values: Record<string, string>; secretId?: string }) => {
     if (secretId) {
       const result = await api("PATCH", "/api/secrets/" + encode(secretId), { name, values });
       return out(result);
@@ -326,7 +326,7 @@ server.registerTool(
     description: "查看运行统计：总运行、成功率、今日运行与脚本表现。",
     inputSchema: z.object({ days: z.number().optional().describe("统计天数，默认 7") }),
   },
-  async ({ days }) => {
+  async ({ days }: { days?: number }) => {
     const stats = await api("GET", "/api/stats?days=" + encode(String(days || 7)));
     return out(stats);
   }
@@ -341,7 +341,7 @@ server.registerTool(
       count: z.number().optional().describe("预览次数，默认 5"),
     }),
   },
-  async ({ cron, count }) => {
+  async ({ cron, count }: { cron: string; count?: number }) => {
     const result = await api("POST", "/api/cron/preview", { cron, count: count || 5 });
     return out(result);
   }

@@ -5,6 +5,7 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/server/package.json packages/server/
 COPY packages/dashboard/package.json packages/dashboard/
 COPY packages/plugin/package.json packages/plugin/
+COPY packages/mcp/package.json packages/mcp/
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN find packages -name '*.tsbuildinfo' -delete && rm -rf packages/*/dist && npm run build
