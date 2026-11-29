@@ -17,6 +17,30 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 | `packages/plugin` | OpenCode 插件：对话式工具与命令，作为面板之外的补充入口 |
 | `packages/shared` | 共享类型与 API 路径常量 |
 
+## 界面预览
+
+以下截图使用模拟数据生成，不包含任何真实账号、令牌或凭证。
+
+### 总览
+
+![总览](docs/screenshots/01-overview.png)
+
+### 自动任务
+
+![自动任务](docs/screenshots/02-tasks.png)
+
+### 脚本库
+
+![脚本库](docs/screenshots/03-scripts.png)
+
+### 新建脚本
+
+![新建脚本](docs/screenshots/04-script-form.png)
+
+### 脚本详情
+
+![脚本详情](docs/screenshots/05-script-detail.png)
+
 ## 环境要求
 
 - Node.js >= 22.5（使用 `node:sqlite`）
