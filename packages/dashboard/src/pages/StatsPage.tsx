@@ -91,8 +91,8 @@ export function StatsPage({
               <span className="kpi-value kpi-value--display">{stats.totalRuns}</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">成功比例</span>
-              <span className="kpi-value"><Rate value={stats.successRate} /></span>
+              <span className="kpi-label">完成比例</span>
+              <span className="kpi-value"><Rate value={stats.completionRate} /></span>
             </div>
             <div className="kpi">
               <span className="kpi-label">今天运行</span>
@@ -130,8 +130,7 @@ export function StatsPage({
                       <th scope="col" className="cell-num">成功</th>
                       <th scope="col" className="cell-num">失败</th>
                       <th scope="col" className="cell-num">已完成</th>
-                      <th scope="col">完成度</th>
-                      <th scope="col" className="cell-num">成功率</th>
+                      <th scope="col">完成比例</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -150,7 +149,6 @@ export function StatsPage({
                             <span className="progress-pct"><Rate value={item.completionRate} /></span>
                           </div>
                         </td>
-                        <td className="cell-num"><Rate value={item.successRate} /></td>
                       </tr>
                     ))}
                   </tbody>
