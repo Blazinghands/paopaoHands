@@ -12,6 +12,10 @@ RUN find packages -name '*.tsbuildinfo' -delete && rm -rf packages/*/dist && npm
 
 FROM node:24-bookworm-slim
 WORKDIR /app
+# 浏览器模式需要 Chromium（站点反爬必须由真实浏览器执行 JS 挑战）
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends chromium fonts-liberation ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/packages/shared/package.json ./packages/shared/package.json

@@ -114,9 +114,15 @@ export class Runner {
   private async openBrowser(): Promise<BrowserSession> {
     const browser = await chromium.launch({
       headless: true,
-      executablePath: this.config.chromiumPath || undefined
+      executablePath: this.config.chromiumPath || undefined,
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"]
     })
-    const context = await browser.newContext()
+    // 用常规桌面 Chrome 指纹，避免站点把 HeadlessChrome 识别为爬虫。
+    const context = await browser.newContext({
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      locale: "zh-CN",
+      viewport: { width: 1366, height: 900 }
+    })
     const page = await context.newPage()
     return {
       browser,
