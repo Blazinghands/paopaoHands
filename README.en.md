@@ -29,55 +29,55 @@ These screenshots come from a local test instance. All data is simulated. The sa
 
 Today's results, failed-task warning, seven-day trend and recent results.
 
-![Overview](docs/screenshots/01-overview.png)
+![Overview](docs/screenshots/overview-2026-12.png)
 
 ### Tasks
 
 Task status, next run, latest result and quick actions.
 
-![Tasks](docs/screenshots/02-tasks.png)
+![Tasks](docs/screenshots/tasks-2026-12.png)
 
 ### New task
 
 A two-step wizard: pick a script, then fill in the task, parameters, credentials and schedule.
 
-![New task](docs/screenshots/03-task-wizard.png)
+![New task](docs/screenshots/task-wizard-2026-12.png)
 
 ### Script library
 
 Scripts are shown as cards. Open a card for parameters, credentials, sample parameters and source code.
 
-![Script library](docs/screenshots/04-scripts.png)
+![Script library](docs/screenshots/script-library-2026-12.png)
 
 ### Script detail
 
 Runtime parameters, required credentials and the source of a custom script.
 
-![Script detail](docs/screenshots/05-script-detail.png)
+![Script detail](docs/screenshots/script-detail-2026-12.png)
 
 ### Run history
 
 Filter by task and result. Open a run to see what it got, whether the goal was met, and the key steps.
 
-![Run history](docs/screenshots/06-runs.png)
+![Run history](docs/screenshots/run-history-2026-12.png)
 
 ### Execution stats
 
 Completion rate, success / already checked in / failure split, seven-day trend and per-script results.
 
-![Execution stats](docs/screenshots/07-stats.png)
+![Execution stats](docs/screenshots/execution-stats-2026-12.png)
 
 ### Credentials
 
 Credentials are shown as cards. Passwords and cookies are masked by default.
 
-![Credentials](docs/screenshots/08-secrets.png)
+![Credentials](docs/screenshots/credentials-2026-12.png)
 
 ### Credential detail
 
 Open a credential to see each field. The eye button reveals only that field, and you can copy or edit it.
 
-![Credential detail](docs/screenshots/09-secret-detail.png)
+![Credential detail](docs/screenshots/credential-detail-2026-12.png)
 
 ## Requirements
 
