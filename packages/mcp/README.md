@@ -31,8 +31,8 @@ npm run build -w paopao-hands-mcp
 | 变量 | 必需 | 默认值 | 说明 |
 |---|---|---|---|
 | `PAOPAO_HANDS_SERVER_URL` | 否 | `http://localhost:8787` | 引擎地址；若面板部署在子路径，填完整路径，例如 `https://your-domain.example.com/paopao` |
-| `PAOPAO_HANDS_TOKEN` | 是 | - | 引擎面板 Token，对应服务端 `OAC_AUTH_TOKEN` |
-| `PAOPAO_HANDS_TIMEOUT_MS` | 否 | `20000` | 单次请求超时（毫秒） |
+| `PAOPAO_HANDS_TOKEN` | 是 | - | 引擎面板 Token，对应服务端 `OAC_AUTH_TOKEN`。缺失时服务仍可启动，工具会返回配置提示 |
+| `PAOPAO_HANDS_TIMEOUT_MS` | 否 | `20000` | 单次请求超时（毫秒），范围 1000–120000 |
 
 > Token 只通过环境变量传递，不要写进配置文件或提交到 Git。
 
@@ -81,19 +81,30 @@ npm run build -w paopao-hands-mcp
 
 | 工具 | 说明 |
 |---|---|
-| `paopao_status` | 引擎健康状态、启用任务数、失败数、下次运行时间 |
-| `paopao_list_tasks` | 列出全部任务 |
-| `paopao_list_scripts` | 列出可用脚本及其参数、凭证字段 |
-| `paopao_create_task` | 创建定时任务（名称/脚本/cron/参数/凭证/目标值） |
-| `paopao_run_task` | 立即触发任务 |
-| `paopao_toggle_task` | 启用或停用任务 |
+| `paopao_status` | 引擎健康状态、启用任务数、失败任务、下次运行时间 |
+| `paopao_list_tasks` | 按名称或状态列出任务 |
+| `paopao_list_scripts` | 列出脚本、模式、参数与凭证要求 |
+| `paopao_list_secrets` | 列出凭证名称、字段和引用任务（不返回值） |
+| `paopao_list_runs` | 查看最近运行，或按 runId 查看单次结果与日志末尾 |
+| `paopao_stats` | 完成率、成功/已签到/失败和按脚本表现 |
+| `paopao_preview_cron` | 预览 cron 未来 1–10 次运行时间 |
+| `paopao_create_task` | 创建任务，自动匹配脚本模式与唯一凭证 |
+| `paopao_update_task` | 修改任务参数、定时、凭证或目标 |
+| `paopao_set_task_enabled` | 明确启用或停用任务 |
+| `paopao_run_task` | 立即触发任务，可等待完成并返回日志末尾 |
 | `paopao_delete_task` | 删除任务 |
-| `paopao_task_logs` | 查看单次运行或任务最近运行日志 |
-| `paopao_save_secret` | 保存或更新凭证（值会加密存储） |
-| `paopao_list_secrets` | 列出凭证名称（不返回明文） |
-| `paopao_stats` | 运行统计：总数、成功率、按脚本表现 |
-| `paopao_preview_cron` | 预览 cron 未来 1-10 次运行时间 |
-| `paopao_script_guide` | 返回自包含脚本规范与最小示例，便于生成脚本 |
+| `paopao_save_secret` | 新建或合并更新凭证（值加密存储） |
+| `paopao_trial_script` | 用参数试运行脚本，不创建任务 |
+| `paopao_script_guide` | 返回自包含脚本规范与最小示例 |
+
+## 稳定性设计
+
+- **不会因配置错误崩溃**：缺少 Token、引擎地址不合法或网络暂时不可用时，服务保持运行，工具返回中文修复建议。
+- **结构化输出**：每个工具同时返回可读摘要和 `structuredContent`，Agent 不必解析大段文本。列表只返回关键字段。
+- **名称或 ID 均可**：任务、脚本、凭证支持精确名称和模糊名称；有歧义时返回候选，避免误操作。
+- **写操作可预测**：`paopao_set_task_enabled` 使用明确的布尔值，不再盲目切换；创建任务会自动使用脚本的浏览器/HTTP 模式。
+- **日志有上限**：单次运行默认只返回末尾 4000 字（可调至 12000），防止上下文被日志淹没。
+- **失败不中断会话**：API 错误以 `isError` 结果返回，不会变成协议错误；读取类请求对 429/502/503/504 自动重试。
 
 ## 典型用法
 

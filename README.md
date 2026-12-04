@@ -147,7 +147,7 @@ http://localhost:8787/paopao/?token=你的OAC_AUTH_TOKEN
 - 在「成绩单」查看按天运行统计与脚本表现。
 - 在「设置」管理连接、主题和通知策略。
 
-创建任务使用三步向导：选择脚本、填写参数与凭证并试运行、设置定时并保存。任务表单中的「目标值」和「证据关键词」用于判定结果是否达成。
+创建任务使用两步向导：选择脚本、设置任务并保存。任务表单中的「目标值」和「证据关键词」用于判定结果是否达成。
 
 ## 使用 MCP Server
 
@@ -158,8 +158,8 @@ MCP Server 是标准 Stdio 服务，供 Agent 客户端启动。每个使用者�
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `PAOPAO_HANDS_SERVER_URL` | `http://localhost:8787` | 自己的引擎地址；若面板在子路径下，需包含该子路径 |
-| `PAOPAO_HANDS_TOKEN` | 无 | 必填；与 `OAC_AUTH_TOKEN` 相同 |
-| `PAOPAO_HANDS_TIMEOUT_MS` | `20000` | HTTP 请求超时 |
+| `PAOPAO_HANDS_TOKEN` | 无 | 调用工具时必填；与 `OAC_AUTH_TOKEN` 相同。缺失时服务仍会启动，工具会返回明确的配置提示而不是崩溃 |
+| `PAOPAO_HANDS_TIMEOUT_MS` | `20000` | 单次 HTTP 请求超时，范围 1000–120000 |
 
 OpenCode 配置示例：
 
@@ -197,25 +197,29 @@ Claude Desktop 配置示例：
 }
 ```
 
-`paopao_status` 工具会返回健康状态、任务摘要和面板地址。Agent 可以把面板地址提供给用户，用于直接查看和操作。
+`paopao_status` 工具会返回健康状态、任务摘要和引擎地址。Agent 可以把面板地址提供给用户，用于直接查看和操作。
 
 ### MCP 工具
 
 | 工具 | 用途 |
 | --- | --- |
-| `paopao_status` | 引擎状态、任务摘要与面板地址 |
-| `paopao_list_tasks` | 列出任务 |
-| `paopao_list_scripts` | 列出可用脚本与参数 |
-| `paopao_create_task` | 创建任务 |
-| `paopao_run_task` | 手动触发任务 |
-| `paopao_toggle_task` | 启用或停用任务 |
-| `paopao_delete_task` | 删除任务 |
-| `paopao_task_logs` | 查看运行日志 |
-| `paopao_save_secret` | 保存凭证 |
-| `paopao_list_secrets` | 列出凭证名称 |
-| `paopao_stats` | 查看运行统计 |
+| `paopao_status` | 引擎状态、失败任务、任务摘要与下次运行 |
+| `paopao_list_tasks` | 按名称或状态列出任务 |
+| `paopao_list_scripts` | 列出可用脚本、模式、参数与凭证要求 |
+| `paopao_list_secrets` | 列出凭证名称、字段与引用它的任务（永不返回值） |
+| `paopao_list_runs` | 查看最近运行，或按 runId 查看单次结果与日志末尾 |
+| `paopao_stats` | 查看完成率、成功/已签到/失败与按脚本表现 |
 | `paopao_preview_cron` | 预览 cron 的下几次运行时间 |
-| `paopao_script_guide` | 获取脚本编写规范与最小示例 |
+| `paopao_create_task` | 创建任务：名称或脚本 ID 均可，自动匹配脚本模式与凭证 |
+| `paopao_update_task` | 修改任务参数、定时、凭证或目标 |
+| `paopao_set_task_enabled` | 明确启用或停用任务（不再盲目切换） |
+| `paopao_run_task` | 手动触发任务，可等待执行完成并返回日志末尾 |
+| `paopao_delete_task` | 删除任务 |
+| `paopao_save_secret` | 新建或合并更新凭证（值加密存储） |
+| `paopao_trial_script` | 用参数试运行脚本，不创建任务 |
+| `paopao_script_guide` | 获取脚本规范与最小示例 |
+
+所有工具都返回结构化结果和中文摘要；失败时返回可执行的修复建议，不会让 MCP 连接中断。任务、脚本和凭证都可以用名称或 ID 指定，名称有歧义时会列出候选。
 
 ## 编写脚本
 

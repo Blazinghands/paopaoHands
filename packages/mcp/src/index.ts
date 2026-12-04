@@ -1,359 +1,1276 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 
-const SERVER_URL = (process.env.PAOPAO_HANDS_SERVER_URL || "http://localhost:8787").replace(/\/+$/, "");
+const RAW_SERVER_URL = (process.env.PAOPAO_HANDS_SERVER_URL || "http://localhost:8787").replace(/\/+$/, "");
 const TOKEN = process.env.PAOPAO_HANDS_TOKEN || "";
-const TIMEOUT_MS = Number(process.env.PAOPAO_HANDS_TIMEOUT_MS || 20000);
+const TIMEOUT_MS = clampNumber(Number(process.env.PAOPAO_HANDS_TIMEOUT_MS || 20000), 1000, 120000, 20000);
+
+let SERVER_URL = RAW_SERVER_URL;
+let CONFIG_ERROR = "";
+
+try {
+  const parsed = new URL(RAW_SERVER_URL);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("只支持 http/https");
+  }
+} catch {
+  CONFIG_ERROR = "PAOPAO_HANDS_SERVER_URL 不是有效的地址：" + RAW_SERVER_URL + "。请填写完整地址，例如 http://localhost:8787。";
+}
 
 if (!TOKEN) {
-  console.error("请在环境变量 PAOPAO_HANDS_TOKEN 中配置面板 Token。");
-  process.exit(1);
+  console.error("[paopao-hands-mcp] 未配置 PAOPAO_HANDS_TOKEN，工具调用会返回配置提示。");
 }
 
 type Json = Record<string, unknown>;
 
-async function api(method: string, path: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(SERVER_URL + path, {
-    method,
-    headers: {
-      Authorization: "Bearer " + TOKEN,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const text = await response.text();
-  let value: unknown = text;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    value = text;
+class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "ApiError";
   }
-  if (!response.ok) {
-    const detail = typeof value === "string" ? value.slice(0, 600) : JSON.stringify(value).slice(0, 600);
-    throw new Error("HTTP " + response.status + ": " + detail);
-  }
-  return value;
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+function clampNumber(value: number, min: number, max: number, fallback: number): number {
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 }
 
-function out(value: unknown) {
-  return { content: [{ type: "text" as const, text: text(value) }] };
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isJson(value: unknown): value is Json {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function asJson(value: unknown): Json {
+  return isJson(value) ? value : {};
 }
 
 function asArray(value: unknown): Json[] {
-  if (Array.isArray(value)) return value as Json[];
-  if (value && typeof value === "object") {
-    const record = value as Json;
-    for (const key of ["tasks", "runs", "scripts", "secrets", "items"]) {
-      if (Array.isArray(record[key])) return record[key] as Json[];
+  if (Array.isArray(value)) return value.filter(isJson);
+  if (isJson(value)) {
+    for (const key of ["tasks", "runs", "scripts", "secrets", "items", "times"]) {
+      if (Array.isArray(value[key])) return (value[key] as unknown[]).filter(isJson);
     }
   }
   return [];
 }
 
-function pick(record: Json, keys: string[]): string {
-  for (const key of keys) {
-    const value = record[key];
-    if (value !== undefined && value !== null && value !== "") return String(value);
-  }
-  return "—";
+function stringValue(value: unknown): string {
+  return typeof value === "string" ? value : value === undefined || value === null ? "" : String(value);
 }
 
-function rowsTable(records: Json[], columns: Array<[string, string[]]>): string {
-  if (records.length === 0) return "暂无记录。";
-  return records
-    .map((record) => columns.map(([label, keys]) => label + "：" + pick(record, keys)).join(" ｜ "))
-    .join("\n");
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(stringValue).filter(Boolean) : [];
 }
 
 function encode(value: string): string {
   return encodeURIComponent(value);
 }
 
-const GUIDE = `泡泡之手脚本规范（写好后粘贴到面板「脚本库 → 新建脚本」即可运行）
+const RETRY_STATUS = new Set([429, 502, 503, 504]);
 
-脚本是 ESM 模块，必须 default export 一个对象：{ descriptor, async run(ctx) }。
-不要引入外部依赖，不要读写文件或环境变量；所有外部输入通过 ctx 获取。
+async function api(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown, attempt = 0): Promise<unknown> {
+  if (CONFIG_ERROR) throw new Error(CONFIG_ERROR);
+  if (!TOKEN) {
+    throw new Error("未配置 PAOPAO_HANDS_TOKEN。请在 MCP 客户端的环境变量里填入面板 Token（对应服务端 OAC_AUTH_TOKEN），然后重启客户端。");
+  }
 
-descriptor 必填：id / name / mode(http|browser) / summary / credentials / params。
-credentials 字段：{ key, label, type: "password" | "text", required? }。
-params 字段：{ key, label, type: "text" | "number" | "boolean" | "select", required?, options?, placeholder? }。
+  let response: Response;
+  const headers: Record<string, string> = {
+    Authorization: "Bearer " + TOKEN,
+    Accept: "application/json"
+  };
+  // 只有真的带请求体时才声明 JSON，避免 DELETE 空请求体被 Fastify 判为 400。
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  try {
+    response = await fetch(SERVER_URL + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (method !== "POST" && attempt < 2) {
+      await sleep(attempt === 0 ? 250 : 750);
+      return api(method, path, body, attempt + 1);
+    }
+    throw new Error(
+      "无法连接泡泡之手引擎（" + SERVER_URL + "）：" + reason + "。请确认引擎正在运行、地址正确、网络可达。"
+    );
+  }
 
-ScriptContext：
-- ctx.http.setCookieHeader(value)
-- ctx.http.request(options) 返回 { status, text, json, headers }
+  const raw = await response.text();
+  let value: unknown = raw;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    value = raw;
+  }
+
+  if (!response.ok) {
+    const detail =
+      isJson(value) && typeof value.error === "string"
+        ? value.error
+        : isJson(value) && typeof value.message === "string"
+          ? value.message
+          : raw.slice(0, 300) || response.statusText;
+    if (RETRY_STATUS.has(response.status) && method !== "POST" && attempt < 2) {
+      await sleep(attempt === 0 ? 250 : 750);
+      return api(method, path, body, attempt + 1);
+    }
+    throw new ApiError(response.status, "引擎返回 HTTP " + response.status + "：" + detail);
+  }
+
+  return value;
+}
+
+/* ------------------------------------------------------------------ */
+/* 输出：同时给 AI 一段可读摘要和一份结构化数据，错误不抛协议异常。   */
+/* ------------------------------------------------------------------ */
+
+const OUTPUT = z.object({
+  ok: z.boolean(),
+  summary: z.string(),
+  data: z.record(z.string(), z.unknown()).optional(),
+  hint: z.string().optional()
+});
+
+type ResultOptions = {
+  data?: Json;
+  table?: string;
+  hint?: string;
+  body?: string;
+};
+
+function success(summary: string, options: ResultOptions = {}): CallToolResult {
+  const output = {
+    ok: true,
+    summary,
+    data: options.data || {},
+    ...(options.hint ? { hint: options.hint } : {})
+  };
+  const text = [summary, options.body, options.table, options.hint ? "提示：" + options.hint : ""]
+    .filter((part) => typeof part === "string" && part.trim().length > 0)
+    .join("\n\n");
+  return {
+    content: [{ type: "text", text }],
+    structuredContent: output as unknown as Record<string, unknown>
+  };
+}
+
+function failure(error: unknown, hint?: string): CallToolResult {
+  const message = error instanceof Error ? error.message : String(error);
+  const output = {
+    ok: false,
+    summary: message,
+    data: { error: message },
+    ...(hint ? { hint } : {})
+  };
+  return {
+    content: [{ type: "text", text: hint ? message + "\n\n提示：" + hint : message }],
+    structuredContent: output as unknown as Record<string, unknown>,
+    isError: true
+  };
+}
+
+async function wrapped(handler: () => Promise<CallToolResult>): Promise<CallToolResult> {
+  try {
+    return await handler();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return failure(
+        new Error("引擎拒绝了请求：Token 无效或没有权限。"),
+        "请核对 MCP 配置里的 PAOPAO_HANDS_TOKEN 是否与服务端 OAC_AUTH_TOKEN 一致。"
+      );
+    }
+    return failure(error);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 格式化                                                              */
+/* ------------------------------------------------------------------ */
+
+function cell(value: unknown, max = 120): string {
+  let text = stringValue(value).replace(/\r?\n/g, " ").replace(/\|/g, "／").trim();
+  if (!text) text = "—";
+  return text.length > max ? text.slice(0, max) + "…" : text;
+}
+
+function table(headers: string[], rows: unknown[][]): string {
+  if (rows.length === 0) return "暂无记录。";
+  const head = "| " + headers.join(" | ") + " |";
+  const divider = "| " + headers.map(() => "---").join(" | ") + " |";
+  return [head, divider, ...rows.map((row) => "| " + row.map((value) => cell(value)).join(" | ") + " |")].join("\n");
+}
+
+function when(value: unknown, timezone?: unknown): string {
+  const raw = stringValue(value);
+  if (!raw) return "—";
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  try {
+    return new Intl.DateTimeFormat("zh-CN", {
+      timeZone: stringValue(timezone) || "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).format(date);
+  } catch {
+    return raw.replace("T", " ").slice(0, 16);
+  }
+}
+
+function percent(value: unknown): string {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  const normalized = number > 0 && number <= 1 ? number * 100 : number;
+  return Math.round(normalized) + "%";
+}
+
+function statusLabel(value: unknown): string {
+  const status = stringValue(value);
+  if (status === "success") return "成功";
+  if (status === "already") return "已签到";
+  if (status === "failed") return "失败";
+  if (status === "running") return "运行中";
+  if (status === "queued") return "排队中";
+  if (status === "idle") return "未开始";
+  return status || "—";
+}
+
+function tail(value: unknown, maxChars: number): string {
+  const text = stringValue(value);
+  if (text.length <= maxChars) return text;
+  return "…（前面 " + (text.length - maxChars) + " 字已省略）\n" + text.slice(-maxChars);
+}
+
+function modeLabel(value: unknown): string {
+  return stringValue(value) === "browser" ? "浏览器" : "HTTP";
+}
+
+/* ------------------------------------------------------------------ */
+/* 名称 / ID 解析                                                      */
+/* ------------------------------------------------------------------ */
+
+function candidatesError(items: Json[], ref: string, label: string): Error {
+  const list = items
+    .map((item) => "「" + stringValue(item.name || item.id) + "」（" + stringValue(item.id) + "）")
+    .join("、");
+  return new Error("「" + ref + "」匹配到多个" + label + "：" + list + "。请改用完整名称或 ID。");
+}
+
+function resolveOne(items: Json[], ref: string, label: string): Json {
+  const needle = ref.trim();
+  if (!needle) throw new Error("请提供" + label + "名称或 ID。");
+
+  const byId = items.find((item) => stringValue(item.id) === needle);
+  if (byId) return byId;
+
+  const lower = needle.toLowerCase();
+  const exact = items.filter((item) => stringValue(item.name).toLowerCase() === lower);
+  if (exact.length === 1) {
+    const only = exact[0];
+    if (only) return only;
+  }
+  if (exact.length > 1) throw candidatesError(exact, needle, label);
+
+  const partial = items.filter((item) => stringValue(item.name).toLowerCase().includes(lower));
+  if (partial.length === 1) {
+    const only = partial[0];
+    if (only) return only;
+  }
+  if (partial.length > 1) throw candidatesError(partial, needle, label);
+
+  return failNotFound(items, needle, label);
+}
+
+function failNotFound(items: Json[], needle: string, label: string): never {
+  const names = items
+    .slice(0, 12)
+    .map((item) => "「" + stringValue(item.name || item.id) + "」")
+    .join("、");
+  throw new Error(
+    "没有找到" + label + "「" + needle + "」。" +
+      (names ? "现有的" + label + "有：" + names + (items.length > 12 ? " 等。" : "。") : "当前列表为空。")
+  );
+}
+
+async function fetchTasks(): Promise<Json[]> {
+  return asArray(await api("GET", "/api/tasks"));
+}
+
+async function fetchScripts(): Promise<Json[]> {
+  return asArray(await api("GET", "/api/scripts"));
+}
+
+async function fetchSecrets(): Promise<Json[]> {
+  return asArray(await api("GET", "/api/secrets"));
+}
+
+function secretKeys(secret: Json): string[] {
+  return stringArray(secret.keys);
+}
+
+async function resolveSecretForScript(script: Json, ref?: string): Promise<string | null> {
+  const credentials = Array.isArray(script.credentials) ? script.credentials.filter(isJson) : [];
+  const requiredKeys = credentials
+    .filter((field) => field.required === true)
+    .map((field) => stringValue(field.key))
+    .filter(Boolean);
+
+  if (ref) {
+    const secret = resolveOne(await fetchSecrets(), ref, "凭证");
+    const keys = secretKeys(secret);
+    const missing = requiredKeys.filter((key) => !keys.includes(key));
+    if (missing.length > 0) {
+      throw new Error(
+        "凭证「" + stringValue(secret.name) + "」缺少脚本需要的字段：" + missing.join("、") + "。请补全该凭证后再试。"
+      );
+    }
+    return stringValue(secret.id);
+  }
+
+  if (requiredKeys.length === 0) {
+    // 凭证字段全部可选时，也尽量自动关联：唯一一个包含全部字段的凭证直接使用。
+    const allKeys = credentials.map((field) => stringValue(field.key)).filter(Boolean);
+    if (allKeys.length === 0) return null;
+    const matches = (await fetchSecrets()).filter((secret) => {
+      const keys = secretKeys(secret);
+      return allKeys.every((key) => keys.includes(key));
+    });
+    return matches.length === 1 ? stringValue(matches[0]?.id) : null;
+  }
+
+  const matches = (await fetchSecrets()).filter((secret) => {
+    const keys = secretKeys(secret);
+    return requiredKeys.every((key) => keys.includes(key));
+  });
+
+  if (matches.length === 1) {
+    const only = matches[0];
+    if (only) return stringValue(only.id);
+  }
+  if (matches.length > 1) {
+    throw new Error(
+      "多个凭证都包含该脚本需要的字段（" + requiredKeys.join("、") + "）：" +
+        matches.map((secret) => "「" + stringValue(secret.name) + "」").join("、") +
+        "。请用 secret 参数指定其中一个。"
+    );
+  }
+
+  throw new Error(
+    "这个脚本需要凭证字段：" + requiredKeys.join("、") + "，但凭证库里没有匹配项。请先用 paopao_save_secret 保存凭证。"
+  );
+}
+
+function checkRequiredParams(script: Json, params: Json): void {
+  const fields = Array.isArray(script.params) ? script.params.filter(isJson) : [];
+  const missing = fields
+    .filter((field) => field.required === true)
+    .map((field) => stringValue(field.key))
+    .filter((key) => key && (params[key] === undefined || params[key] === null || params[key] === ""));
+  if (missing.length > 0) {
+    throw new Error("缺少必填参数：" + missing.join("、") + "。请在 params 里提供后再试。");
+  }
+}
+
+async function previewCron(cron: string, timezone?: string, count = 3): Promise<string[]> {
+  try {
+    const result = asJson(await api("POST", "/api/cron/preview", { cron, timezone, count }));
+    return stringArray(result.times);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) {
+      throw new Error(error.message + "。请检查 cron 是否为 5 段（分 时 日 月 周）。");
+    }
+    throw error;
+  }
+}
+
+function taskItem(task: Json): Json {
+  return {
+    id: task.id,
+    name: task.name,
+    scriptId: task.scriptId,
+    mode: task.mode,
+    cron: task.cron,
+    timezone: task.timezone,
+    enabled: task.enabled,
+    status: task.status,
+    nextRunAt: task.nextRunAt,
+    lastRunAt: task.lastRunAt,
+    lastMessage: task.lastMessage,
+    secretId: task.secretId,
+    targetValue: task.targetValue,
+    targetKeyword: task.targetKeyword,
+    params: task.params,
+    timeoutMs: task.timeoutMs,
+    retries: task.retries
+  };
+}
+
+function runItem(run: Json): Json {
+  return {
+    id: run.id,
+    taskId: run.taskId,
+    taskName: run.taskName,
+    status: run.status,
+    message: run.message,
+    startedAt: run.startedAt,
+    finishedAt: run.finishedAt,
+    durationMs: run.durationMs,
+    achievedValue: run.achievedValue,
+    goalAchieved: run.goalAchieved
+  };
+}
+
+async function waitForRun(runId: string, seconds: number): Promise<Json | null> {
+  const deadline = Date.now() + seconds * 1000;
+  let last: Json | null = null;
+  while (true) {
+    try {
+      const run = asJson(await api("GET", "/api/runs/" + encode(runId)));
+      last = run;
+      const status = stringValue(run.status);
+      if (status === "success" || status === "already" || status === "failed") return run;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    }
+    if (Date.now() >= deadline) return last;
+    await sleep(1000);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 脚本规范                                                            */
+/* ------------------------------------------------------------------ */
+
+const GUIDE = `泡泡之手脚本规范
+
+脚本是一个 ESM 模块，必须 default export：{ descriptor, async run(ctx) }。
+不要引入 npm 依赖，不要读写本地文件或 process.env；所有输入都从 ctx 获取。
+
+descriptor 必填：
+- id：稳定且唯一，建议小写加连字符
+- name：给人看的中文名
+- mode："http" 或 "browser"
+- summary：一句话说明这个脚本做什么
+- credentials：需要的凭证字段，例如 [{ key: "COOKIE", label: "登录 Cookie", type: "password", required: true }]
+- params：任务参数，例如 [{ key: "pageUrl", label: "页面地址", type: "text", required: false }]
+
+ctx 能力：
 - ctx.http.get(url, options?) / ctx.http.post(url, body?, options?)
-- ctx.browser()：mode 为 browser 时使用，返回 Playwright page
+- ctx.http.setCookieHeader(value)
+- ctx.http.request(options) → { status, text, json, headers }
+- ctx.browser()：仅 browser 模式可用，返回 Playwright page
 - ctx.secrets：凭证明文键值
 - ctx.params：任务参数键值
-- ctx.log(...args)：运行日志
-- ctx.state：await get/set，跨运行持久化
+- ctx.log(...args)：写入运行日志
+- ctx.state.get(key) / ctx.state.set(key, value)：跨运行持久化（适合缓存 Cookie）
 - ctx.signal：AbortSignal
-- ctx.goal(value)：返回成功结果并写入实际达成值
+- ctx.goal(value)：记录「实际达成值」。注意：它没有返回值（void）。
 
-返回值：{ status, message, logs }
-status 只能是 success / already / failed。
-success 用 ctx.goal("人话结果")，例如 ctx.goal("获得 $5 额度")；
-already 表示今天已完成，不算失败；failed 要写清发生了什么与怎么修。
+返回值必须是：
+{ status: "success" | "already" | "failed", message: string, logs?: string }
+- success：本次执行成功
+- already：今天已经完成，不算失败
+- failed：失败，message 必须说明发生了什么、下一步怎么修
 
-最小示例：
+正确写法（重点）：
+ctx.goal("签到成功，获得 5 积分");
+return { status: "success", message: "签到成功，获得 5 积分", logs: "..." };
+不要写 return ctx.goal(...)，那样会返回 undefined，运行会被判为失败。
+
+HTTP 模式最小示例：
 export default {
   descriptor: {
     id: "example-http",
     name: "示例 HTTP 签到",
     mode: "http",
     summary: "带 Cookie 请求签到接口并识别成功标志",
-    credentials: [{ key: "COOKIE", label: "Cookie", type: "password", required: true }],
-    params: [],
+    credentials: [{ key: "COOKIE", label: "登录 Cookie", type: "password", required: true }],
+    params: []
   },
   async run(ctx) {
     ctx.http.setCookieHeader(ctx.secrets.COOKIE);
     const res = await ctx.http.post("https://example.com/api/checkin", {});
     const body = res.text ?? JSON.stringify(res.json ?? {});
     ctx.log(body);
-    if (/success|成功/i.test(body)) return ctx.goal("签到成功");
-    if (/already|已签/i.test(body)) return { status: "already", message: "今天已签到", logs: body };
-    return { status: "failed", message: "未识别成功标志，请检查 Cookie 是否过期", logs: body };
-  },
+    if (/success|成功/i.test(body)) {
+      ctx.goal("签到成功");
+      return { status: "success", message: "签到成功", logs: body };
+    }
+    if (/already|已签/i.test(body)) {
+      return { status: "already", message: "今天已经签到过了", logs: body };
+    }
+    return { status: "failed", message: "未识别到成功标志，请检查 Cookie 是否过期", logs: body };
+  }
 };
+
+浏览器模式要点：
+- const page = await ctx.browser();
+- await page.goto(url, { waitUntil: "domcontentloaded" });
+- 用 page.locator(...) / page.fill / page.click / page.waitForSelector
+- 需要调用页面接口时可用 await page.evaluate(async () => { ... fetch ... })
+- Cookie 过期时用账号密码自动登录，把登录态写入 ctx.state，下次优先复用。
+
+稳定性要求：
+1. 成功标志要具体，不要只看 HTTP 200。
+2. 登录失效、验证码、风控页要写进 failed 的 message。
+3. 日志保留关键响应片段，不要打印整页 HTML。
+4. 重试只放在明确可重试的 GET 上，不要重复提交签到。
+5. 凭证字段标 required: true，任务创建时会自动匹配凭证库。
 `;
 
-const server = new McpServer({ name: "paopao-hands", version: "0.1.0" });
+/* ------------------------------------------------------------------ */
+/* 工具                                                                */
+/* ------------------------------------------------------------------ */
+
+const server = new McpServer({ name: "paopao-hands", version: "0.2.0" });
 
 server.registerTool(
   "paopao_status",
   {
-    description: "查看泡泡之手引擎健康状态、启用任务数与下次运行时间。",
+    title: "引擎状态",
+    description: "查看泡泡之手引擎是否在线、任务总数、启用数、失败任务和下次运行时间。排查问题前先调用。",
     inputSchema: z.object({}),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true, openWorldHint: true }
   },
-  async () => {
-    const health = await api("GET", "/api/health");
-    const tasks = asArray(await api("GET", "/api/tasks"));
-    const enabled = tasks.filter((task) => task.enabled === true).length;
-    const next = tasks
-      .map((task) => task.nextRunAt)
-      .filter((value): value is string => typeof value === "string")
-      .sort()[0];
-    return out({
-      服务地址: SERVER_URL,
-      健康状态: health,
-      任务总数: tasks.length,
-      启用任务数: enabled,
-      下次运行: next || "—",
-    });
-  }
+  async () =>
+    wrapped(async () => {
+      const [healthRaw, tasksRaw] = await Promise.all([api("GET", "/api/health"), api("GET", "/api/tasks")]);
+      const health = asJson(healthRaw);
+      const tasks = asArray(tasksRaw);
+      const enabled = tasks.filter((task) => task.enabled === true);
+      const failed = tasks.filter(
+        (task) =>
+          task.enabled === true &&
+          (task.status === "failed" || (typeof task.lastMessage === "string" && task.lastMessage.includes("失败")))
+      );
+      const next = enabled
+        .map((task) => stringValue(task.nextRunAt))
+        .filter(Boolean)
+        .sort()[0];
+
+      const summary =
+        "引擎在线：" + tasks.length + " 个任务，其中 " + enabled.length + " 个已启用" +
+        (failed.length ? "，" + failed.length + " 个最近失败" : "") +
+        "。下次运行：" + (next ? when(next) : "暂无排期") + "。";
+
+      return success(summary, {
+        data: {
+          serverUrl: SERVER_URL,
+          health,
+          tasksTotal: tasks.length,
+          tasksEnabled: enabled.length,
+          failedTasks: failed.slice(0, 8).map(taskItem),
+          nextRunAt: next || null
+        },
+        table: failed.length
+          ? table(
+              ["失败任务", "最近结果", "下次", "任务 ID"],
+              failed.slice(0, 8).map((task) => [task.name, task.lastMessage, when(task.nextRunAt, task.timezone), task.id])
+            )
+          : undefined,
+        hint: failed.length ? "可对这些任务调用 paopao_run_task 立即重试，或调用 paopao_list_runs 查看失败日志。" : undefined
+      });
+    })
 );
 
 server.registerTool(
   "paopao_list_tasks",
   {
-    description: "列出所有自动任务，含状态、定时、下次运行与最近结果。",
-    inputSchema: z.object({}),
+    title: "列出任务",
+    description: "列出自动任务。可按名称搜索，或按启用状态筛选。返回任务 ID、定时、下次运行和最近结果。",
+    inputSchema: z.object({
+      query: z.string().optional().describe("按任务名称或脚本 ID 搜索"),
+      status: z.enum(["all", "enabled", "disabled", "failed"]).optional().describe("筛选状态，默认 all")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
   },
-  async () => {
-    const tasks = asArray(await api("GET", "/api/tasks"));
-    return out(
-      rowsTable(tasks, [
-        ["任务", ["name", "id"]],
-        ["状态", ["status"]],
-        ["定时", ["cron"]],
-        ["下次", ["nextRunAt"]],
-        ["最近结果", ["lastMessage", "achievedValue"]],
-        ["ID", ["id"]],
-      ])
-    );
-  }
+  async ({ query, status }) =>
+    wrapped(async () => {
+      const all = await fetchTasks();
+      const keyword = (query || "").trim().toLowerCase();
+      const items = all.filter((task) => {
+        if (status === "enabled" && task.enabled !== true) return false;
+        if (status === "disabled" && task.enabled === true) return false;
+        if (status === "failed" && task.status !== "failed") return false;
+        if (!keyword) return true;
+        return (
+          stringValue(task.name).toLowerCase().includes(keyword) ||
+          stringValue(task.scriptId).toLowerCase().includes(keyword)
+        );
+      });
+
+      return success(items.length ? "找到 " + items.length + " 个任务。" : "没有符合条件的任务。", {
+        data: { count: items.length, items: items.map(taskItem) },
+        table: table(
+          ["任务", "状态", "定时", "下次运行", "最近结果", "任务 ID"],
+          items.map((task) => [
+            task.name,
+            (task.enabled === true ? "启用" : "停用") + " / " + statusLabel(task.status),
+            task.cron,
+            when(task.nextRunAt, task.timezone),
+            task.lastMessage,
+            task.id
+          ])
+        )
+      });
+    })
 );
 
 server.registerTool(
   "paopao_list_scripts",
   {
-    description: "列出引擎中的内置脚本与自定义脚本。",
-    inputSchema: z.object({}),
-  },
-  async () => {
-    const scripts = asArray(await api("GET", "/api/scripts"));
-    return out(
-      rowsTable(scripts, [
-        ["脚本", ["name", "id"]],
-        ["ID", ["id"]],
-        ["模式", ["mode"]],
-        ["说明", ["summary", "description"]],
-        ["来源", ["builtin"]],
-      ])
-    );
-  }
-);
-
-server.registerTool(
-  "paopao_create_task",
-  {
-    description: "创建一个自动任务。cron 使用 5 段表达式（分 时 日 月 周）。",
+    title: "列出脚本",
+    description: "列出可用脚本。返回脚本 ID、运行模式、参数数量、需要哪些凭证，供创建任务时选择。",
     inputSchema: z.object({
-      name: z.string().min(1).describe("任务名称"),
-      scriptId: z.string().min(1).describe("脚本 ID，可用 paopao_list_scripts 查看"),
-      cron: z.string().min(1).describe("cron 表达式，例如 0 9 * * *"),
-      mode: z.enum(["http", "browser"]).optional(),
-      timezone: z.string().optional(),
-      secretId: z.string().optional(),
-      params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
-      targetValue: z.string().optional().describe("期望目标，例如 获得 $5 额度"),
-      targetKeyword: z.string().optional().describe("证据关键词，例如 余额"),
-      timeoutMs: z.number().optional(),
-      retries: z.number().optional(),
-      enabled: z.boolean().optional(),
+      query: z.string().optional().describe("按脚本名称或 ID 搜索")
     }),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
   },
-  async (args: Record<string, unknown>) => {
-    const task = await api("POST", "/api/tasks", args);
-    return out(task);
-  }
-);
+  async ({ query }) =>
+    wrapped(async () => {
+      const all = await fetchScripts();
+      const keyword = (query || "").trim().toLowerCase();
+      const scripts = keyword
+        ? all.filter(
+            (script) =>
+              stringValue(script.name).toLowerCase().includes(keyword) ||
+              stringValue(script.id).toLowerCase().includes(keyword)
+          )
+        : all;
 
-server.registerTool(
-  "paopao_run_task",
-  {
-    description: "立即触发一次任务运行，返回运行 ID。",
-    inputSchema: z.object({ taskId: z.string().min(1).describe("任务 ID") }),
-  },
-  async ({ taskId }: { taskId: string }) => {
-    const result = await api("POST", "/api/tasks/" + encode(taskId) + "/run");
-    return out(result);
-  }
-);
+      const rows = scripts.map((script) => {
+        const params = Array.isArray(script.params) ? script.params : [];
+        const credentials = Array.isArray(script.credentials) ? script.credentials : [];
+        const credentialLabels = credentials
+          .map((field) => (isJson(field) ? stringValue(field.label || field.key) : stringValue(field)))
+          .filter(Boolean)
+          .join("、");
+        return [
+          script.name,
+          modeLabel(script.mode),
+          params.length + " 个",
+          credentials.length === 0 ? "不需要" : credentialLabels || credentials.length + " 个",
+          script.builtin === true ? "内置" : "自定义",
+          script.id
+        ];
+      });
 
-server.registerTool(
-  "paopao_toggle_task",
-  {
-    description: "启用或停用任务。",
-    inputSchema: z.object({ taskId: z.string().min(1).describe("任务 ID") }),
-  },
-  async ({ taskId }: { taskId: string }) => {
-    const result = await api("POST", "/api/tasks/" + encode(taskId) + "/toggle");
-    return out(result);
-  }
-);
-
-server.registerTool(
-  "paopao_delete_task",
-  {
-    description: "删除任务（不可恢复）。",
-    inputSchema: z.object({ taskId: z.string().min(1).describe("任务 ID") }),
-  },
-  async ({ taskId }: { taskId: string }) => {
-    await api("DELETE", "/api/tasks/" + encode(taskId));
-    return out("任务已删除：" + taskId);
-  }
-);
-
-server.registerTool(
-  "paopao_task_logs",
-  {
-    description: "查看某任务的运行记录，或查看单次运行的详细日志。",
-    inputSchema: z.object({
-      taskId: z.string().optional().describe("任务 ID；与 runId 二选一"),
-      runId: z.string().optional().describe("运行 ID；与 taskId 二选一"),
-      limit: z.number().optional().describe("按任务查询时的条数，默认 10"),
-    }),
-  },
-  async ({ taskId, runId, limit }: { taskId?: string; runId?: string; limit?: number }) => {
-    if (runId) {
-      const run = await api("GET", "/api/runs/" + encode(runId));
-      return out(run);
-    }
-    if (!taskId) throw new Error("请提供 taskId 或 runId。");
-    const query = "?taskId=" + encode(taskId) + "&limit=" + encode(String(limit || 10));
-    const runs = asArray(await api("GET", "/api/runs" + query));
-    return out(
-      rowsTable(runs, [
-        ["运行", ["id"]],
-        ["状态", ["status"]],
-        ["结果", ["message", "achievedValue"]],
-        ["时间", ["startedAt"]],
-        ["耗时", ["durationMs"]],
-      ])
-    );
-  }
-);
-
-server.registerTool(
-  "paopao_save_secret",
-  {
-    description: "保存或更新凭证，例如 Cookie、Refresh Token。",
-    inputSchema: z.object({
-      name: z.string().min(1).describe("凭证名称"),
-      values: z.record(z.string(), z.string()).describe("键名到密钥值的映射"),
-      secretId: z.string().optional().describe("传入则更新已有凭证"),
-    }),
-  },
-  async ({ name, values, secretId }: { name: string; values: Record<string, string>; secretId?: string }) => {
-    if (secretId) {
-      const result = await api("PATCH", "/api/secrets/" + encode(secretId), { name, values });
-      return out(result);
-    }
-    const result = await api("POST", "/api/secrets", { name, values });
-    return out(result);
-  }
+      return success(scripts.length ? "共有 " + scripts.length + " 个脚本。" : "没有符合条件的脚本。", {
+        data: {
+          count: scripts.length,
+          items: scripts.map((script) => ({
+            id: script.id,
+            name: script.name,
+            mode: script.mode,
+            summary: script.summary || script.description,
+            builtin: script.builtin === true,
+            params: script.params,
+            credentials: script.credentials
+          }))
+        },
+        table: table(["脚本", "运行方式", "参数", "需要的凭证", "来源", "脚本 ID"], rows)
+      });
+    })
 );
 
 server.registerTool(
   "paopao_list_secrets",
   {
-    description: "列出凭证库中的凭证名称与字段（不返回密钥值）。",
-    inputSchema: z.object({}),
+    title: "列出凭证",
+    description: "列出凭证库中的名称、字段和被哪些任务使用。永远不会返回密钥值。",
+    inputSchema: z.object({
+      query: z.string().optional().describe("按名称或字段搜索")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
   },
-  async () => {
-    const secrets = asArray(await api("GET", "/api/secrets"));
-    return out(
-      rowsTable(secrets, [
-        ["名称", ["name", "id"]],
-        ["ID", ["id"]],
-        ["字段", ["keys", "fields"]],
-      ])
-    );
-  }
+  async ({ query }) =>
+    wrapped(async () => {
+      const [secrets, tasks] = await Promise.all([fetchSecrets(), fetchTasks()]);
+      const keyword = (query || "").trim().toLowerCase();
+      const items = keyword
+        ? secrets.filter(
+            (secret) =>
+              stringValue(secret.name).toLowerCase().includes(keyword) ||
+              secretKeys(secret).some((key) => key.toLowerCase().includes(keyword))
+          )
+        : secrets;
+
+      const rows = items.map((secret) => {
+        const used = tasks.filter((task) => task.secretId === secret.id).map((task) => stringValue(task.name));
+        return [
+          secret.name,
+          secretKeys(secret).join("、") || "—",
+          used.length ? used.join("、") : "未被使用",
+          secret.updatedAt,
+          secret.id
+        ];
+      });
+
+      return success(items.length ? "共有 " + items.length + " 个凭证（值已加密，不会显示）。" : "没有符合条件的凭证。", {
+        data: {
+          count: items.length,
+          items: items.map((secret) => ({
+            id: secret.id,
+            name: secret.name,
+            keys: secretKeys(secret),
+            usedBy: tasks.filter((task) => task.secretId === secret.id).map((task) => task.name)
+          }))
+        },
+        table: table(["凭证", "字段", "被哪些任务使用", "更新时间", "凭证 ID"], rows),
+        hint: "需要新增或更新时调用 paopao_save_secret；不要把密钥写进任务参数，也不要把明文写进日志。"
+      });
+    })
+);
+
+server.registerTool(
+  "paopao_list_runs",
+  {
+    title: "查看运行记录",
+    description:
+      "查看最近运行，或传入 runId 查看单次运行详情。列表只给结果摘要；单次详情默认只返回末尾 4000 字日志，避免上下文过大。",
+    inputSchema: z.object({
+      task: z.string().optional().describe("任务名称或 ID；不传则看所有任务"),
+      runId: z.string().optional().describe("运行 ID：传入后查看这次运行的详情和日志"),
+      status: z.enum(["all", "success", "already", "failed"]).optional().describe("按结果筛选，默认 all"),
+      limit: z.number().int().min(1).max(50).optional().describe("列表条数，默认 10"),
+      logChars: z.number().int().min(500).max(12000).optional().describe("详情日志保留末尾字符数，默认 4000")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
+  },
+  async ({ task, runId, status, limit, logChars }) =>
+    wrapped(async () => {
+      const chars = clampNumber(logChars ?? 4000, 500, 12000, 4000);
+
+      if (runId) {
+        const run = asJson(await api("GET", "/api/runs/" + encode(runId)));
+        const logs = tail(run.logs, chars);
+        return success("运行 " + statusLabel(run.status) + "：" + (stringValue(run.message) || "没有结果说明"), {
+          data: { run: runItem(run), logs },
+          table: table(
+            ["任务", "结果", "开始", "耗时", "实际拿到"],
+            [[run.taskName, statusLabel(run.status), when(run.startedAt), run.durationMs + " ms", run.achievedValue || run.message]]
+          ),
+          body: logs ? "日志（末尾 " + chars + " 字）：\n```\n" + logs + "\n```" : undefined,
+          hint:
+            run.status === "failed"
+              ? "失败时优先检查登录凭证是否过期；易破解等站点会在 Cookie 失效时用账号密码自动重登。"
+              : undefined
+        });
+      }
+
+      let taskId: string | null = null;
+      let taskName = "";
+      if (task) {
+        const found = resolveOne(await fetchTasks(), task, "任务");
+        taskId = stringValue(found.id);
+        taskName = stringValue(found.name);
+      }
+
+      const count = clampNumber(limit ?? 10, 1, 50, 10);
+      const filtered = status && status !== "all";
+      // 状态筛选时先多取一些再过滤，避免最近 N 条里刚好没有目标状态而误报「没有记录」。
+      const queryLimit = filtered ? 50 : count;
+      const query = "/api/runs?limit=" + queryLimit + (taskId ? "&taskId=" + encode(taskId) : "");
+      let runs = asArray(await api("GET", query));
+      if (filtered) runs = runs.filter((run) => run.status === status).slice(0, count);
+
+      const summary = taskName
+        ? "任务「" + taskName + "」最近 " + runs.length + " 次运行。"
+        : "最近 " + runs.length + " 次运行。";
+
+      return success(summary, {
+        data: { count: runs.length, items: runs.map(runItem) },
+        table: table(
+          ["任务", "结果", "结果说明", "开始时间", "耗时", "运行 ID"],
+          runs.map((run) => [
+            run.taskName,
+            statusLabel(run.status),
+            run.achievedValue || run.message,
+            when(run.startedAt),
+            run.durationMs + " ms",
+            run.id
+          ])
+        ),
+        hint: runs.length ? "把 runId 传给 paopao_list_runs 可以查看某次运行的完整结果和日志末尾。" : undefined
+      });
+    })
 );
 
 server.registerTool(
   "paopao_stats",
   {
-    description: "查看运行统计：总运行、成功率、今日运行与脚本表现。",
-    inputSchema: z.object({ days: z.number().optional().describe("统计天数，默认 7") }),
+    title: "运行统计",
+    description: "查看最近 N 天的完成率、成功/已签到/失败数量和每个脚本的表现。完成率 =（成功 + 已签到）/ 总运行。",
+    inputSchema: z.object({
+      days: z.number().int().min(1).max(365).optional().describe("统计天数，默认 7")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
   },
-  async ({ days }: { days?: number }) => {
-    const stats = await api("GET", "/api/stats?days=" + encode(String(days || 7)));
-    return out(stats);
-  }
+  async ({ days }) =>
+    wrapped(async () => {
+      const span = clampNumber(days ?? 7, 1, 365, 7);
+      const stats = asJson(await api("GET", "/api/stats?days=" + span));
+      const byScript = Array.isArray(stats.byScript) ? stats.byScript.filter(isJson) : [];
+      const total = Number(stats.totalRuns) || 0;
+      const successCount = Number(stats.successRuns) || 0;
+      const already = Number(stats.alreadyRuns) || 0;
+      const failed = Number(stats.failedRuns) || 0;
+
+      const summary =
+        "最近 " + span + " 天共运行 " + total + " 次，完成率 " + percent(stats.completionRate) +
+        "（成功 " + successCount + "、已签到 " + already + "、失败 " + failed + "）。今天运行 " +
+        (Number(stats.todayRuns) || 0) + " 次。";
+
+      return success(summary, {
+        data: {
+          days: span,
+          totalRuns: total,
+          successRuns: successCount,
+          alreadyRuns: already,
+          failedRuns: failed,
+          completionRate: stats.completionRate,
+          todayRuns: stats.todayRuns,
+          todaySuccess: stats.todaySuccess,
+          todayAlready: stats.todayAlready,
+          byScript
+        },
+        table: table(
+          ["脚本", "运行", "成功", "已签到", "失败", "完成率"],
+          byScript.map((item) => [
+            item.scriptName,
+            item.total,
+            item.success,
+            item.already,
+            item.failed,
+            percent(item.completionRate)
+          ])
+        )
+      });
+    })
 );
 
 server.registerTool(
   "paopao_preview_cron",
   {
-    description: "预览 cron 表达式未来几次运行时间，避免写错定时。",
+    title: "预览定时",
+    description: "预览 cron 表达式未来几次运行时间。创建或修改任务前先用它校验，避免写错定时。",
     inputSchema: z.object({
-      cron: z.string().min(1).describe("5 段 cron 表达式"),
-      count: z.number().optional().describe("预览次数，默认 5"),
+      cron: z.string().min(1).describe("5 段 cron：分 时 日 月 周，例如 0 9 * * *"),
+      timezone: z.string().optional().describe("IANA 时区，例如 Asia/Shanghai"),
+      count: z.number().int().min(1).max(10).optional().describe("预览次数，默认 5")
     }),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
   },
-  async ({ cron, count }: { cron: string; count?: number }) => {
-    const result = await api("POST", "/api/cron/preview", { cron, count: count || 5 });
-    return out(result);
-  }
+  async ({ cron, timezone, count }) =>
+    wrapped(async () => {
+      const times = await previewCron(cron, timezone, clampNumber(count ?? 5, 1, 10, 5));
+      return success("cron 有效，接下来 " + times.length + " 次运行时间如下。", {
+        data: { cron, timezone: timezone || null, times },
+        table: table(["第几次", "运行时间"], times.map((time, index) => [index + 1, when(time, timezone)]))
+      });
+    })
+);
+
+server.registerTool(
+  "paopao_create_task",
+  {
+    title: "创建任务",
+    description:
+      "创建自动任务。先选脚本（ID 或名称），运行模式会从脚本自动取。会校验 cron、必填参数和凭证，并自动匹配唯一凭证。返回任务和接下来 3 次运行时间。",
+    inputSchema: z.object({
+      name: z.string().min(1).describe("任务名称"),
+      script: z.string().min(1).describe("脚本 ID 或名称，可用 paopao_list_scripts 查看"),
+      cron: z.string().min(1).describe("5 段 cron，例如 0 9 * * *"),
+      timezone: z.string().optional().describe("IANA 时区，默认 Asia/Shanghai"),
+      secret: z.string().optional().describe("凭证名称或 ID；不传时会自动匹配唯一凭证"),
+      params: z
+        .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+        .optional()
+        .describe("脚本参数键值"),
+      targetValue: z.string().optional().describe("期望目标，例如 获得 5 积分"),
+      targetKeyword: z.string().optional().describe("成功证据关键词，例如 余额"),
+      timeoutMs: z.number().int().min(5000).max(600000).optional().describe("单次运行超时毫秒，默认 60000"),
+      retries: z.number().int().min(0).max(10).optional().describe("失败重试次数，默认 0"),
+      enabled: z.boolean().optional().describe("创建后是否启用，默认 true")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true }
+  },
+  async ({ name, script, cron, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, enabled }) =>
+    wrapped(async () => {
+      const scriptRecord = resolveOne(await fetchScripts(), script, "脚本");
+      const scriptId = stringValue(scriptRecord.id);
+      const mode = stringValue(scriptRecord.mode) === "browser" ? "browser" : "http";
+      const values = params || {};
+
+      checkRequiredParams(scriptRecord, values);
+      const secretId = await resolveSecretForScript(scriptRecord, secret);
+      const times = await previewCron(cron, timezone, 3);
+
+      const body: Json = {
+        name,
+        scriptId,
+        mode,
+        cron,
+        enabled: enabled !== false,
+        params: values
+      };
+      if (timezone) body.timezone = timezone;
+      if (secretId) body.secretId = secretId;
+      if (targetValue) body.targetValue = targetValue;
+      if (targetKeyword) body.targetKeyword = targetKeyword;
+      if (timeoutMs !== undefined) body.timeoutMs = clampNumber(timeoutMs, 5000, 600000, 60000);
+      if (retries !== undefined) body.retries = clampNumber(retries, 0, 10, 0);
+
+      const task = asJson(await api("POST", "/api/tasks", body));
+      return success(
+        "任务「" + name + "」已创建，" + (body.enabled ? "已启用" : "暂未启用") + "，接下来运行：" +
+          times.map((time) => when(time, timezone)).join("、") + "。",
+        {
+          data: { task: taskItem(task), nextRuns: times },
+          hint: "需要立即验证时调用 paopao_run_task，并传 waitSeconds: 30 等待结果。"
+        }
+      );
+    })
+);
+
+server.registerTool(
+  "paopao_update_task",
+  {
+    title: "修改任务",
+    description:
+      "修改已有任务的名称、脚本、定时、凭证、参数或目标值。只需传要改的字段；参数会与现有参数合并。改 cron 会先校验。",
+    inputSchema: z.object({
+      task: z.string().min(1).describe("任务名称或 ID"),
+      name: z.string().min(1).optional().describe("新任务名称"),
+      script: z.string().optional().describe("新脚本 ID 或名称；一般不需要改"),
+      cron: z.string().optional().describe("新 cron 表达式"),
+      timezone: z.string().optional().describe("新时区"),
+      secret: z.string().optional().describe("凭证名称或 ID；传空字符串表示解除关联"),
+      params: z
+        .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+        .optional()
+        .describe("要更新的参数，会与现有参数合并"),
+      targetValue: z.string().optional().describe("新的期望目标"),
+      targetKeyword: z.string().optional().describe("新的证据关键词"),
+      timeoutMs: z.number().int().min(5000).max(600000).optional().describe("单次运行超时毫秒"),
+      retries: z.number().int().min(0).max(10).optional().describe("失败重试次数"),
+      enabled: z.boolean().optional().describe("启用或停用")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: true }
+  },
+  async ({ task: taskRef, name, script, cron, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, enabled }) =>
+    wrapped(async () => {
+      const existing = resolveOne(await fetchTasks(), taskRef, "任务");
+      const taskId = stringValue(existing.id);
+      const body: Json = {};
+
+      if (name !== undefined) body.name = name;
+      if (timezone !== undefined) body.timezone = timezone;
+      if (enabled !== undefined) body.enabled = enabled;
+      if (targetValue !== undefined) body.targetValue = targetValue;
+      if (targetKeyword !== undefined) body.targetKeyword = targetKeyword;
+      if (timeoutMs !== undefined) body.timeoutMs = clampNumber(timeoutMs, 5000, 600000, 60000);
+      if (retries !== undefined) body.retries = clampNumber(retries, 0, 10, 0);
+
+      let scriptRecord: Json | null = null;
+      if (script !== undefined) {
+        scriptRecord = resolveOne(await fetchScripts(), script, "脚本");
+        body.scriptId = stringValue(scriptRecord.id);
+        body.mode = stringValue(scriptRecord.mode) === "browser" ? "browser" : "http";
+      }
+
+      if (cron !== undefined) {
+        await previewCron(cron, timezone || stringValue(existing.timezone), 3);
+        body.cron = cron;
+      }
+
+      if (secret !== undefined) {
+        if (secret === "") {
+          body.secretId = null;
+        } else {
+          const scriptForSecret = scriptRecord || (await fetchScripts()).find((item) => item.id === existing.scriptId) || {};
+          body.secretId = await resolveSecretForScript(scriptForSecret, secret);
+        }
+      } else if (scriptRecord) {
+        const secretId = await resolveSecretForScript(scriptRecord, undefined);
+        if (secretId) body.secretId = secretId;
+      }
+
+      if (params !== undefined || scriptRecord) {
+        const current = isJson(existing.params) ? existing.params : {};
+        body.params = scriptRecord ? params || {} : { ...current, ...(params || {}) };
+      }
+
+      if (Object.keys(body).length === 0) {
+        return success("没有需要修改的字段，任务保持原样。", { data: { task: taskItem(existing) } });
+      }
+
+      const updated = asJson(await api("PATCH", "/api/tasks/" + encode(taskId), body));
+      return success("任务「" + stringValue(updated.name || existing.name) + "」已更新。", {
+        data: { task: taskItem(updated) }
+      });
+    })
+);
+
+server.registerTool(
+  "paopao_set_task_enabled",
+  {
+    title: "启用或停用任务",
+    description: "明确设置任务为启用或停用。与旧版盲目切换不同，重复调用不会把状态反转。",
+    inputSchema: z.object({
+      task: z.string().min(1).describe("任务名称或 ID"),
+      enabled: z.boolean().describe("true 启用，false 停用")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: false, idempotentHint: true }
+  },
+  async ({ task: taskRef, enabled }) =>
+    wrapped(async () => {
+      const task = resolveOne(await fetchTasks(), taskRef, "任务");
+      const taskId = stringValue(task.id);
+      const name = stringValue(task.name);
+      if (task.enabled === enabled) {
+        return success("任务「" + name + "」已经是" + (enabled ? "启用" : "停用") + "状态，无需修改。", {
+          data: { task: taskItem(task) }
+        });
+      }
+      await api("POST", "/api/tasks/" + encode(taskId) + "/toggle");
+      const updated = resolveOne(await fetchTasks(), taskId, "任务");
+      return success("任务「" + name + "」已" + (enabled ? "启用" : "停用") + "。", {
+        data: { task: taskItem(updated) }
+      });
+    })
+);
+
+server.registerTool(
+  "paopao_run_task",
+  {
+    title: "立即运行任务",
+    description:
+      "立即触发一次任务。默认只返回运行 ID；传 waitSeconds 会等待结果（最多 120 秒）。失败时返回日志末尾，便于直接诊断。",
+    inputSchema: z.object({
+      task: z.string().min(1).describe("任务名称或 ID"),
+      waitSeconds: z.number().int().min(0).max(120).optional().describe("等待结果的秒数，0 表示只入队，默认 0"),
+      logChars: z.number().int().min(500).max(12000).optional().describe("失败时日志末尾字符数，默认 4000")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true }
+  },
+  async ({ task: taskRef, waitSeconds, logChars }) =>
+    wrapped(async () => {
+      const task = resolveOne(await fetchTasks(), taskRef, "任务");
+      const taskId = stringValue(task.id);
+      const queued = asJson(await api("POST", "/api/tasks/" + encode(taskId) + "/run"));
+      const runId = stringValue(queued.runId);
+      const seconds = clampNumber(waitSeconds ?? 0, 0, 120, 0);
+      const chars = clampNumber(logChars ?? 4000, 500, 12000, 4000);
+
+      if (!runId || seconds === 0) {
+        return success("任务「" + stringValue(task.name) + "」已开始运行。", {
+          data: { queued, task: taskItem(task) },
+          hint: "用 paopao_list_runs 传 runId 查看结果；下次可传 waitSeconds: 30 直接等待结果。"
+        });
+      }
+
+      const run = await waitForRun(runId, seconds);
+      if (!run) {
+        return success("任务「" + stringValue(task.name) + "」已开始运行，等待 " + seconds + " 秒后仍在排队或执行。", {
+          data: { runId, queued },
+          hint: "稍后用 paopao_list_runs 传 runId 查看结果。"
+        });
+      }
+
+      const finalStatus = stringValue(run.status);
+      const done = finalStatus === "success" || finalStatus === "already" || finalStatus === "failed";
+      const logs = tail(run.logs, chars);
+      return success(
+        done
+          ? "任务「" + stringValue(task.name) + "」运行" + statusLabel(finalStatus) + "：" + stringValue(run.message)
+          : "任务「" + stringValue(task.name) + "」仍在运行，已等待 " + seconds + " 秒。",
+        {
+          data: { run: runItem(run), logs },
+          body: logs ? "日志（末尾 " + chars + " 字）：\n```\n" + logs + "\n```" : undefined,
+          hint: finalStatus === "failed" ? "检查凭证是否过期、参数是否正确；修复后重新运行。" : undefined
+        }
+      );
+    })
+);
+
+server.registerTool(
+  "paopao_delete_task",
+  {
+    title: "删除任务",
+    description: "删除一个任务，不可恢复。会先解析名称或 ID，并返回被删除任务的信息。",
+    inputSchema: z.object({
+      task: z.string().min(1).describe("任务名称或 ID")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: true, idempotentHint: false }
+  },
+  async ({ task: taskRef }) =>
+    wrapped(async () => {
+      const task = resolveOne(await fetchTasks(), taskRef, "任务");
+      try {
+        await api("DELETE", "/api/tasks/" + encode(stringValue(task.id)));
+      } catch (error) {
+        // 删除请求若在响应前断开，重试可能得到 404；此时任务其实已经删掉了，按成功处理。
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+      return success("任务「" + stringValue(task.name) + "」已删除。", {
+        data: { deleted: taskItem(task) }
+      });
+    })
+);
+
+server.registerTool(
+  "paopao_save_secret",
+  {
+    title: "保存凭证",
+    description:
+      "新建或更新凭证。更新时默认与现有字段合并，避免漏传字段导致其他值被清空；值会加密保存，返回值只给字段名。",
+    inputSchema: z.object({
+      name: z.string().optional().describe("凭证名称；新建时必填，更新时可省略"),
+      values: z.record(z.string(), z.string()).describe("字段名到值的映射，例如 { USERNAME, PASSWORD }"),
+      secret: z.string().optional().describe("要更新的凭证名称或 ID；不传则新建"),
+      replace: z.boolean().optional().describe("true 时用 values 完全替换现有字段，默认合并")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: true, idempotentHint: true }
+  },
+  async ({ name, values, secret, replace }) =>
+    wrapped(async () => {
+      if (!values || Object.keys(values).length === 0) {
+        throw new Error("values 不能为空。请提供至少一个字段名和值。");
+      }
+
+      if (secret) {
+        const existing = resolveOne(await fetchSecrets(), secret, "凭证");
+        const secretId = stringValue(existing.id);
+        const current = asJson(await api("GET", "/api/secrets/" + encode(secretId) + "/values"));
+        const merged = replace === true ? values : { ...asJson(current.values), ...values };
+        const updated = asJson(
+          await api("PATCH", "/api/secrets/" + encode(secretId), {
+            name: name || stringValue(existing.name),
+            values: merged
+          })
+        );
+        return success("凭证「" + stringValue(updated.name || existing.name) + "」已更新，字段：" + stringArray(updated.keys).join("、") + "。", {
+          data: { id: updated.id, name: updated.name, keys: updated.keys },
+          hint: "凭证值不会返回。需要核对时在面板「凭证库 → 详情」中查看。"
+        });
+      }
+
+      if (!name) throw new Error("新建凭证时必须提供 name。");
+      const created = asJson(await api("POST", "/api/secrets", { name, values }));
+      return success("凭证「" + name + "」已创建，字段：" + stringArray(created.keys).join("、") + "。", {
+        data: { id: created.id, name: created.name, keys: created.keys },
+        hint: "把凭证名称或 ID 传给 paopao_create_task 的 secret 参数即可使用。"
+      });
+    })
+);
+
+server.registerTool(
+  "paopao_trial_script",
+  {
+    title: "试运行脚本",
+    description:
+      "不创建任务，直接用参数和凭证试跑一次脚本。用于验证新脚本或登录态。返回结果和日志末尾；最长可能等待 timeoutMs。",
+    inputSchema: z.object({
+      script: z.string().min(1).describe("脚本 ID 或名称"),
+      params: z
+        .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+        .optional()
+        .describe("脚本参数键值"),
+      secret: z.string().optional().describe("凭证名称或 ID；不传时自动匹配唯一凭证"),
+      targetValue: z.string().optional().describe("期望目标"),
+      targetKeyword: z.string().optional().describe("证据关键词"),
+      timeoutMs: z.number().int().min(5000).max(600000).optional().describe("试运行超时，默认 60000"),
+      logChars: z.number().int().min(500).max(12000).optional().describe("日志末尾字符数，默认 4000")
+    }),
+    outputSchema: OUTPUT,
+    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true }
+  },
+  async ({ script, params, secret, targetValue, targetKeyword, timeoutMs, logChars }) =>
+    wrapped(async () => {
+      const scriptRecord = resolveOne(await fetchScripts(), script, "脚本");
+      const values = params || {};
+      checkRequiredParams(scriptRecord, values);
+      const secretId = await resolveSecretForScript(scriptRecord, secret);
+      const chars = clampNumber(logChars ?? 4000, 500, 12000, 4000);
+
+      const body: Json = {
+        params: values,
+        timeoutMs: clampNumber(timeoutMs ?? 60000, 5000, 600000, 60000)
+      };
+      if (secretId) body.secretId = secretId;
+      if (targetValue) body.targetValue = targetValue;
+      if (targetKeyword) body.targetKeyword = targetKeyword;
+
+      const result = asJson(
+        await api("POST", "/api/scripts/" + encode(stringValue(scriptRecord.id)) + "/trial", body)
+      );
+      const logs = tail(result.logs, chars);
+      return success(
+        "脚本「" + stringValue(scriptRecord.name) + "」试运行" + statusLabel(result.status) + "：" +
+          (stringValue(result.message) || "没有结果说明"),
+        {
+          data: {
+            status: result.status,
+            message: result.message,
+            achievedValue: result.achievedValue,
+            goalAchieved: result.goalAchieved,
+            logs
+          },
+          table: table(
+            ["脚本", "结果", "实际拿到", "是否达成"],
+            [[scriptRecord.name, statusLabel(result.status), result.achievedValue || result.message, result.goalAchieved === true ? "是" : "否"]]
+          ),
+          body: logs ? "日志（末尾 " + chars + " 字）：\n```\n" + logs + "\n```" : undefined,
+          hint: result.status === "failed" ? "根据日志修复脚本或凭证，再试一次。" : undefined
+        }
+      );
+    })
 );
 
 server.registerTool(
   "paopao_script_guide",
   {
-    description: "获取泡泡之手脚本规范与最小示例，用于自己写脚本后粘贴到面板执行。",
+    title: "脚本规范",
+    description: "获取编写泡泡之手脚本的完整规范与最小示例。重点说明 ctx.goal 是 void，以及 HTTP/浏览器模式、凭证和成功判定。",
     inputSchema: z.object({}),
+    outputSchema: OUTPUT,
+    annotations: { readOnlyHint: true }
   },
-  async () => out(GUIDE)
+  async () =>
+    wrapped(async () =>
+      success("脚本规范如下。按它生成的脚本可以直接粘贴到面板「脚本库 → 新建脚本」。", {
+        data: { guide: GUIDE },
+        body: GUIDE
+      })
+    )
 );
 
 await server.connect(new StdioServerTransport());
