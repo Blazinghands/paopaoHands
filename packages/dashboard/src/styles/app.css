@@ -3824,3 +3824,20 @@ code.settings-row-value {
 .secret-value-list--detail {
   margin-top: var(--space-4);
 }
+
+/* Secret card header: keep the name and metadata in separate rows. */
+.secret-card-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.secret-name {
+  text-align: left;
+}
+
+.secret-card-meta {
+  line-height: 1.5;
+}

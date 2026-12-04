@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { FieldDescriptor, ScriptDescriptor, ScriptParamSchema } from "@oac/shared"
@@ -22,6 +22,7 @@ function schemaFromFields(fields: FieldDescriptor[]): ScriptParamSchema[] {
 export class ScriptRegistry {
   private readonly scripts = new Map<string, CheckinScript>()
   private readonly builtinIds = new Set<string>()
+  private readonly sources = new Map<string, string>()
   private customDir = ""
 
   constructor() {
@@ -58,7 +59,8 @@ export class ScriptRegistry {
         ...descriptor,
         description: descriptor.description ?? descriptor.summary,
         builtin: this.builtinIds.has(descriptor.id),
-        paramsSchema: descriptor.paramsSchema ?? schemaFromFields(descriptor.params)
+        paramsSchema: descriptor.paramsSchema ?? schemaFromFields(descriptor.params),
+        ...(this.sources.has(descriptor.id) ? { code: this.sources.get(descriptor.id) } : {})
       }
     })
   }
@@ -80,6 +82,7 @@ export class ScriptRegistry {
           continue
         }
         this.register(script)
+        this.sources.set(script.descriptor.id, readFileSync(file, "utf8"))
         loaded += 1
         console.log(`[scripts] 已加载自定义脚本 ${script.descriptor.id}（${name}）`)
       } catch (error) {
@@ -92,7 +95,10 @@ export class ScriptRegistry {
   /** 清空已加载的自定义脚本（保留内置脚本），再从磁盘重新加载。 */
   async reload(directory?: string): Promise<number> {
     for (const id of Array.from(this.scripts.keys())) {
-      if (!this.builtinIds.has(id)) this.scripts.delete(id)
+      if (!this.builtinIds.has(id)) {
+        this.scripts.delete(id)
+        this.sources.delete(id)
+      }
     }
     const target = directory ? resolve(directory) : this.customDir
     if (!target) return 0

@@ -108,6 +108,8 @@ export interface ScriptDescriptor {
   description?: string
   paramsSchema?: ScriptParamSchema[]
   builtin?: boolean
+  /** 自定义脚本的源码；内置脚本不返回。 */
+  code?: string
 }
 
 export interface GeneratedTask {

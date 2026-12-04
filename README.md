@@ -1,5 +1,7 @@
 # PaopaoHands（泡泡之手）
 
+[简体中文](README.md) | [English](README.en.md)
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/blazinghands/paopaohands)](https://m8ven.ai/mcp/blazinghands/paopaohands?s=readme)
 
 PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按定时或手动方式执行 HTTP / 浏览器脚本，记录任务目标、实际结果和证据，并提供 Web 面板与 MCP Server 两种使用入口。
@@ -21,27 +23,61 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 
 ## 界面预览
 
-以下截图使用模拟数据生成，不包含任何真实账号、令牌或凭证。
+以下截图来自本地测试实例，使用模拟数据生成。示例站点、账号、令牌和邮箱均为虚构，不包含真实凭证。
 
 ### 总览
+
+今天成功、失败任务提醒、最近 7 天趋势和最近结果。
 
 ![总览](docs/screenshots/01-overview.png)
 
 ### 自动任务
 
+任务状态、下次运行、最近结果和快捷操作。
+
 ![自动任务](docs/screenshots/02-tasks.png)
+
+### 新建任务
+
+两步向导：先选脚本，再填写任务、参数、凭证和运行时间。
+
+![新建任务](docs/screenshots/03-task-wizard.png)
 
 ### 脚本库
 
-![脚本库](docs/screenshots/03-scripts.png)
+脚本按卡片展示，详情里查看参数、凭证、示例参数和源码。
 
-### 新建脚本
-
-![新建脚本](docs/screenshots/04-script-form.png)
+![脚本库](docs/screenshots/04-scripts.png)
 
 ### 脚本详情
 
+运行参数、需要的凭证和自定义脚本源码。
+
 ![脚本详情](docs/screenshots/05-script-detail.png)
+
+### 执行记录
+
+按任务和结果筛选，打开详情查看这次拿到了什么、是否达成以及关键过程。
+
+![执行记录](docs/screenshots/06-runs.png)
+
+### 执行统计
+
+完成率、成功/已签到/失败分布、最近 7 天趋势和各脚本表现。
+
+![执行统计](docs/screenshots/07-stats.png)
+
+### 凭证库
+
+凭证按卡片展示，密码和 Cookie 默认遮挡。
+
+![凭证库](docs/screenshots/08-secrets.png)
+
+### 凭证详情
+
+点开凭证后逐字段查看，眼睛按钮只显示当前字段，可复制或编辑。
+
+![凭证详情](docs/screenshots/09-secret-detail.png)
 
 ## 环境要求
 
