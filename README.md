@@ -1,10 +1,12 @@
 # PaopaoHands（泡泡之手）
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/blazinghands/paopaohands)](https://m8ven.ai/mcp/blazinghands/paopaohands?s=readme)
+
 PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按定时或手动方式执行 HTTP / 浏览器脚本，记录任务目标、实际结果和证据，并提供 Web 面板与 MCP Server 两种使用入口。
 
 - 部署在自己服务器或本机，任务由自己的引擎执行。
 - 面板用于直接查看、创建和操作任务。
-- MCP 用于接入 Agent，让 Agent 管理任务；Agent 也可从状态工具拿到面板地址交给用户查看。
+- MCP 用于接入 Agent，让 Agent 查询、创建和运行任务；所有操作都在使用者自己的引擎上执行。
 - MCP 默认连接本机引擎，不使用任何第三方共享服务地址或令牌。
 
 ## 组成
@@ -141,11 +143,12 @@ http://localhost:8787/paopao/?token=你的OAC_AUTH_TOKEN
 
 打开面板地址后，可以：
 
-- 在「首页」查看今日成功、今日已完成、失败、正在运行和下次运行。
+- 在「首页」查看今天成功（含已签到）、失败、正在运行和下次运行。
 - 在「自动任务」创建任务，查看最近结果和站点链接，手动运行或启停任务。
-- 在「执行记录」查看运行历史，打开结果卡查看目标、实际结果、是否达成和证据。
-- 在「成绩单」查看按天运行统计与脚本表现。
-- 在「设置」管理连接、主题和通知策略。
+- 在「执行记录」查看运行历史，打开结果卡查看这次拿到什么、是否达成和关键过程。
+- 在「执行统计」查看完成率、按天运行趋势与各脚本表现。
+- 在「脚本库」和「凭证库」浏览脚本与凭证，点开详情查看参数、源码或具体字段值。
+- 在「设置」切换跟随系统 / 浅色 / 深色主题，查看面板地址与令牌状态。
 
 创建任务使用两步向导：选择脚本、设置任务并保存。任务表单中的「目标值」和「证据关键词」用于判定结果是否达成。
 
@@ -242,14 +245,17 @@ export default {
     const res = await ctx.http.post("https://example.com/api/checkin", {})
     const text = res.text ?? JSON.stringify(res.json ?? {})
     ctx.log(text)
-    if (/success|成功/i.test(text)) return ctx.goal("签到成功")
+    if (/success|成功/i.test(text)) {
+      ctx.goal("签到成功")
+      return { status: "success", message: "签到成功", logs: text }
+    }
     if (/already|已签/i.test(text)) return { status: "already", message: "今天已签到" }
     return { status: "failed", message: "未识别成功标志，请检查 Cookie", logs: text }
   }
 }
 ```
 
-`ctx.goal(value)` 返回 `success` 并把 `value` 作为实际达成值；引擎会将它与任务的目标值、证据关键词比对，写入运行结果的「是否达成」。
+`ctx.goal(value)` 用于记录本次实际达成的目标值，本身没有返回值。调用后必须显式 `return { status: "success", ... }`，引擎才会把这次运行标记为成功，并用目标值与证据关键词判断是否达成。
 
 ## 开发
 
@@ -280,6 +286,10 @@ docs/
   SCRIPT_SPEC.md
   UI_RESEARCH.md
 ```
+
+## M8ven
+
+本项目收录于 [M8ven MCP Trust Index](https://m8ven.ai/mcp/blazinghands/paopaohands)。M8ven 会读取 GitHub 公开源码，列出 MCP 暴露的工具、环境变量和静态检查结果；页面评级反映项目成熟度与可验证程度，不等同于安全认证。徽章会随目录重新扫描自动更新。
 
 ## 许可证
 

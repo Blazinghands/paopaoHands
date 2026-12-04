@@ -1,5 +1,7 @@
 # paopao-hands-mcp
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/blazinghands/paopaohands)](https://m8ven.ai/mcp/blazinghands/paopaohands?s=readme)
+
 PaopaoHands（泡泡之手）的 Model Context Protocol 服务端。
 它把远程签到引擎的 REST API 封装成 MCP 工具，让 Claude Desktop、OpenCode、Cursor 等 MCP 客户端直接用自然语言管理签到任务。
 

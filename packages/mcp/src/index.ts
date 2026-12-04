@@ -545,7 +545,7 @@ server.registerTool(
     description: "查看泡泡之手引擎是否在线、任务总数、启用数、失败任务和下次运行时间。排查问题前先调用。",
     inputSchema: z.object({}),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   },
   async () =>
     wrapped(async () => {
@@ -598,7 +598,7 @@ server.registerTool(
       status: z.enum(["all", "enabled", "disabled", "failed"]).optional().describe("筛选状态，默认 all")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ query, status }) =>
     wrapped(async () => {
@@ -641,7 +641,7 @@ server.registerTool(
       query: z.string().optional().describe("按脚本名称或 ID 搜索")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ query }) =>
     wrapped(async () => {
@@ -699,7 +699,7 @@ server.registerTool(
       query: z.string().optional().describe("按名称或字段搜索")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ query }) =>
     wrapped(async () => {
@@ -754,7 +754,7 @@ server.registerTool(
       logChars: z.number().int().min(500).max(12000).optional().describe("详情日志保留末尾字符数，默认 4000")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ task, runId, status, limit, logChars }) =>
     wrapped(async () => {
@@ -824,7 +824,7 @@ server.registerTool(
       days: z.number().int().min(1).max(365).optional().describe("统计天数，默认 7")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ days }) =>
     wrapped(async () => {
@@ -880,7 +880,7 @@ server.registerTool(
       count: z.number().int().min(1).max(10).optional().describe("预览次数，默认 5")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ cron, timezone, count }) =>
     wrapped(async () => {
@@ -915,7 +915,7 @@ server.registerTool(
       enabled: z.boolean().optional().describe("创建后是否启用，默认 true")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
   async ({ name, script, cron, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, enabled }) =>
     wrapped(async () => {
@@ -979,7 +979,7 @@ server.registerTool(
       enabled: z.boolean().optional().describe("启用或停用")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   },
   async ({ task: taskRef, name, script, cron, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, enabled }) =>
     wrapped(async () => {
@@ -1045,7 +1045,7 @@ server.registerTool(
       enabled: z.boolean().describe("true 启用，false 停用")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: false, idempotentHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ task: taskRef, enabled }) =>
     wrapped(async () => {
@@ -1077,7 +1077,7 @@ server.registerTool(
       logChars: z.number().int().min(500).max(12000).optional().describe("失败时日志末尾字符数，默认 4000")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
   async ({ task: taskRef, waitSeconds, logChars }) =>
     wrapped(async () => {
@@ -1128,7 +1128,7 @@ server.registerTool(
       task: z.string().min(1).describe("任务名称或 ID")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: true, idempotentHint: false }
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
   },
   async ({ task: taskRef }) =>
     wrapped(async () => {
@@ -1158,7 +1158,7 @@ server.registerTool(
       replace: z.boolean().optional().describe("true 时用 values 完全替换现有字段，默认合并")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: true, idempotentHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   },
   async ({ name, values, secret, replace }) =>
     wrapped(async () => {
@@ -1211,7 +1211,7 @@ server.registerTool(
       logChars: z.number().int().min(500).max(12000).optional().describe("日志末尾字符数，默认 4000")
     }),
     outputSchema: OUTPUT,
-    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
   async ({ script, params, secret, targetValue, targetKeyword, timeoutMs, logChars }) =>
     wrapped(async () => {
@@ -1262,7 +1262,7 @@ server.registerTool(
     description: "获取编写泡泡之手脚本的完整规范与最小示例。重点说明 ctx.goal 是 void，以及 HTTP/浏览器模式、凭证和成功判定。",
     inputSchema: z.object({}),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async () =>
     wrapped(async () =>
