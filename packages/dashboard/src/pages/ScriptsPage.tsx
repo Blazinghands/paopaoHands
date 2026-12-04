@@ -19,21 +19,6 @@ function fieldHint(field: FieldDescriptor): string {
   return field.help || field.placeholder || "—"
 }
 
-function FieldChips({ fields, limit = 3 }: { fields: FieldDescriptor[]; limit?: number }) {
-  if (fields.length === 0) return <span className="cell-muted">—</span>
-  return (
-    <div className="field-list">
-      {fields.slice(0, limit).map((field) => (
-        <div className="field-line" key={field.key} title={field.key + "：" + fieldHint(field)}>
-          <span className="field-line-label">{field.label || field.key}</span>
-          <code className="field-line-key">{field.key}</code>
-        </div>
-      ))}
-      {fields.length > limit ? <div className="field-more">还有 {fields.length - limit} 个字段，详情里看全部</div> : null}
-    </div>
-  )
-}
-
 function FieldTable({ fields, empty, secret = false }: { fields: FieldDescriptor[]; empty: string; secret?: boolean }) {
   if (fields.length === 0) return <p className="cell-muted">{empty}</p>
   return (
@@ -197,6 +182,9 @@ export function ScriptsPage({
                       <ModeBadge mode={script.mode} />
                       <span>{script.source ?? (script.builtin ? "内置" : "自定义")}</span>
                       <span className="meta-sep">·</span>
+                      <span>{fields.length > 0 ? `${fields.length} 个运行参数` : "无需参数"}</span>
+                      {creds.length > 0 ? <><span className="meta-sep">·</span><span>需要 {creds.length} 项凭证</span></> : null}
+                      <span className="meta-sep">·</span>
                       <span>{usage(script)} 个任务在用</span>
                     </div>
                   </div>
@@ -217,16 +205,6 @@ export function ScriptsPage({
                       ]}
                     />
                   </div>
-                </div>
-                <div className="script-card-fields">
-                  <section className="script-field-group">
-                    <h3>运行参数</h3>
-                    <FieldChips fields={fields} limit={4} />
-                  </section>
-                  <section className="script-field-group">
-                    <h3>需要的凭证</h3>
-                    <FieldChips fields={creds} limit={4} />
-                  </section>
                 </div>
               </article>
             )

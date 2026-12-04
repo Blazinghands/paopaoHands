@@ -33,7 +33,7 @@ import type { LogSource } from "./LogDrawer"
 import { useOverlay } from "./useOverlay"
 
 type SourceTab = "library" | "prompt" | "paste"
-type Step = 1 | 2 | 3
+type Step = 1 | 2
 
 export interface WizardRequest {
   id?: string
@@ -186,6 +186,10 @@ export function TaskWizard({
         } else if (request.initialScriptId) {
           const script = scriptList.find((item) => item.id === request.initialScriptId)
           setParams(fieldsDefaults(scriptFields(script)))
+          if (script) {
+            setTaskName(script.name + " 任务")
+            setSecretId(matchSecret(script, secretList))
+          }
           setStep(request.initialStep ?? 2)
         }
       })
@@ -233,7 +237,7 @@ export function TaskWizard({
   }, [pasteCode])
 
   useEffect(() => {
-    if (step !== 3 || !cron.trim()) return
+    if (step !== 2 || !cron.trim()) return
     let active = true
     const timer = window.setTimeout(() => {
       api.previewCron(cron.trim(), timezone.trim() || defaultTimezone(), 3)
@@ -243,11 +247,27 @@ export function TaskWizard({
     return () => { active = false; window.clearTimeout(timer) }
   }, [step, cron, timezone])
 
+  /** 优先自动选中字段完全匹配的凭证，少让用户做一次选择。 */
+  const matchSecret = (script: ScriptDescriptor, list: SecretMeta[]) => {
+    const keys = script.credentials.map((field) => field.key)
+    if (!keys.length) return ""
+    const candidates = list.filter((secret) => keys.every((key) => secret.keys.includes(key)))
+    if (candidates.length === 1) return candidates[0]?.id ?? ""
+    if (candidates.length > 1) {
+      const named = candidates.find((secret) => secret.name.includes(script.name.slice(0, 2)))
+      return named?.id ?? ""
+    }
+    return ""
+  }
+
   const chooseScript = (script: ScriptDescriptor) => {
+    const previousDefault = descriptor ? descriptor.name + " 任务" : ""
     setChosenScriptId(script.id)
     setParams(fieldsDefaults(scriptFields(script)))
     setJsonText("{}")
     setJsonOpen(false)
+    setSecretId((current) => current || matchSecret(script, secrets))
+    setTaskName((current) => (!current.trim() || current === previousDefault ? script.name + " 任务" : current))
     setError("")
     setStep(2)
   }
@@ -400,7 +420,7 @@ export function TaskWizard({
     )
   })
 
-  const stepLabel = ["选择脚本", "参数与凭证", "定时与保存"]
+  const stepLabel = ["选择脚本", "设置任务"]
 
   return createPortal(
     <div className="wizard-overlay" onClick={onOverlayClick}>
@@ -415,7 +435,7 @@ export function TaskWizard({
       <div className="wizard-head">
         <div className="wizard-heading">
           <h2 className="dialog-title">{request.id ? "编辑任务" : "新建任务"}</h2>
-          <p className="field-help">三步完成：选脚本、配参数、设定时。</p>
+          <p className="field-help">先选脚本，再确认任务内容和运行时间。两步完成。</p>
         </div>
         <button className="btn btn-icon" type="button" aria-label="关闭" onClick={onClose}>
           <CloseIcon />
@@ -442,7 +462,7 @@ export function TaskWizard({
 
       {!loading && step === 1 ? (
         <div className="wizard-body" key="step-1">
-          <p className="field-help">选一个脚本，或粘贴已有代码；参数与凭证会在下一步自动生成。</p>
+          <p className="field-help">选一个现成脚本，或者让 AI 生成、直接粘贴代码。下一步再填写任务信息和运行时间。</p>
           <div className="tab-row" role="tablist" aria-label="脚本来源">
             <button className="tab" type="button" role="tab" aria-selected={tab === "library"} onClick={() => setTab("library")}>从脚本库选择</button>
             <button className="tab" type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}><SparkIcon />获取提示词</button>
@@ -469,9 +489,8 @@ export function TaskWizard({
                           <span className="cell-sub">{script.summary || "暂无描述"}</span>
                           <div className="chip-row">
                             <span className="chip">{script.mode === "browser" ? "浏览器" : "HTTP"}</span>
-                            {fields.slice(0, 3).map((field) => <span className="chip" key={field.key}>{field.key}</span>)}
-                            {fields.length > 3 ? <span className="chip">+{fields.length - 3}</span> : null}
-                            {creds.length > 0 ? <span className="chip">凭证 {creds.length}</span> : null}
+                            {fields.length > 0 ? <span className="chip">{fields.length} 个运行参数</span> : null}
+                            {creds.length > 0 ? <span className="chip">需要 {creds.length} 项凭证</span> : null}
                           </div>
                         </div>
                         <button className="btn btn-secondary" type="button" onClick={() => chooseScript(script)}>使用</button>
@@ -541,14 +560,21 @@ export function TaskWizard({
 
       {!loading && step === 2 ? (
         <div className="wizard-body" key="step-2">
-          <div className="breadcrumb">
-            <span className="crumb">脚本：{descriptor?.name ?? "已删除脚本"}</span>
-            <button className="btn btn-text" type="button" onClick={() => setStep(1)}>更换</button>
+          <div className="wizard-script-summary">
+            <div className="wizard-script-info">
+              <span className="field-label">已选脚本</span>
+              <strong>{descriptor?.name ?? "已删除脚本"}</strong>
+              <p className="field-help">{descriptor?.summary ?? "这个脚本已不在脚本库中，请更换后再保存。"}</p>
+            </div>
+            <button className="btn btn-text" type="button" onClick={() => setStep(1)}>更换脚本</button>
           </div>
-          <p className="field-help">下面的表单由脚本描述生成；必填项标有 *，参数不会以原始 JSON 形式展示。</p>
 
           <section className="form-section" data-wizard-params>
-            <h2 className="section-title">参数</h2>
+            <h2 className="section-title">任务内容</h2>
+            <p className="section-note">填写脚本运行时要用的信息；带 * 的为必填，其余可以保持默认。</p>
+            <Field label="任务名称" required help="显示在任务列表里的名称，已经按脚本名自动填好。">
+              <input className="input" value={taskName} onChange={(event) => setTaskName(event.target.value)} />
+            </Field>
             {paramFields.length > 0 ? (
               <div className="form-grid">
                 {paramFields.map((field) => (
@@ -563,83 +589,63 @@ export function TaskWizard({
                 ))}
               </div>
             ) : (
-              <p className="field-help">该脚本不需要额外参数。</p>
+              <p className="field-help">这个脚本不需要额外参数。</p>
             )}
             <details className="advanced" onToggle={(event) => {
               const open = event.currentTarget.open
               setJsonOpen(open)
               if (open) setJsonText(JSON.stringify(collectParams() ?? params, null, 2))
             }}>
-              <summary>高级：JSON 参数</summary>
+              <summary>高级：直接编辑 JSON 参数</summary>
               <textarea className="textarea mono" value={jsonText} onChange={(event) => setJsonText(event.target.value)} aria-label="参数 JSON" />
-              <p className="field-help">仅用于排查问题，普通情况请使用上方表单。</p>
+              <p className="field-help">只有排查问题时才需要；普通情况请使用上面的表单。</p>
             </details>
           </section>
 
           <section className="form-section">
             <div className="section-head">
-              <h2 className="section-title">凭证</h2>
+              <h2 className="section-title">登录凭证</h2>
               <button className="btn btn-text" type="button" onClick={() => setSecretModal(true)}><PlusIcon />新建凭证</button>
             </div>
             {credentialFields.length > 0 ? (
-              <p className="field-help">脚本需要：{credentialFields.map((field) => field.label).join("、")}。选择凭证后，运行时代入明文。</p>
-            ) : null}
-            <Field label="关联凭证">
+              <p className="field-help">
+                这个脚本需要：{credentialFields.map((field) => field.label || field.key).join("、")}。凭证保存在凭证库，运行时自动带入，不会写进日志。
+              </p>
+            ) : (
+              <p className="field-help">这个脚本不需要登录凭证。</p>
+            )}
+            <Field label="使用哪个凭证" help={secretId ? "已按字段自动匹配，也可以换成别的凭证。" : "从凭证库选择登录信息；还没有就先新建。"}>
               <select className="select" value={secretId} onChange={(event) => setSecretId(event.target.value)}>
                 <option value="">不关联</option>
                 {secrets.map((secret) => <option key={secret.id} value={secret.id}>{secret.name}</option>)}
               </select>
             </Field>
             {secretId ? (
-              <p className="field-help">已选择：{secrets.find((secret) => secret.id === secretId)?.name ?? secretId}。明文不会再次显示。</p>
+              <p className="field-help">已选择：{secrets.find((secret) => secret.id === secretId)?.name ?? secretId}。需要修改内容时，到凭证库编辑。</p>
             ) : credentialFields.length > 0 ? (
-              <p className="field-help">缺少凭证可能导致运行失败；可先试运行确认。</p>
+              <p className="field-help">缺少凭证会导致运行失败；可以先保存，再到凭证库补上。</p>
             ) : null}
           </section>
 
           <section className="form-section">
-            <h2 className="section-title">实现后的目标值</h2>
-            <div className="form-grid">
-              <Field label="目标值" help="预期结果，例如 $5 或 2500000 额度。">
-                <input className="input" value={targetValue} placeholder="$5" onChange={(event) => setTargetValue(event.target.value)} />
-              </Field>
-              <Field label="证据关键词" help="实际结果包含该词时才算达成，例如 Check-in successful。">
-                <input className="input" value={targetKeyword} placeholder="Check-in successful" onChange={(event) => setTargetKeyword(event.target.value)} />
-              </Field>
-            </div>
-          </section>
-
-          <div className="form-actions wizard-trial">
-            <button className="btn btn-text" type="button" disabled={trialBusy} onClick={() => void trial()}>
-              {trialBusy ? "试运行中…" : <><span className="play-glyph" aria-hidden="true" />试运行一次</>}
-            </button>
-            <button className="btn btn-text" type="button" onClick={() => {
-              setError("请检查必填参数与凭证后重试")
-              document.querySelector("[data-wizard-params]")?.scrollIntoView({ block: "center" })
-            }}>修复参数</button>
-          </div>
-
-        </div>
-      ) : null}
-
-      {!loading && step === 3 ? (
-        <div className="wizard-body" key="step-3">
-          <div className="breadcrumb">
-            <span className="crumb">脚本：{descriptor?.name ?? "已删除脚本"}</span>
-            <button className="btn btn-text" type="button" onClick={() => setStep(1)}>更换</button>
-          </div>
-
-          <section className="form-section">
-            <h2 className="section-title">运行时间</h2>
+            <h2 className="section-title">什么时候运行</h2>
             <div className="presets">
               {PRESETS.map((preset) => (
                 <button className="preset" type="button" key={preset.value} aria-pressed={cron.trim() === preset.value} onClick={() => setCron(preset.value)}>{preset.label}</button>
               ))}
               <button className="preset" type="button" aria-pressed={!PRESETS.some((preset) => preset.value === cron.trim())} onClick={() => setCron("")}>自定义</button>
             </div>
-            <Field label="cron 表达式" required help={describeCron(cron)}>
-              <input className="input mono" value={cron} placeholder="0 9 * * *" onChange={(event) => { setCron(event.target.value); setCronPreview(null) }} />
-            </Field>
+            <div className="form-grid">
+              <Field label="运行频率" required help={describeCron(cron)}>
+                <input className="input mono" value={cron} placeholder="0 9 * * *" onChange={(event) => { setCron(event.target.value); setCronPreview(null) }} />
+              </Field>
+              <Field label="时区">
+                <input className="input" list="oac-wizard-timezones" value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+                <datalist id="oac-wizard-timezones">
+                  <option value="Asia/Shanghai" /><option value="UTC" /><option value="Asia/Tokyo" /><option value="Europe/London" />
+                </datalist>
+              </Field>
+            </div>
             <div className="cron-preview">
               <span className="field-label">接下来 3 次运行</span>
               {previewTimes(cronPreview).length > 0 ? (
@@ -652,33 +658,52 @@ export function TaskWizard({
             </div>
           </section>
 
-          <section className="form-section">
-            <h2 className="section-title">任务选项</h2>
-            <div className="form-grid">
-              <Field label="任务名称" required>
-                <input className="input" value={taskName} onChange={(event) => setTaskName(event.target.value)} />
-              </Field>
-              <Field label="时区">
-                <input className="input" list="oac-wizard-timezones" value={timezone} onChange={(event) => setTimezone(event.target.value)} />
-                <datalist id="oac-wizard-timezones">
-                  <option value="Asia/Shanghai" /><option value="UTC" /><option value="Asia/Tokyo" /><option value="Europe/London" />
-                </datalist>
-              </Field>
-              <Field label="超时（毫秒）">
-                <input className="input" type="number" min={0} value={timeoutMs} onChange={(event) => setTimeoutMs(event.target.value)} />
-              </Field>
-              <Field label="重试次数">
-                <input className="input" type="number" min={0} value={retries} onChange={(event) => setRetries(event.target.value)} />
-              </Field>
-              <Field label="通知策略">
-                <select className="select" value={notifyPolicy} onChange={(event) => setNotifyPolicy(event.target.value as NotifyPolicy)}>
-                  <option value="always">每次运行后通知</option>
-                  <option value="failure">仅失败时通知</option>
-                </select>
-              </Field>
-              <Switch label="启用任务" checked={enabled} onChange={setEnabled} />
+          <details className="advanced wizard-more">
+            <summary>更多选项（结果判定、超时、重试、通知）</summary>
+            <div className="wizard-advanced-body">
+              <p className="field-help">这些都有合理默认值，只有需要精确判断结果或调整运行行为时才改。</p>
+              <div className="form-grid">
+                <Field label="目标值" help="预期结果，例如 $5 或 2500000 额度。">
+                  <input className="input" value={targetValue} placeholder="$5" onChange={(event) => setTargetValue(event.target.value)} />
+                </Field>
+                <Field label="证据关键词" help="实际结果包含该词时才算达成，例如 Check-in successful。">
+                  <input className="input" value={targetKeyword} placeholder="Check-in successful" onChange={(event) => setTargetKeyword(event.target.value)} />
+                </Field>
+                <Field label="最长运行时间（秒）" help="超过后自动中止，避免卡住。">
+                  <input
+                    className="input"
+                    type="number"
+                    min={1}
+                    value={String(Math.max(1, Math.round((Number(timeoutMs) || 60000) / 1000)))}
+                    onChange={(event) => {
+                      const seconds = Number(event.target.value)
+                      setTimeoutMs(String(Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60000))
+                    }}
+                  />
+                </Field>
+                <Field label="失败重试次数">
+                  <input className="input" type="number" min={0} value={retries} onChange={(event) => setRetries(event.target.value)} />
+                </Field>
+                <Field label="通知策略">
+                  <select className="select" value={notifyPolicy} onChange={(event) => setNotifyPolicy(event.target.value as NotifyPolicy)}>
+                    <option value="always">每次运行后通知</option>
+                    <option value="failure">仅失败时通知</option>
+                  </select>
+                </Field>
+                <Switch label="启用任务" checked={enabled} onChange={setEnabled} />
+              </div>
             </div>
-          </section>
+          </details>
+
+          <div className="form-actions wizard-trial">
+            <button className="btn btn-text" type="button" disabled={trialBusy} onClick={() => void trial()}>
+              {trialBusy ? "试运行中…" : <><span className="play-glyph" aria-hidden="true" />先试运行一次</>}
+            </button>
+            <button className="btn btn-text" type="button" onClick={() => {
+              setError("请检查必填参数与凭证后重试")
+              document.querySelector("[data-wizard-params]")?.scrollIntoView({ block: "center" })
+            }}>修复参数</button>
+          </div>
 
           {request.id ? (
             <div className="form-actions">
@@ -691,17 +716,11 @@ export function TaskWizard({
 
       {!loading ? (
         <div className="wizard-footer">
-          <button className="btn btn-text" type="button" onClick={() => setStep(step === 3 ? 2 : 1)}>上一步</button>
           {step === 2 ? (
             <>
+              <button className="btn btn-text" type="button" onClick={() => setStep(1)}>上一步</button>
               <button className="btn btn-text" type="button" disabled={saving} onClick={() => void save("run")}>保存并立即运行</button>
-              <button className="btn btn-primary" type="button" onClick={() => setStep(3)}>下一步：定时<ChevronRightIcon /></button>
-            </>
-          ) : step === 3 ? (
-            <>
-              <button className="btn btn-text" type="button" disabled={saving} onClick={() => void save("draft")}>保存为草稿</button>
-              <button className="btn btn-text" type="button" disabled={saving} onClick={() => void save("enabled")}>保存并启用</button>
-              <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void save("run")}>保存并立即运行</button>
+              <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void save("enabled")}>{request.id ? "保存修改" : "保存并启用"}</button>
             </>
           ) : (
             <button className="btn btn-text" type="button" onClick={onClose}>取消</button>

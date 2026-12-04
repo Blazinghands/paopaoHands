@@ -3736,3 +3736,91 @@ code.settings-row-value {
     grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ============================================================
+   Task wizard / prompt / library summaries
+   ============================================================ */
+.wizard-script-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12) var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+}
+
+.wizard-script-info {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.wizard-script-info strong {
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.wizard-script-info .field-help {
+  margin: 0;
+}
+
+.wizard-more {
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--border);
+}
+
+.wizard-more > summary {
+  cursor: pointer;
+  font-size: var(--font-body-sm);
+  font-weight: 500;
+}
+
+.wizard-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding-top: var(--space-16);
+}
+
+.prompt-form textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.prompt-output {
+  min-height: 200px;
+  resize: vertical;
+}
+
+.prompt-spec .spec-block {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.script-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.secret-name {
+  font-size: var(--font-section);
+  font-weight: 600;
+}
+
+.secret-card-preview {
+  margin: var(--space-8) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--font-body-sm);
+  line-height: 1.6;
+}
+
+.secret-value-list--detail {
+  margin-top: var(--space-4);
+}

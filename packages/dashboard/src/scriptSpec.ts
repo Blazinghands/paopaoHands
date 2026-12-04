@@ -86,14 +86,45 @@ const SPEC_LINES: string[] = [
 /** 完整规范，供面板内直接阅读。 */
 export const SCRIPT_SPEC: string = SPEC_LINES.join("\n")
 
-/** 复制给外部 AI 的提示词：自包含，要求只输出 JS 代码。 */
-export const GENERATION_PROMPT: string = [
-  "请为「泡泡之手」签到引擎编写一个脚本。严格遵循下面的规范，只输出可直接运行的 JavaScript 代码：不要 Markdown 代码块，不要解释，不要多余文字。",
-  "",
-  SCRIPT_SPEC,
-  "",
-  "现在根据上面的规范输出脚本代码。再次强调：只输出 JS 代码本身，不要用代码块包裹，不要写任何说明。"
-].join("\n")
+export interface PromptInput {
+  site: string
+  goal: string
+  auth: string
+  success: string
+  extra: string
+}
+
+const orHint = (value: string, hint: string): string => value.trim() || hint
+
+/**
+ * 根据用户填写的任务信息生成自包含提示词。
+ * 只描述目标与约束，具体的页面选择器、接口地址由 AI 阅读页面后决定。
+ */
+export function buildGenerationPrompt(input: PromptInput): string {
+  const lines = [
+    "请为「泡泡之手」自动签到引擎编写一个可直接运行的脚本。",
+    "",
+    "## 这次要完成的事",
+    "- 目标网站：" + orHint(input.site, "（未填写，请根据任务描述判断）"),
+    "- 任务目标：" + orHint(input.goal, "（未填写，请根据网站判断最合理的签到或领取动作）"),
+    "- 登录方式：" + orHint(input.auth, "（未填写；如果需要登录，请使用 browser 模式并说明需要哪些凭证字段）"),
+    "- 成功标志：" + orHint(input.success, "（未填写；请选择页面上稳定、可验证的成功文案或数值变化）"),
+    "- 补充说明：" + orHint(input.extra, "无"),
+    "",
+    "## 实现要求",
+    "1. 先判断应该用 http 还是 browser：普通接口优先 http；需要登录、页面由 JavaScript 渲染或存在反爬挑战时用 browser。",
+    "2. 需要登录时，不要写死账号密码。在 descriptor.credentials 中声明 USERNAME、PASSWORD 或 COOKIE 等字段，运行时通过 ctx.secrets 读取。",
+    "3. 所有可能变化的地址、参数放进 descriptor.params，并给出合理默认值。",
+    "4. 成功与「今天已经签到」要分开返回 success 和 already；失败时 message 写清发生了什么、用户该怎么修。",
+    "5. 不要编造页面文案、接口地址或选择器；不确定的地方在注释里说明，并让失败信息可排查。",
+    "",
+    "## 输出格式",
+    "只输出 JavaScript 代码本身：不要 Markdown 代码块，不要解释，不要前后缀文字。代码必须 default export { descriptor, async run(ctx) }，不要引入外部依赖。",
+    "",
+    SCRIPT_SPEC
+  ]
+  return lines.join("\n")
+}
 
 /** 供粘贴脚本的描述符预览使用，避免在组件里散落魔法字符串。 */
 export const DESCRIPTOR_PATTERNS = {
