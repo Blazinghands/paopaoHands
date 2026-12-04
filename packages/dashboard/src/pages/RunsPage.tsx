@@ -105,7 +105,7 @@ export function RunsPage({
           ) : (
             <span className="summary-pills">
               <span className="summary-pill"><CheckIcon />成功 {summary.success}</span>
-              <span className="summary-pill"><MinusIcon />今天已完成 {summary.already}</span>
+              <span className="summary-pill"><MinusIcon />已签到 {summary.already}</span>
               <span className="summary-pill"><CrossIcon />失败 {summary.failed}</span>
             </span>
           )}
@@ -120,7 +120,7 @@ export function RunsPage({
         <select className="select filter-select" aria-label="按状态筛选" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
           <option value="all">全部状态</option>
           <option value="success">成功</option>
-          <option value="already">今天已完成</option>
+          <option value="already">已签到</option>
           <option value="failed">失败</option>
         </select>
       </div>

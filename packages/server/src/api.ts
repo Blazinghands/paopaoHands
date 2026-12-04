@@ -92,10 +92,11 @@ function settingsPatch(body: Record<string, unknown>): SettingsPatch {
     patch.notifyChannels = body.notifyChannels as string[]
   }
   if (body.theme !== undefined) {
-    if (body.theme !== "light" && body.theme !== "dark" && body.theme !== "auto") {
+    const theme = body.theme === "system" ? "auto" : body.theme
+    if (theme !== "light" && theme !== "dark" && theme !== "auto") {
       throw new Error("theme 只能是 light、dark 或 auto")
     }
-    patch.theme = body.theme
+    patch.theme = theme
   }
   return patch
 }
@@ -588,6 +589,12 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     const id = (request.params as { id: string }).id
     const secret = store.listSecrets().find((item) => item.id === id)
     return secret ?? fail(reply, 404, "密钥不存在")
+  })
+
+  app.get("/api/secrets/:id/values", async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const values = store.getSecretValues(id)
+    return values ? { values } : fail(reply, 404, "密钥不存在")
   })
 
   app.patch("/api/secrets/:id", async (request, reply) => {

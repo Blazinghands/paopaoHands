@@ -117,7 +117,7 @@ const STATUS_LABEL: Record<StatusKind, string> = {
   queued: "排队中",
   success: "成功",
   failed: "失败",
-  already: "今天已完成"
+  already: "已签到"
 }
 
 export function StatusLabel({

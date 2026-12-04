@@ -62,6 +62,7 @@ const API = {
   runsCleanup: "/api/runs/cleanup",
   secrets: "/api/secrets",
   secret: (id: string) => "/api/secrets/" + encodeURIComponent(id),
+  secretValues: (id: string) => "/api/secrets/" + encodeURIComponent(id) + "/values",
   settings: "/api/settings",
   events: "/api/events"
 } as const
@@ -299,6 +300,7 @@ function normalizeStats(raw: unknown): StatsSummary {
     completionRate: finiteNumber(record.completionRate),
     todayRuns: finiteNumber(record.todayRuns),
     todaySuccess: finiteNumber(record.todaySuccess),
+    todayAlready: finiteNumber(record.todayAlready),
     byScript: normalizeScriptStat(record.byScript),
     daily: normalizeDaily(record.daily),
     retentionDays: finiteNumber(record.retentionDays),
@@ -473,6 +475,14 @@ export const api = {
 
   secret: (id: string) => request<unknown>(API.secret(id)).then(normalizeSecret),
 
+  secretValues: (id: string): Promise<Record<string, string>> =>
+    request<unknown>(API.secretValues(id)).then((raw) => {
+      const values = asRecord(asRecord(raw).values)
+      const result: Record<string, string> = {}
+      for (const [key, value] of Object.entries(values)) result[key] = asString(value)
+      return result
+    }),
+
   createSecret: (input: SecretInput) =>
     request<unknown>(API.secrets, { method: "POST", body: jsonBody(input) }).then(normalizeSecret),
 
@@ -484,8 +494,10 @@ export const api = {
 
   getSettings: () => request<unknown>(API.settings).then(normalizeSettings),
 
-  updateSettings: (patch: SettingsPatch) =>
-    request<unknown>(API.settings, { method: "PATCH", body: jsonBody(patch) }).then(normalizeSettings)
+  updateSettings: (patch: SettingsPatch) => {
+    const body = patch.theme === "system" ? { ...patch, theme: "auto" } : patch
+    return request<unknown>(API.settings, { method: "PATCH", body: jsonBody(body) }).then(normalizeSettings)
+  }
 }
 
 export type EventKind = "task.updated" | "run.started" | "run.finished" | "log"

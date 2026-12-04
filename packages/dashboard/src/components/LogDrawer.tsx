@@ -135,19 +135,22 @@ export function LogDrawer({
             </div>
           </details>
 
-          <div className="log-toolbar">
-            {live && runId ? <span className="live-badge"><span className="conn-dot" />实时</span> : null}
-            <label className="log-search"><SearchIcon /><input type="search" value={query} placeholder="搜索日志" aria-label="搜索日志" onChange={(event) => setQuery(event.target.value)} /></label>
-            <button className={"btn btn-text" + (autoScroll ? " is-on" : "")} type="button" aria-pressed={autoScroll} onClick={() => setAutoScroll(!autoScroll)}>
-              <CheckIcon />自动滚动
-            </button>
-            <button className="btn btn-text" type="button" onClick={copyLogs}><CopyIcon />复制日志</button>
-            <button className="btn btn-text" type="button" onClick={downloadLogs}><DownloadIcon />下载</button>
-            {onRerun && run ? <button className="btn btn-text" type="button" onClick={onRerun}><RefreshIcon />重跑</button> : null}
-          </div>
+          <details className="advanced log-advanced" open={live ? true : undefined}>
+            <summary>原始日志（排查问题时查看）</summary>
+            <div className="log-toolbar">
+              {live && runId ? <span className="live-badge"><span className="conn-dot" />实时</span> : null}
+              <label className="log-search"><SearchIcon /><input type="search" value={query} placeholder="搜索日志" aria-label="搜索日志" onChange={(event) => setQuery(event.target.value)} /></label>
+              <button className={"btn btn-text" + (autoScroll ? " is-on" : "")} type="button" aria-pressed={autoScroll} onClick={() => setAutoScroll(!autoScroll)}>
+                <CheckIcon />自动滚动
+              </button>
+              <button className="btn btn-text" type="button" onClick={copyLogs}><CopyIcon />复制日志</button>
+              <button className="btn btn-text" type="button" onClick={downloadLogs}><DownloadIcon />下载</button>
+              {onRerun && run ? <button className="btn btn-text" type="button" onClick={onRerun}><RefreshIcon />重跑</button> : null}
+            </div>
 
-          <pre className="logs log-viewer" ref={logRef}><code>{displayLogs || "（暂无日志内容）"}</code></pre>
-          {query.trim() ? <p className="field-help">匹配 {lines.length} 行</p> : null}
+            <pre className="logs log-viewer" ref={logRef}><code>{displayLogs || "（暂无日志内容）"}</code></pre>
+            {query.trim() ? <p className="field-help">匹配 {lines.length} 行</p> : null}
+          </details>
         </>
       ) : null}
     </Drawer>

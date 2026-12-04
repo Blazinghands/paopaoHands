@@ -67,12 +67,18 @@ export function evidenceLines(logs: string | null | undefined, keyword: string |
   if (!text.trim()) return []
   const needle = String(keyword ?? "").trim().toLowerCase()
   const lines = text.split("\n").map((line) => line.trim()).filter(Boolean)
-  const relevant = lines.filter((line) => {
+  // 网页正文会被脚本整段回显到日志里，过滤掉超长行和脚本标题，避免详情被刷屏。
+  const clean = lines.filter((line) => line.length <= 400 && !/^脚本 .*模式$/.test(line))
+  const pool = clean.length > 0 ? clean : lines
+  const relevant = pool.filter((line) => {
     const lower = line.toLowerCase()
     return (needle.length > 0 && lower.includes(needle)) ||
       /成功|完成|签到|额度|获得|达成|失败|已签|quota|award|goal/.test(lower)
   })
-  return (relevant.length > 0 ? relevant : lines).slice(-limit).map((line) => plainResult(line))
+  return (relevant.length > 0 ? relevant : pool).slice(-limit).map((line) => {
+    const value = plainResult(line)
+    return value.length > 160 ? value.slice(0, 160) + "…" : value
+  })
 }
 
 export function durationValue(ms: number): string {

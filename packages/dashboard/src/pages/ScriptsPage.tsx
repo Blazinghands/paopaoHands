@@ -10,10 +10,57 @@ import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import type { WizardRequest } from "../components/TaskWizard"
 import { PageHeader } from "../components/TopBar"
 import { PlayIcon, PlusIcon, SparkIcon } from "../icons"
-import type { Notify, ScriptDescriptor, Task } from "../types"
+import type { FieldDescriptor, Notify, ScriptDescriptor, Task } from "../types"
 import { fieldsDefaults, scriptCredentials, scriptFields } from "../utils"
 
 type ModeFilter = "all" | "http" | "browser"
+
+function fieldHint(field: FieldDescriptor): string {
+  return field.help || field.placeholder || "—"
+}
+
+function FieldChips({ fields, limit = 3 }: { fields: FieldDescriptor[]; limit?: number }) {
+  if (fields.length === 0) return <span className="cell-muted">—</span>
+  return (
+    <div className="field-list">
+      {fields.slice(0, limit).map((field) => (
+        <div className="field-line" key={field.key} title={field.key + "：" + fieldHint(field)}>
+          <span className="field-line-label">{field.label || field.key}</span>
+          <code className="field-line-key">{field.key}</code>
+        </div>
+      ))}
+      {fields.length > limit ? <div className="field-more">还有 {fields.length - limit} 个字段，详情里看全部</div> : null}
+    </div>
+  )
+}
+
+function FieldTable({ fields, empty, secret = false }: { fields: FieldDescriptor[]; empty: string; secret?: boolean }) {
+  if (fields.length === 0) return <p className="cell-muted">{empty}</p>
+  return (
+    <div className="table-wrap field-table-wrap">
+      <table className="field-table">
+        <thead>
+          <tr>
+            <th scope="col">字段</th>
+            <th scope="col">名称</th>
+            <th scope="col">必填</th>
+            <th scope="col">说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((field) => (
+            <tr key={field.key}>
+              <td><code className="field-code">{field.key}</code></td>
+              <td>{field.label || "—"}</td>
+              <td><span className={"field-required" + (field.required ? " is-required" : "")}>{field.required ? "必填" : "可选"}</span></td>
+              <td className="cell-muted">{secret ? (field.help || "加密保存，不会显示") : fieldHint(field)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export function ScriptsPage({
   version,
@@ -136,70 +183,54 @@ export function ScriptsPage({
           onAction={() => (scripts.length === 0 ? setPromptOpen(true) : (setSearch(""), setModeFilter("all")))}
         />
       ) : (
-        <div className="table-wrap">
-          <table className="data-table data-table--scripts">
-            <thead>
-              <tr>
-                <th scope="col">名称</th>
-                <th scope="col">模式</th>
-                <th scope="col">参数字段</th>
-                <th scope="col">需凭证字段</th>
-                <th scope="col">来源</th>
-                <th scope="col" className="cell-num">使用次数</th>
-                <th scope="col">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((script) => {
-                const fields = scriptFields(script)
-                const creds = scriptCredentials(script)
-                const used = affected(script)
-                return (
-                  <tr key={script.id}>
-                    <td className="cell-name">
-                      <button className="row-link" type="button" onClick={() => setDetail(script)}>{script.name}</button>
-                      <span className="cell-sub">{script.summary || "暂无描述"}</span>
-                    </td>
-                    <td><ModeBadge mode={script.mode} /></td>
-                    <td>
-                      <div className="chip-row">
-                        {fields.slice(0, 3).map((field) => <span className="chip" key={field.key}>{field.key}</span>)}
-                        {fields.length > 3 ? <span className="chip">+{fields.length - 3}</span> : null}
-                        {fields.length === 0 ? <span className="cell-muted">—</span> : null}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="chip-row">
-                        {creds.slice(0, 3).map((field) => <span className="chip" key={field.key}>{field.key}</span>)}
-                        {creds.length === 0 ? <span className="cell-muted">—</span> : null}
-                      </div>
-                    </td>
-                    <td className="cell-muted">{script.source ?? (script.builtin ? "内置" : "自定义")}</td>
-                    <td className="cell-num">{usage(script)}</td>
-                    <td>
-                      <div className="cell-actions">
-                        <button className="btn btn-text" type="button" onClick={() => setDetail(script)}>详情</button>
-                        <button
-                          className="btn btn-primary btn-sm"
-                          type="button"
-                          onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
-                        >
-                          用此脚本
-                        </button>
-                        <RowMenu
-                          items={[
-                            { label: "编辑脚本", onClick: () => setEditing(script) },
-                            { label: "复制为新脚本", onClick: () => setCopying(script) },
-                            ...(script.builtin ? [] : [{ label: "删除脚本", onClick: () => setPending(script) }])
-                          ]}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className="script-card-list">
+          {visible.map((script) => {
+            const fields = scriptFields(script)
+            const creds = scriptCredentials(script)
+            return (
+              <article className="script-card" key={script.id}>
+                <div className="script-card-head">
+                  <div className="script-card-title">
+                    <button className="row-link script-name" type="button" onClick={() => setDetail(script)}>{script.name}</button>
+                    <p className="script-summary">{script.summary || "暂无描述"}</p>
+                    <div className="script-card-meta">
+                      <ModeBadge mode={script.mode} />
+                      <span>{script.source ?? (script.builtin ? "内置" : "自定义")}</span>
+                      <span className="meta-sep">·</span>
+                      <span>{usage(script)} 个任务在用</span>
+                    </div>
+                  </div>
+                  <div className="script-card-actions">
+                    <button className="btn btn-text" type="button" onClick={() => setDetail(script)}>详情</button>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      type="button"
+                      onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
+                    >
+                      用此脚本
+                    </button>
+                    <RowMenu
+                      items={[
+                        { label: "编辑脚本", onClick: () => setEditing(script) },
+                        { label: "复制为新脚本", onClick: () => setCopying(script) },
+                        ...(script.builtin ? [] : [{ label: "删除脚本", onClick: () => setPending(script) }])
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="script-card-fields">
+                  <section className="script-field-group">
+                    <h3>运行参数</h3>
+                    <FieldChips fields={fields} limit={4} />
+                  </section>
+                  <section className="script-field-group">
+                    <h3>需要的凭证</h3>
+                    <FieldChips fields={creds} limit={4} />
+                  </section>
+                </div>
+              </article>
+            )
+          })}
         </div>
       )}
 
@@ -215,15 +246,24 @@ export function ScriptsPage({
             <div className="meta-row"><span className="meta-key">来源</span><span className="meta-value">{detail.source ?? (detail.builtin ? "内置" : "自定义")}</span></div>
             <div className="meta-row"><span className="meta-key">使用次数</span><span className="meta-value tabular">{usage(detail)}</span></div>
             <div className="meta-row meta-row--wide"><span className="meta-key">描述</span><span className="meta-value">{detail.description ?? detail.summary ?? "—"}</span></div>
-            <div className="meta-row meta-row--wide"><span className="meta-key">参数字段</span><span className="meta-value">{scriptFields(detail).map((field) => field.label).join("、") || "—"}</span></div>
-            <div className="meta-row meta-row--wide"><span className="meta-key">凭证字段</span><span className="meta-value">{scriptCredentials(detail).map((field) => field.label).join("、") || "—"}</span></div>
           </div>
+          <section className="form-section">
+            <h2 className="section-title">运行参数</h2>
+            <p className="section-note">新建任务时可以填写的字段；留空时使用脚本默认值。</p>
+            <FieldTable fields={scriptFields(detail)} empty="这个脚本没有可填写的参数。" />
+          </section>
+          <section className="form-section">
+            <h2 className="section-title">需要的凭证</h2>
+            <p className="section-note">凭证保存在凭证库，不会写进脚本或日志。</p>
+            <FieldTable fields={scriptCredentials(detail)} empty="这个脚本不需要凭证。" secret />
+          </section>
           <section className="form-section">
             <h2 className="section-title">示例参数</h2>
             <CodeBlock value={JSON.stringify(fieldsDefaults(scriptFields(detail)), null, 2)} />
           </section>
           <section className="form-section">
-            <h2 className="section-title">代码</h2>
+            <h2 className="section-title">脚本源码</h2>
+            <p className="section-note">只读展示，修改脚本请用「编辑脚本」。</p>
             <CodeBlock value={detail.code ?? "—"} />
           </section>
           <div className="drawer-sticky-actions">

@@ -83,14 +83,10 @@ export function OverviewPage({
         <ErrorState text={error} onRetry={onRefresh} />
       ) : (
         <>
-          <section className="kpi-ribbon" aria-label="今天的情况">
+          <section className="kpi-ribbon kpi-ribbon--overview" aria-label="今天的情况">
             <div className="kpi kpi--primary">
               <span className="kpi-label">今天成功</span>
-              <span className="kpi-value kpi-value--display">{succeeded}</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">今天已完成</span>
-              <span className="kpi-value">{already}</span>
+              <span className="kpi-value kpi-value--display">{succeeded + already}</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">失败</span>
@@ -126,7 +122,7 @@ export function OverviewPage({
               <section className="section-block">
                 <div className="section-head">
                   <h2 className="section-title">最近结果</h2>
-                  <button className="btn btn-text header-link" type="button" onClick={() => navigate({ name: "stats" })}>查看成绩单</button>
+                  <button className="btn btn-text header-link" type="button" onClick={() => navigate({ name: "stats" })}>查看执行统计</button>
                 </div>
                 {recentResults.length === 0 ? (
                   <div className="state-line"><span>还没有结果，运行一次任务后就能看到</span></div>

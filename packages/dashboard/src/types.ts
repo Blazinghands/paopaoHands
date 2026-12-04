@@ -247,6 +247,7 @@ export interface StatsSummary {
   completionRate: number
   todayRuns: number
   todaySuccess: number
+  todayAlready: number
   byScript: ScriptStat[]
   daily: DailyStat[]
   retentionDays: number

@@ -16,6 +16,10 @@ function fullDate(iso: string | null): string {
   return formatTime(iso).slice(0, 10)
 }
 
+function percentOf(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 100) : 0
+}
+
 export function StatsPage({
   version,
   navigate,
@@ -60,10 +64,13 @@ export function StatsPage({
     ? [...stats.byScript].sort((left, right) => right.total - left.total)
     : []
 
+  const completion = stats ? Math.round(ratePercent(stats.completionRate)) : 0
+  const completed = stats ? stats.successRuns + stats.alreadyRuns : 0
+
   return (
     <main className="page">
       <PageHeader
-        title="成绩单"
+        title="执行统计"
         actions={
           <button className="btn btn-secondary" type="button" onClick={onRefresh}>
             <RefreshIcon />刷新
@@ -85,35 +92,91 @@ export function StatsPage({
         </div>
       ) : (
         <>
-          <section className="kpi-ribbon kpi-ribbon--four" aria-label="运行概览">
-            <div className="kpi kpi--primary">
-              <span className="kpi-label">总次数</span>
-              <span className="kpi-value kpi-value--display">{stats.totalRuns}</span>
+          <section className="stat-hero" aria-label="完成率概览">
+            <div className="stat-hero-summary">
+              <div
+                className="stat-ring"
+                role="img"
+                aria-label={"完成率 " + completion + "%"}
+                style={{ background: "conic-gradient(var(--success) " + completion + "%, var(--border) 0)" }}
+              >
+                <div className="stat-ring-inner">
+                  <strong>{completion}<span className="stat-ring-unit">%</span></strong>
+                  <span>完成率</span>
+                </div>
+              </div>
+              <div className="stat-hero-copy">
+                <span className="stat-eyebrow">总体表现</span>
+                <h2 className="stat-hero-title">{completed} / {stats.totalRuns} 次达成目标</h2>
+                <p className="stat-hero-note">成功和今日已签到都算完成，失败不计入完成率。</p>
+              </div>
             </div>
-            <div className="kpi">
-              <span className="kpi-label">完成比例</span>
-              <span className="kpi-value"><Rate value={stats.completionRate} /></span>
+            <div className="stat-breakdown">
+              <div className="stat-breakdown-row">
+                <span className="stat-dot stat-dot--success" aria-hidden="true" />
+                <span className="stat-breakdown-label">成功</span>
+                <span className="stat-breakdown-value">{stats.successRuns}</span>
+                <span className="stat-breakdown-pct">{percentOf(stats.successRuns, stats.totalRuns)}%</span>
+              </div>
+              <div className="stat-breakdown-row">
+                <span className="stat-dot stat-dot--already" aria-hidden="true" />
+                <span className="stat-breakdown-label">今日已签到</span>
+                <span className="stat-breakdown-value">{stats.alreadyRuns}</span>
+                <span className="stat-breakdown-pct">{percentOf(stats.alreadyRuns, stats.totalRuns)}%</span>
+              </div>
+              <div className="stat-breakdown-row">
+                <span className="stat-dot stat-dot--failed" aria-hidden="true" />
+                <span className="stat-breakdown-label">失败</span>
+                <span className="stat-breakdown-value">{stats.failedRuns}</span>
+                <span className="stat-breakdown-pct">{percentOf(stats.failedRuns, stats.totalRuns)}%</span>
+              </div>
             </div>
-            <div className="kpi">
-              <span className="kpi-label">今天运行</span>
-              <span className="kpi-value">{stats.todayRuns}</span>
+          </section>
+
+          <section className="stat-cards" aria-label="运行数据">
+            <div className="stat-card">
+              <span className="stat-card-label">总运行</span>
+              <span className="stat-card-value">{stats.totalRuns}</span>
+              <span className="stat-card-foot">全部执行记录</span>
             </div>
-            <div className="kpi">
-              <span className="kpi-label">今天成功</span>
-              <span className="kpi-value">{stats.todaySuccess}</span>
+            <div className="stat-card stat-card--info">
+              <span className="stat-card-label">今天运行</span>
+              <span className="stat-card-value">{stats.todayRuns}</span>
+              <span className="stat-card-foot">今天自动与手动执行</span>
+            </div>
+            <div className="stat-card stat-card--success">
+              <span className="stat-card-label">今天成功</span>
+              <span className="stat-card-value">{stats.todaySuccess + stats.todayAlready}</span>
+              <span className="stat-card-foot">含今日已签到</span>
+            </div>
+            <div className="stat-card stat-card--danger">
+              <span className="stat-card-label">失败记录</span>
+              <span className="stat-card-value">{stats.failedRuns}</span>
+              <span className="stat-card-foot">可到执行记录查看原因</span>
             </div>
           </section>
 
           <section className="stats-section">
             <div className="section-head stats-section-head">
-              <h2 className="section-title">最近 7 天执行情况</h2>
+              <div>
+                <h2 className="section-title">最近 7 天执行情况</h2>
+                <p className="section-note">柱子越高代表当天运行越多，颜色区分结果。</p>
+              </div>
+              <div className="chart-legend" aria-hidden="true">
+                <span className="chart-legend-item"><span className="chart-swatch chart-swatch--success" />成功</span>
+                <span className="chart-legend-item"><span className="chart-swatch chart-swatch--already" />已签到</span>
+                <span className="chart-legend-item"><span className="chart-swatch chart-swatch--failed" />失败</span>
+              </div>
             </div>
             <ActivityBars daily={stats.daily} />
           </section>
 
           <section className="stats-section">
             <div className="section-head stats-section-head">
-              <h2 className="section-title">各任务表现</h2>
+              <div>
+                <h2 className="section-title">各任务表现</h2>
+                <p className="section-note">按运行次数排序，条形颜色对应结果分布。</p>
+              </div>
             </div>
             {scripts.length === 0 ? (
               <div className="state-line">
@@ -121,38 +184,26 @@ export function StatsPage({
                 <button className="btn btn-text" type="button" onClick={() => navigate({ name: "scripts" })}>查看脚本库</button>
               </div>
             ) : (
-              <div className="table-wrap perf-table-wrap">
-                <table className="perf-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">脚本</th>
-                      <th scope="col" className="cell-num">运行</th>
-                      <th scope="col" className="cell-num">成功</th>
-                      <th scope="col" className="cell-num">失败</th>
-                      <th scope="col" className="cell-num">已完成</th>
-                      <th scope="col">完成比例</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {scripts.map((item) => (
-                      <tr key={item.scriptId}>
-                        <td className="cell-name"><span className="cell-main">{item.scriptName || "未命名脚本"}</span></td>
-                        <td className="cell-num">{item.total}</td>
-                        <td className="cell-num">{item.success}</td>
-                        <td className="cell-num is-failed">{item.failed}</td>
-                        <td className="cell-num">{item.already}</td>
-                        <td>
-                          <div className="progress-cell">
-                            <span className="progress">
-                              <span className="progress-fill" style={{ width: ratePercent(item.completionRate) + "%" }} />
-                            </span>
-                            <span className="progress-pct"><Rate value={item.completionRate} /></span>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="task-stat-list">
+                {scripts.map((item) => (
+                  <div className="task-stat" key={item.scriptId}>
+                    <div className="task-stat-head">
+                      <span className="task-stat-name">{item.scriptName || "未命名脚本"}</span>
+                      <span className="task-stat-total">{item.total} 次运行</span>
+                    </div>
+                    <div className="task-stat-bar" aria-hidden="true">
+                      <span className="task-stat-seg task-stat-seg--success" style={{ width: percentOf(item.success, item.total) + "%" }} />
+                      <span className="task-stat-seg task-stat-seg--already" style={{ width: percentOf(item.already, item.total) + "%" }} />
+                      <span className="task-stat-seg task-stat-seg--failed" style={{ width: percentOf(item.failed, item.total) + "%" }} />
+                    </div>
+                    <div className="task-stat-foot">
+                      <span className="task-stat-pill task-stat-pill--success">成功 {item.success}</span>
+                      <span className="task-stat-pill task-stat-pill--already">已签到 {item.already}</span>
+                      <span className="task-stat-pill task-stat-pill--failed">失败 {item.failed}</span>
+                      <span className="task-stat-rate"><Rate value={item.completionRate} /> 完成</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </section>

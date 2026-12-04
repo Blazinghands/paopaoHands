@@ -3,6 +3,7 @@ import { api, errorMessage } from "../api"
 import { Field, StatusLabel } from "./Fields"
 import { LoadingRows } from "./States"
 import { CloseIcon, EyeIcon, EyeOffIcon, PlusIcon } from "../icons"
+import { describeSecretKey } from "../secretFields"
 import type { Notify, SecretMeta, Task } from "../types"
 import { describeCron } from "../utils"
 
@@ -43,12 +44,13 @@ export function SecretForm({
     setLoading(true)
     setError("")
     api.secret(id)
-      .then((secret: SecretMeta) => {
+      .then(async (secret: SecretMeta) => {
+        const stored = await api.secretValues(id)
         if (!active) return
         setName(secret.name)
         setPairs(secret.keys.length === 0
           ? [blankPair()]
-          : secret.keys.map((key) => ({ key, value: "", touched: false, existing: true, revealed: false })))
+          : secret.keys.map((key) => ({ key, value: stored[key] ?? "", touched: false, existing: true, revealed: false })))
       })
       .catch((cause: unknown) => { if (active) setError(errorMessage(cause)) })
       .finally(() => { if (active) setLoading(false) })
@@ -90,8 +92,8 @@ export function SecretForm({
         setError("请为 " + key + " 填写值")
         return
       }
-      // 编辑时空值表示不修改，明文不会再次显示。
-      if (pair.value) values[key] = pair.value
+      // 编辑时把读取到的完整值一并提交：服务端按整体覆盖保存。
+      values[key] = pair.value
     }
     if (!id && Object.keys(values).length === 0) {
       setError("请填写至少一个值后保存")
@@ -140,6 +142,7 @@ export function SecretForm({
                   readOnly={pair.existing}
                   onChange={(event) => update(index, { key: event.target.value, touched: true })}
                 />
+                <span className="secret-key-hint">{describeSecretKey(pair.key)}</span>
               </div>
               <div className="secret-field-value">
                 <input
@@ -148,7 +151,7 @@ export function SecretForm({
                   aria-label="值"
                   autoComplete="off"
                   value={pair.value}
-                  placeholder={id ? "留空表示不修改" : "填写值"}
+                  placeholder={id ? "填写新值" : "填写值"}
                   onChange={(event) => update(index, { value: event.target.value, touched: true })}
                 />
                 <button
@@ -174,7 +177,7 @@ export function SecretForm({
         <button className="btn btn-text" type="button" onClick={add}>
           <PlusIcon />添加字段
         </button>
-        <p className="field-help">明文不会再次显示；留空表示不修改。</p>
+        <p className="field-help">值保存在加密凭证库中，点眼睛按钮可查看；编辑后保存会直接更新凭证。</p>
       </section>
 
       {id && tasks ? (

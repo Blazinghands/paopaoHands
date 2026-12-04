@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react"
-import { api, errorMessage } from "../api"
-import { Field } from "../components/Fields"
-import { LoadingRows } from "../components/States"
+import { useState } from "react"
+import { api, errorMessage, readToken } from "../api"
+import { MonitorIcon, MoonIcon, SunIcon } from "../icons"
 import { PageHeader } from "../components/TopBar"
-import type { Notify, NotifyPolicy, SettingsPatch, ThemePreference } from "../types"
+import type { Notify, ThemePreference } from "../types"
+
+const THEMES: Array<{ value: ThemePreference; label: string; hint: string; Icon: typeof SunIcon }> = [
+  { value: "system", label: "跟随系统", hint: "随设备自动切换", Icon: MonitorIcon },
+  { value: "light", label: "浅色", hint: "始终使用明亮界面", Icon: SunIcon },
+  { value: "dark", label: "深色", hint: "适合夜间查看", Icon: MoonIcon }
+]
 
 export function SettingsPage({
   notify,
@@ -14,102 +19,100 @@ export function SettingsPage({
   preference: ThemePreference
   onThemeChange: (value: ThemePreference) => void
 }) {
-  const [policy, setPolicy] = useState<NotifyPolicy>("always")
-  const [channels, setChannels] = useState("")
-  const [engineUrl, setEngineUrl] = useState("")
-  const [token, setToken] = useState("")
   const [theme, setTheme] = useState<ThemePreference>(preference)
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState("")
+  const [saving, setSaving] = useState<ThemePreference | "">("")
+  const tokenReady = Boolean(readToken())
+  const address = window.location.origin + (import.meta.env.BASE_URL.replace(/\/$/, "") || "")
 
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    api.getSettings()
-      .then((value) => {
-        if (!active) return
-        setPolicy(value.notifyPolicy)
-        setChannels(value.channels)
-        setEngineUrl(value.engineUrl)
-        setToken("")
-        setTheme(value.theme === preference ? preference : value.theme)
-        if (value.theme !== preference) onThemeChange(value.theme)
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(errorMessage(cause))
-      })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [])
-
-  const save = async () => {
-    setSaving(true)
-    setError("")
-    const patch: SettingsPatch = {
-      notifyPolicy: policy,
-      channels,
-      engineUrl,
-      theme
-    }
-    if (token) patch.token = token
+  const chooseTheme = async (value: ThemePreference) => {
+    setTheme(value)
+    onThemeChange(value)
+    setSaving(value)
     try {
-      await api.updateSettings(patch)
-      setToken("")
-      onThemeChange(theme)
-      notify("设置已保存")
+      // 服务端存 auto 表示跟随系统；本地偏好已即时生效。
+      await api.updateSettings({ theme: value })
     } catch (cause) {
-      setError(errorMessage(cause))
+      notify(errorMessage(cause))
     } finally {
-      setSaving(false)
+      setSaving("")
     }
   }
 
-  if (loading) return <main className="page"><LoadingRows count={5} columns={[2, 3]} /></main>
-
   return (
     <main className="page">
-      <PageHeader title="设置" actions={
-        <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void save()}>保存设置</button>
-      } />
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <form className="form" onSubmit={(event) => { event.preventDefault(); void save() }}>
-        <section className="form-section">
-          <h2 className="section-title">通知</h2>
-          <div className="form-grid">
-            <Field label="通知策略" help="选择每次运行后通知，或仅在失败时通知。">
-              <select className="select" value={policy} onChange={(event) => setPolicy(event.target.value as NotifyPolicy)}>
-                <option value="always">每次运行后通知</option>
-                <option value="failure">仅失败时通知</option>
-              </select>
-            </Field>
-            <Field label="通知渠道" help="填写渠道地址，多个用逗号分隔。">
-              <input className="input" value={channels} onChange={(event) => setChannels(event.target.value)} />
-            </Field>
+      <PageHeader title="设置" />
+
+      <section className="settings-section">
+        <div className="section-head">
+          <div>
+            <h2 className="section-title">外观</h2>
+            <p className="section-note">选择后立即生效，并保存在这台设备上。</p>
           </div>
-        </section>
-        <section className="form-section">
-          <h2 className="section-title">引擎连接</h2>
-          <div className="form-grid">
-            <Field label="引擎地址">
-              <input className="input" value={engineUrl} placeholder="http://127.0.0.1:8787" onChange={(event) => setEngineUrl(event.target.value)} />
-            </Field>
-            <Field label="令牌" help="明文不会再次显示；留空表示不修改。">
-              <input className="input" type="password" autoComplete="off" value={token} placeholder="留空保持不变" onChange={(event) => setToken(event.target.value)} />
-            </Field>
+        </div>
+        <div className="theme-options" role="group" aria-label="主题">
+          {THEMES.map(({ value, label, hint, Icon }) => (
+            <button
+              key={value}
+              className={"theme-option" + (theme === value ? " is-active" : "")}
+              type="button"
+              aria-pressed={theme === value}
+              disabled={saving === value}
+              onClick={() => void chooseTheme(value)}
+            >
+              <span className="theme-option-icon"><Icon /></span>
+              <span className="theme-option-copy">
+                <strong>{label}</strong>
+                <span>{hint}</span>
+              </span>
+              <span className="theme-option-check" aria-hidden="true">{theme === value ? "✓" : ""}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <div className="section-head">
+          <div>
+            <h2 className="section-title">连接</h2>
+            <p className="section-note">面板连接到你自己的签到引擎，令牌只保存在当前浏览器。</p>
           </div>
-        </section>
-        <section className="form-section">
-          <h2 className="section-title">外观</h2>
-          <Field label="主题">
-            <select className="select" value={theme} onChange={(event) => setTheme(event.target.value as ThemePreference)}>
-              <option value="system">跟随系统</option>
-              <option value="light">浅色</option>
-              <option value="dark">深色</option>
-            </select>
-          </Field>
-        </section>
-      </form>
+        </div>
+        <div className="settings-list">
+          <div className="settings-row">
+            <span className="settings-row-label">面板地址</span>
+            <code className="settings-row-value">{address}</code>
+          </div>
+          <div className="settings-row">
+            <span className="settings-row-label">访问令牌</span>
+            <span className={"settings-badge" + (tokenReady ? " settings-badge--on" : " settings-badge--off")}>
+              {tokenReady ? "已配置" : "未配置"}
+            </span>
+          </div>
+          <div className="settings-row">
+            <span className="settings-row-label">修改令牌</span>
+            <span className="settings-row-value">点击左下角齿轮「连接设置」</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <div className="section-head">
+          <div>
+            <h2 className="section-title">数据</h2>
+            <p className="section-note">运行记录按保留天数自动清理，也可以在执行统计页手动清理。</p>
+          </div>
+        </div>
+        <div className="settings-list">
+          <div className="settings-row">
+            <span className="settings-row-label">记录位置</span>
+            <span className="settings-row-value">引擎本地的 SQLite 数据库</span>
+          </div>
+          <div className="settings-row">
+            <span className="settings-row-label">凭证安全</span>
+            <span className="settings-row-value">加密保存，仅授权后可读取</span>
+          </div>
+        </div>
+      </section>
     </main>
   )
 }

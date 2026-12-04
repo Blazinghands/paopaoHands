@@ -9,7 +9,7 @@ export const descriptor = {
   mode: "browser",
   summary: "用浏览器自动通过站点反爬挑战并签到，Cookie 失效时自动用账号密码重新登录，无需手动维护 Cookie。",
   credentials: [
-    { key: "USERNAME", label: "账号（邮箱，推荐）", type: "text", required: true, placeholder: "2395819973@qq.com" },
+    { key: "USERNAME", label: "账号（邮箱，推荐）", type: "text", required: true, placeholder: "name@example.com" },
     { key: "PASSWORD", label: "密码", type: "password", required: true },
     { key: "COOKIE", label: "登录 Cookie（可选，一般留空）", type: "password", required: false, placeholder: "留空则由浏览器自动登录" }
   ],

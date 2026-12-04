@@ -22,6 +22,11 @@
   --success: #1F7A46;
   --warning: #8A6A1F;
   --danger: #B4343E;
+  --info: #3B5CCC;
+  --success-soft: #E9F5EE;
+  --warning-soft: #F8F1E1;
+  --danger-soft: #FBECEE;
+  --info-soft: #EEF1FB;
   --overlay: rgba(0, 0, 0, 0.32);
   --hover: color-mix(in srgb, var(--text-primary) 4%, transparent);
   --pressed: color-mix(in srgb, var(--text-primary) 8%, transparent);
@@ -67,6 +72,11 @@
   --success: #4CC38A;
   --warning: #D4B36A;
   --danger: #E08A92;
+  --info: #8095E6;
+  --success-soft: rgba(76, 195, 138, 0.12);
+  --warning-soft: rgba(212, 179, 106, 0.12);
+  --danger-soft: rgba(224, 138, 146, 0.12);
+  --info-soft: rgba(128, 149, 230, 0.12);
   --hover: color-mix(in srgb, var(--text-primary) 6%, transparent);
   --pressed: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }

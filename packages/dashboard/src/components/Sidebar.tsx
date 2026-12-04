@@ -2,7 +2,6 @@ import { useState } from "react"
 import {
   BrandMarkIcon,
   ChartIcon,
-  ChevronDownIcon,
   CodeIcon,
   HistoryIcon,
   HomeIcon,
@@ -18,18 +17,14 @@ import type { Navigate, ThemePreference, View } from "../types"
 
 type NavEntry = { name: View["name"]; label: string; view: View; Icon: typeof HomeIcon }
 
-/** 常用功能直接放在前面，专业设置收进“更多”。 */
 const NAV: NavEntry[] = [
   { name: "overview", label: "首页", view: { name: "overview" }, Icon: HomeIcon },
   { name: "tasks", label: "自动任务", view: { name: "tasks" }, Icon: ListIcon },
   { name: "runs", label: "执行记录", view: { name: "runs" }, Icon: HistoryIcon },
-  { name: "stats", label: "成绩单", view: { name: "stats" }, Icon: ChartIcon },
-  { name: "settings", label: "设置", view: { name: "settings" }, Icon: SettingsIcon }
-]
-
-const MORE_NAV: NavEntry[] = [
+  { name: "stats", label: "执行统计", view: { name: "stats" }, Icon: ChartIcon },
   { name: "scripts", label: "脚本库", view: { name: "scripts" }, Icon: CodeIcon },
-  { name: "secrets", label: "凭证库", view: { name: "secrets" }, Icon: KeyIcon }
+  { name: "secrets", label: "凭证库", view: { name: "secrets" }, Icon: KeyIcon },
+  { name: "settings", label: "设置", view: { name: "settings" }, Icon: SettingsIcon }
 ]
 
 const THEME_NEXT: Record<ThemePreference, ThemePreference> = {
@@ -70,20 +65,17 @@ export function Sidebar({
   connected: boolean
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const advancedActive = active === "scripts" || active === "secrets"
-  const showMore = moreOpen || advancedActive
 
   const go = (view: View) => {
     setMenuOpen(false)
     navigate(view)
   }
 
-  const renderEntry = (entry: NavEntry, advanced = false) => {
+  const renderEntry = (entry: NavEntry) => {
     const { name, label, view, Icon } = entry
     return (
       <button
-        className={"nav-item" + (advanced ? " nav-sub" : "")}
+        className="nav-item"
         type="button"
         key={name}
         title={label}
@@ -96,22 +88,6 @@ export function Sidebar({
       </button>
     )
   }
-
-  const moreToggle = (
-    <button
-      className="nav-item nav-more"
-      type="button"
-      title="更多"
-      data-label="更多"
-      aria-expanded={showMore}
-      onClick={() => setMoreOpen((current) => !current)}
-    >
-      <ChevronDownIcon />
-      <span>更多</span>
-    </button>
-  )
-
-  const moreEntries = showMore ? MORE_NAV.map((entry) => renderEntry(entry, true)) : null
 
   const themeButton = (
     <button
@@ -148,8 +124,6 @@ export function Sidebar({
         </button>
         <nav className="sidebar-nav" aria-label="页面">
           {NAV.map((entry) => renderEntry(entry))}
-          {moreToggle}
-          {moreEntries}
         </nav>
         <div className="sidebar-foot">
           <div className={"conn " + (connected ? "conn--on" : "conn--off")} role="status">
@@ -180,8 +154,6 @@ export function Sidebar({
         {menuOpen ? (
           <div className="mobile-menu">
             {NAV.map((entry) => renderEntry(entry))}
-            {moreToggle}
-            {moreEntries}
             <div className={"conn " + (connected ? "conn--on" : "conn--off")} role="status">
               <span className="conn-dot" aria-hidden="true" />
               <span>{statusText}</span>

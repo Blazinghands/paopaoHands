@@ -345,7 +345,8 @@ export class Store {
 
     const todayRow = this.db.prepare(`
       SELECT COUNT(*) AS total,
-        SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success
+        SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success,
+        SUM(CASE WHEN status = 'already' THEN 1 ELSE 0 END) AS already
       FROM runs WHERE started_at >= ?
     `).get(dayStart.toISOString()) as unknown as Row
 
@@ -417,6 +418,7 @@ export class Store {
       completionRate: rate(successRuns + alreadyRuns, totalRuns),
       todayRuns: num(todayRow, "total"),
       todaySuccess: num(todayRow, "success"),
+      todayAlready: num(todayRow, "already"),
       byScript,
       daily,
       retentionDays,
