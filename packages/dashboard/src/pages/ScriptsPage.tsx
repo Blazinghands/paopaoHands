@@ -142,12 +142,12 @@ export function ScriptsPage({
     <main className="page">
       <PageHeader
         title="脚本库"
-        subtitle={scripts.length > 0 ? `${scripts.length} 个脚本 · 用于描述一次自动化动作` : "自动化的动作定义"}
+        subtitle={scripts.length > 0 ? `${scripts.length} 个脚本 · 先按场景生成，再按需微调` : "先按场景生成脚本，不需要自己写代码"}
         search={{ value: search, onChange: setSearch, placeholder: "搜索脚本或参数" }}
         actions={
           <>
-            <button className="btn btn-text" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />按场景生成脚本</button>
-            <button className="btn btn-primary" type="button" onClick={() => setCreating(true)}><PlusIcon />新建脚本</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setCreating(true)}><PlusIcon />手写脚本</button>
+            <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />按场景生成脚本</button>
           </>
         }
       />
@@ -190,14 +190,14 @@ export function ScriptsPage({
                     </div>
                   </div>
                   <div className="script-card-actions">
-                    <button className="btn btn-text" type="button" onClick={() => setDetail(script)}>详情</button>
                     <button
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-primary btn-sm"
                       type="button"
                       onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
                     >
                       用此脚本
                     </button>
+                    <button className="btn btn-secondary btn-sm" type="button" onClick={() => setDetail(script)}>详情</button>
                     <RowMenu
                       items={[
                         { label: "编辑脚本", onClick: () => setEditing(script) },
@@ -233,7 +233,7 @@ export function ScriptsPage({
           </section>
           <section className="form-section">
             <h2 className="section-title">需要的凭证</h2>
-            <p className="section-note">凭证保存在凭证库，不会写进脚本或日志。</p>
+            <p className="section-note">登录信息会加密保存，不会写进脚本或日志。</p>
             <FieldTable fields={scriptCredentials(detail)} empty="这个脚本不需要凭证。" secret />
           </section>
           <section className="form-section">

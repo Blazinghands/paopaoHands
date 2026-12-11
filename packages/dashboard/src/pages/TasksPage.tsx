@@ -228,7 +228,7 @@ export function TasksPage({
                         >
                           {busyId === task.id ? <><SpinnerIcon />排队中</> : <><PlayIcon />运行</>}
                         </button>
-                        <button className="btn btn-text" type="button" onClick={() => setDetailId(task.id)}>详情</button>
+                        <button className="btn btn-sm btn-secondary" type="button" onClick={() => setDetailId(task.id)}>详情</button>
                         <button
                           className="btn btn-icon row-action"
                           type="button"

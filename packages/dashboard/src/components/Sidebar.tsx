@@ -23,7 +23,7 @@ const NAV: NavEntry[] = [
   { name: "runs", label: "执行记录", view: { name: "runs" }, Icon: HistoryIcon },
   { name: "stats", label: "执行统计", view: { name: "stats" }, Icon: ChartIcon },
   { name: "scripts", label: "脚本库", view: { name: "scripts" }, Icon: CodeIcon },
-  { name: "secrets", label: "凭证库", view: { name: "secrets" }, Icon: KeyIcon },
+  { name: "secrets", label: "登录信息", view: { name: "secrets" }, Icon: KeyIcon },
   { name: "settings", label: "设置", view: { name: "settings" }, Icon: SettingsIcon }
 ]
 

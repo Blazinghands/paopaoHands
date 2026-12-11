@@ -1,36 +1,36 @@
-/* PaopaoHands — 晨间手账。
-   纸感浅色、低饱和青蓝、细线分隔；所有尺寸走同一套令牌。 */
+/* PaopaoHands — 晨间薄荷。
+   近白底色、清透青绿、细线分隔；所有尺寸走同一套令牌。 */
 :root {
   color-scheme: light;
 
-  --bg: #FAF9F6;
-  --bg-subtle: #F5F3ED;
-  --surface: #F3F0E9;
-  --surface-2: #EAE6DC;
-  --surface-3: #E0DBD0;
-  --border: #E6E1D7;
-  --border-strong: #D5CFC2;
-  --ink: #201F1B;
-  --text: #2B2925;
-  --muted: #6C675E;
-  --faint: #746D61;
-  --accent: #2E6673;
-  --accent-hover: #25535D;
-  --accent-soft: #E6EFF0;
+  --bg: #F7FAF9;
+  --bg-subtle: #EFF5F3;
+  --surface: #F2F8F6;
+  --surface-2: #E7F0ED;
+  --surface-3: #DAE7E2;
+  --border: #DDE9E5;
+  --border-strong: #C9DAD4;
+  --ink: #142320;
+  --text: #26332F;
+  --muted: #5F716B;
+  --faint: #6E807A;
+  --accent: #17796A;
+  --accent-hover: #126557;
+  --accent-soft: #E1F3EE;
   --accent-ink: #FFFFFF;
-  --success: #2F7D53;
-  --success-soft: #E7F2EA;
-  --warning: #8A5F1A;
-  --warning-soft: #F7EFDF;
-  --danger: #AD4A41;
-  --danger-soft: #F8E9E6;
-  --info: #2E6673;
-  --info-soft: #E6EFF0;
-  --overlay: rgba(28, 26, 22, 0.36);
-  --hover: rgba(32, 31, 27, 0.045);
-  --pressed: rgba(32, 31, 27, 0.08);
-  --shadow-sm: 0 1px 2px rgba(32, 30, 25, 0.05);
-  --shadow-md: 0 18px 40px -24px rgba(32, 30, 25, 0.28);
+  --success: #2E8B62;
+  --success-soft: #E3F4EB;
+  --warning: #9A6B1C;
+  --warning-soft: #FAF1DE;
+  --danger: #C0504A;
+  --danger-soft: #FBE9E7;
+  --info: #2B7A8C;
+  --info-soft: #E3F1F4;
+  --overlay: rgba(18, 34, 30, 0.36);
+  --hover: rgba(20, 35, 32, 0.045);
+  --pressed: rgba(20, 35, 32, 0.08);
+  --shadow-sm: 0 1px 2px rgba(20, 35, 32, 0.05);
+  --shadow-md: 0 18px 40px -24px rgba(20, 35, 32, 0.26);
 
   --space-2: 2px;
   --space-4: 4px;
@@ -85,32 +85,32 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #141412;
-  --bg-subtle: #191916;
-  --surface: #1E1D1A;
-  --surface-2: #27251F;
-  --surface-3: #322F28;
-  --border: #2F2C25;
-  --border-strong: #3D3931;
-  --ink: #F5F2EA;
-  --text: #E9E5DB;
-  --muted: #A7A196;
-  --faint: #8F887B;
-  --accent: #86B7B4;
-  --accent-hover: #9CC7C4;
-  --accent-soft: rgba(134, 183, 180, 0.13);
-  --accent-ink: #12211F;
-  --success: #7BBD93;
-  --success-soft: rgba(123, 189, 147, 0.13);
-  --warning: #D8B574;
-  --warning-soft: rgba(216, 181, 116, 0.13);
-  --danger: #E09187;
-  --danger-soft: rgba(224, 145, 135, 0.13);
-  --info: #86B7B4;
-  --info-soft: rgba(134, 183, 180, 0.13);
-  --overlay: rgba(0, 0, 0, 0.55);
-  --hover: rgba(245, 242, 234, 0.055);
-  --pressed: rgba(245, 242, 234, 0.1);
+  --bg: #0E1614;
+  --bg-subtle: #131E1B;
+  --surface: #172420;
+  --surface-2: #20302B;
+  --surface-3: #2A3C36;
+  --border: #253832;
+  --border-strong: #33493F;
+  --ink: #EFF7F3;
+  --text: #DCEBE4;
+  --muted: #9BB0A8;
+  --faint: #849A92;
+  --accent: #6FC7B4;
+  --accent-hover: #8AD6C5;
+  --accent-soft: rgba(111, 199, 180, 0.13);
+  --accent-ink: #0C211C;
+  --success: #7BC79F;
+  --success-soft: rgba(123, 199, 159, 0.13);
+  --warning: #D9B36B;
+  --warning-soft: rgba(217, 179, 107, 0.13);
+  --danger: #E4938C;
+  --danger-soft: rgba(228, 147, 140, 0.13);
+  --info: #7FC4D2;
+  --info-soft: rgba(127, 196, 210, 0.13);
+  --overlay: rgba(0, 0, 0, 0.58);
+  --hover: rgba(239, 247, 243, 0.055);
+  --pressed: rgba(239, 247, 243, 0.1);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 18px 40px -24px rgba(0, 0, 0, 0.65);
 }

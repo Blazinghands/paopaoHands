@@ -240,7 +240,7 @@ export function diagnoseFailure(message: string | null | undefined, logs?: strin
     return {
       title: "登录信息已失效",
       reason: "对方站点拒绝了这次请求，通常是 Cookie 或访问令牌过期，也可能是在别处退出登录导致。",
-      steps: ["到凭证库更新这个任务的 Cookie 或令牌", "确认账号没有在别处被退出，也没有改过密码", "保存后先试运行一次，再恢复定时"]
+      steps: ["到「登录信息」页更新这个任务的 Cookie 或令牌", "确认账号没有在别处被退出，也没有改过密码", "保存后先试运行一次，再恢复定时"]
     }
   }
   if (/429|too many requests|rate.?limit|请求过于频繁|限流/i.test(text)) {
@@ -289,7 +289,7 @@ export function diagnoseFailure(message: string | null | undefined, logs?: strin
     return {
       title: "缺少登录信息",
       reason: "任务需要的凭证没有填写或没有关联，脚本没有拿到登录态。",
-      steps: ["打开任务详情，确认已选择正确的凭证", "到凭证库补齐缺少的字段", "保存后试运行一次"]
+      steps: ["打开任务详情，确认已选择正确的凭证", "到「登录信息」页补齐缺少的字段", "保存后试运行一次"]
     }
   }
   if (/未识别|未找到|没有.*成功|not found|no match|unexpected|判定失败|success.*not/i.test(text)) {

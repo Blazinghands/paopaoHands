@@ -3,6 +3,7 @@ import { Modal } from "./Dialog"
 import { Field } from "./Fields"
 import { SchedulePicker } from "./SchedulePicker"
 import { buildGenerationPrompt } from "../scriptSpec"
+import { SCENARIOS, scenarioByValue } from "../scenarios"
 import { CheckIcon, ChevronRightIcon, CopyIcon, SparkIcon } from "../icons"
 import type { Notify } from "../types"
 import { describeCron } from "../utils"
@@ -15,30 +16,23 @@ export interface PromptSuggestion {
   cron: string
   targetValue: string
   targetKeyword: string
+  scenario: string
 }
 
-const SCENARIOS: Array<{ value: string; label: string; goal: string; success: string }> = [
-  { value: "checkin", label: "每日签到", goal: "每天登录后完成签到，领取当天的奖励；今天已经签到过时不要重复提交。", success: "页面出现「签到成功」或积分余额增加" },
-  { value: "quota", label: "领取每日额度", goal: "每天领取一次免费额度，并记录领取后的账户余额。", success: "页面或接口返回领取成功，余额增加" },
-  { value: "activity", label: "完成日常任务", goal: "完成站点要求的日常活跃任务，拿到对应的积分或成长值。", success: "任务状态变为已完成，或积分增加" },
-  { value: "sync", label: "同步数据", goal: "定时读取站点上的数据并同步到自己的记录中，不修改站点内容。", success: "接口返回 200，且数据内容完整" },
-  { value: "other", label: "其他场景", goal: "", success: "" }
-]
-
 const LOGIN_OPTIONS: Array<{ value: LoginKind; label: string; hint: string }> = [
-  { value: "cookie", label: "用 Cookie 登录", hint: "最常见：从浏览器复制 Cookie，字段名用 COOKIE。" },
-  { value: "account", label: "用账号密码登录", hint: "脚本会先打开登录页，再完成签到；字段名用 USERNAME 和 PASSWORD。" },
-  { value: "browser", label: "浏览器里已有登录态", hint: "适合需要 JavaScript 渲染或人机验证的站点，使用浏览器模式。" },
-  { value: "none", label: "不需要登录", hint: "公开页面或公开接口，不需要任何凭证。" }
+  { value: "cookie", label: "用浏览器登录信息", hint: "最常见：从浏览器复制 Cookie，或登录后的一串凭证。" },
+  { value: "account", label: "用账号和密码", hint: "脚本会先登录，再完成签到；需要提供账号与密码。" },
+  { value: "browser", label: "在浏览器里保持登录", hint: "适合需要验证码、页面由脚本渲染的站点。" },
+  { value: "none", label: "不需要登录", hint: "公开页面或公开接口，不需要任何登录信息。" }
 ]
 
 const SUCCESS_OPTIONS: Array<{ value: SuccessKind; label: string; hint: string }> = [
-  { value: "text", label: "页面出现成功文字", hint: "例如「签到成功」「已领取」。" },
+  { value: "text", label: "出现成功文字", hint: "例如「签到成功」「已领取」。" },
   { value: "value", label: "余额或积分增加", hint: "例如积分从 86 变成 98，或额度增加 $5。" },
-  { value: "response", label: "接口返回成功", hint: "例如 HTTP 200，或 JSON 里有 success 字段。" }
+  { value: "response", label: "接口正常返回", hint: "例如 HTTP 200，或 JSON 里有 success 字段。" }
 ]
 
-const STEPS = ["使用场景", "站点与登录", "成功判断", "运行计划"]
+const STEPS = ["做什么", "在哪里", "怎么算成功", "生成提示词"]
 
 function defaultTimezone(): string {
   try {
@@ -59,19 +53,22 @@ function siteName(url: string): string {
 export function PromptDialog({
   onClose,
   notify,
-  onApply
+  onApply,
+  initialScenario = "checkin"
 }: {
   onClose: () => void
   notify: Notify
   onApply?: (suggestion: PromptSuggestion) => void
+  initialScenario?: string
 }) {
+  const start = scenarioByValue(initialScenario)
   const [step, setStep] = useState(0)
-  const [scenario, setScenario] = useState("checkin")
-  const [goal, setGoal] = useState(SCENARIOS[0]!.goal)
+  const [scenario, setScenario] = useState(start.value)
+  const [goal, setGoal] = useState(start.goal)
   const [site, setSite] = useState("")
   const [login, setLogin] = useState<LoginKind>("cookie")
   const [successKind, setSuccessKind] = useState<SuccessKind>("text")
-  const [success, setSuccess] = useState(SCENARIOS[0]!.success)
+  const [success, setSuccess] = useState(start.success)
   const [targetValue, setTargetValue] = useState("")
   const [extra, setExtra] = useState("")
   const [cron, setCron] = useState("0 9 * * *")
@@ -80,26 +77,25 @@ export function PromptDialog({
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState("")
 
-  const scenarioLabel = SCENARIOS.find((item) => item.value === scenario)?.label ?? "每日任务"
-  const loginOption = LOGIN_OPTIONS.find((item) => item.value === login) ?? LOGIN_OPTIONS[0]!
+  const scenarioLabel = scenarioByValue(scenario).label
   const successOption = SUCCESS_OPTIONS.find((item) => item.value === successKind) ?? SUCCESS_OPTIONS[0]!
 
   const credentialLine = () => {
-    if (login === "cookie") return "使用 Cookie 登录。凭证字段：COOKIE（必填）。不要写死 Cookie，从 ctx.secrets 读取。"
-    if (login === "account") return "使用账号密码登录。凭证字段：USERNAME、PASSWORD（必填）；先打开登录页提交表单，再完成签到。"
-    if (login === "browser") return "使用浏览器模式，依靠已保存的登录态或人工登录后的态；如需要凭证，声明 SESSION 字段并说明用途。"
+    if (login === "cookie") return "使用浏览器登录信息。凭证字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取。"
+    if (login === "account") return "使用账号密码登录。凭证字段：USERNAME、PASSWORD（必填）；先登录，再完成动作。"
+    if (login === "browser") return "使用浏览器模式，依靠已保存的登录态；如需凭证，声明 SESSION 字段并说明用途。"
     return "不需要登录，直接访问公开页面或接口。"
   }
 
   const prompt = useMemo(() => {
     const parts = [
-      `场景：${scenarioLabel}。`,
-      goal.trim() ? `具体目标：${goal.trim()}` : "",
+      goal.trim(),
       `登录方式：${credentialLine()}`,
       `成功判断：${successOption.label}${success.trim() ? `，具体是「${success.trim()}」` : ""}${targetValue.trim() ? `，期望拿到 ${targetValue.trim()}` : ""}。`,
       extra.trim() ? `补充说明：${extra.trim()}` : ""
     ].filter(Boolean)
     return buildGenerationPrompt({
+      scenario: scenarioLabel,
       site,
       goal: parts.join("\n"),
       auth: credentialLine(),
@@ -109,7 +105,7 @@ export function PromptDialog({
   }, [scenarioLabel, goal, site, login, successKind, success, targetValue, extra, cron, timezone, retries])
 
   const canNext = () => {
-    if (step === 0) return goal.trim().length > 0 || scenario !== "other"
+    if (step === 0) return goal.trim().length > 0 || scenario !== "custom"
     if (step === 1) return site.trim().length > 0
     if (step === 2) return successKind === "value" || successKind === "response" || success.trim().length > 0
     return true
@@ -136,13 +132,13 @@ export function PromptDialog({
     try {
       await navigator.clipboard.writeText(prompt)
       setCopied(true)
-      notify("提示词已复制，可粘贴给外部 AI")
+      notify("提示词已复制，发给 AI 后把返回内容粘贴回来")
     } catch {
       notify("复制失败，请手动选择提示词")
     }
   }
 
-  const apply = () => {
+  const proceed = () => {
     if (!onApply) return
     const host = siteName(site)
     const keyword = successKind === "text" ? success : ""
@@ -150,14 +146,14 @@ export function PromptDialog({
       name: `${host ? host + " " : ""}${scenarioLabel}`,
       cron,
       targetValue: targetValue.trim(),
-      targetKeyword: keyword.trim()
+      targetKeyword: keyword.trim(),
+      scenario
     })
-    notify("已带入任务设置，继续粘贴生成的脚本即可")
     onClose()
   }
 
   return (
-    <Modal title="按场景生成脚本提示词" onClose={onClose} wide>
+    <Modal title="生成脚本提示词" onClose={onClose} wide>
       <div className="prompt-wizard">
         <ol className="prompt-steps" aria-label="引导步骤">
           {STEPS.map((label, index) => (
@@ -172,8 +168,8 @@ export function PromptDialog({
         <div className="prompt-step-body">
           {step === 0 ? (
             <section className="prompt-question">
-              <h3>这个任务想做什么？</h3>
-              <p className="section-note">先选一个最接近的场景，我们会按这个场景补全提示词，你可以再改。</p>
+              <h3>这个任务要做什么？</h3>
+              <p className="section-note">选一个最接近的，提示词会按这个场景补全；选好后可以再改文字。</p>
               <div className="choice-grid">
                 {SCENARIOS.map((item) => (
                   <button
@@ -186,10 +182,11 @@ export function PromptDialog({
                       setGoal(item.goal)
                       setSuccess(item.success)
                       setError("")
+                      setCopied(false)
                     }}
                   >
                     <strong>{item.label}</strong>
-                    <span>{item.goal || "用自己的话描述具体要完成什么"}</span>
+                    <span>{item.description}</span>
                   </button>
                 ))}
               </div>
@@ -207,7 +204,7 @@ export function PromptDialog({
           {step === 1 ? (
             <section className="prompt-question">
               <h3>在哪个网站，怎么登录？</h3>
-              <p className="section-note">填首页或登录页都可以，脚本会自己寻找签到入口。</p>
+              <p className="section-note">填首页或登录页都可以，脚本会自己寻找签到或领取入口。</p>
               <Field label="目标网站" required help="完整地址，例如 https://www.example.com">
                 <input
                   className="input"
@@ -223,7 +220,7 @@ export function PromptDialog({
                     type="button"
                     className={"choice-card" + (login === item.value ? " is-active" : "")}
                     aria-pressed={login === item.value}
-                    onClick={() => setLogin(item.value)}
+                    onClick={() => { setLogin(item.value); setCopied(false) }}
                   >
                     <strong>{item.label}</strong>
                     <span>{item.hint}</span>
@@ -236,7 +233,7 @@ export function PromptDialog({
           {step === 2 ? (
             <section className="prompt-question">
               <h3>怎么判断这次成功了？</h3>
-              <p className="section-note">选一个站点上稳定出现的信号，脚本会用它判断成功、已签到和失败。</p>
+              <p className="section-note">选一个站点上稳定出现的信号，脚本会用它区分成功、已完成和失败。</p>
               <div className="choice-grid choice-grid--three">
                 {SUCCESS_OPTIONS.map((item) => (
                   <button
@@ -244,24 +241,22 @@ export function PromptDialog({
                     type="button"
                     className={"choice-card" + (successKind === item.value ? " is-active" : "")}
                     aria-pressed={successKind === item.value}
-                    onClick={() => setSuccessKind(item.value)}
+                    onClick={() => { setSuccessKind(item.value); setCopied(false) }}
                   >
                     <strong>{item.label}</strong>
                     <span>{item.hint}</span>
                   </button>
                 ))}
               </div>
-              {successKind !== "response" || success ? (
-                <Field label="具体信号" help={successKind === "value" ? "例如积分增加到 98，或余额增加 $5。" : "例如「签到成功」「已领取」。"}>
-                  <input
-                    className="input"
-                    value={success}
-                    placeholder={successKind === "value" ? "积分余额增加 12" : successKind === "response" ? "HTTP 200 且 success=true" : "签到成功"}
-                    onChange={(event) => { setSuccess(event.target.value); setError(""); setCopied(false) }}
-                  />
-                </Field>
-              ) : null}
-              <Field label="期望拿到（可选）" help="完成后应该得到的值，用于结果对比。">
+              <Field label="具体信号" help={successKind === "value" ? "例如积分增加到 98，或余额增加 $5。" : "例如「签到成功」「已领取」。"}>
+                <input
+                  className="input"
+                  value={success}
+                  placeholder={successKind === "value" ? "积分余额增加 12" : successKind === "response" ? "HTTP 200 且 success=true" : "签到成功"}
+                  onChange={(event) => { setSuccess(event.target.value); setError(""); setCopied(false) }}
+                />
+              </Field>
+              <Field label="预期目标（可选）" help="完成后应该得到的值，用于结果对比。">
                 <input
                   className="input"
                   value={targetValue}
@@ -282,8 +277,8 @@ export function PromptDialog({
 
           {step === 3 ? (
             <section className="prompt-question">
-              <h3>什么时候运行，失败怎么办？</h3>
-              <p className="section-note">这些设置会同时写进提示词，并可直接带入新建任务。</p>
+              <h3>什么时候运行？</h3>
+              <p className="section-note">运行时间和重试次数会写进提示词，并带入下一步，不需要自己填表达式。</p>
               <SchedulePicker cron={cron} timezone={timezone} onChange={setCron} onTimezoneChange={setTimezone} />
               <div className="retry-inline">
                 <span className="retry-label">失败自动重试</span>
@@ -301,6 +296,14 @@ export function PromptDialog({
                   ))}
                 </div>
               </div>
+              <div className="prompt-howto">
+                <strong>接下来这样做</strong>
+                <ol>
+                  <li>复制提示词，发给任意 AI（例如 OpenCode）。</li>
+                  <li>等 AI 返回两段内容：一段配置，一段代码。</li>
+                  <li>回到这里点「去粘贴结果」，整段粘贴即可自动识别。</li>
+                </ol>
+              </div>
             </section>
           ) : null}
 
@@ -317,8 +320,7 @@ export function PromptDialog({
               <button className="btn btn-secondary" type="button" onClick={() => void copy()}>
                 {copied ? <CheckIcon /> : <CopyIcon />}{copied ? "已复制" : "复制提示词"}
               </button>
-              {onApply ? <button className="btn btn-primary" type="button" onClick={apply}><SparkIcon />带入任务设置</button> : null}
-              <button className="btn btn-text" type="button" onClick={onClose}>关闭</button>
+              {onApply ? <button className="btn btn-primary" type="button" onClick={proceed}><SparkIcon />去粘贴结果</button> : null}
             </div>
           ) : null}
         </div>
