@@ -240,7 +240,7 @@ export function StatsPage({
             <div className="section-head section-head--split">
               <div>
                 <h2 className="section-title">记录保存</h2>
-                <p className="section-note">超过保留天数的运行记录会自动清理，凭证与任务不受影响。</p>
+                <p className="section-note">超过保留天数的运行记录会自动清理，登录信息与任务不受影响。</p>
               </div>
             </div>
             <div className="retention-row">

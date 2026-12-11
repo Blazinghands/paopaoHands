@@ -163,7 +163,7 @@ export function TaskWizard({
 
   const pastedCredentials = parsed?.credentials ?? []
 
-  /** 优先自动选中字段完全匹配的凭证，少让用户做一次选择。 */
+  /** 优先自动选中字段完全匹配的登录信息，少让用户做一次选择。 */
   const matchSecret = (script: ScriptDescriptor, list: SecretMeta[]) => {
     const keys = script.credentials.map((field) => field.key)
     if (!keys.length) return ""
@@ -258,7 +258,7 @@ export function TaskWizard({
     return normalizeParams(paramFields, params)
   }
 
-  /** 把当前表单里填的登录信息保存成凭证；已经有凭证时直接复用。 */
+  /** 把当前表单里填的登录信息保存成登录信息；已经有登录信息时直接复用。 */
   const ensureSecret = async (name: string): Promise<string> => {
     if (secretId) return secretId
     const filled: Record<string, string> = {}
@@ -503,7 +503,7 @@ export function TaskWizard({
                           <div className="chip-row">
                             <span className="chip">{script.mode === "browser" ? "浏览器" : "HTTP"}</span>
                             {fields.length > 0 ? <span className="chip">{fields.length} 个运行参数</span> : null}
-                            {creds.length > 0 ? <span className="chip">需要 {creds.length} 项凭证</span> : null}
+                            {creds.length > 0 ? <span className="chip">需要 {creds.length} 项登录信息</span> : null}
                           </div>
                         </div>
                         <button className="btn btn-secondary" type="button" onClick={() => chooseScript(script)}>使用</button>
@@ -642,7 +642,7 @@ export function TaskWizard({
                       aria-pressed={credentialMode === "existing"}
                       onClick={() => setCredentialMode("existing")}
                     >
-                      使用已有凭证
+                      使用已有登录信息
                     </button>
                   </div>
                 ) : null}
@@ -743,7 +743,7 @@ export function TaskWizard({
               {trialBusy ? "试运行中…" : <><span className="play-glyph" aria-hidden="true" />先试运行一次</>}
             </button>
             <button className="btn btn-text" type="button" onClick={() => {
-              setError("请检查必填参数与凭证后重试")
+              setError("请检查必填参数与登录信息后重试")
               document.querySelector("[data-wizard-params]")?.scrollIntoView({ block: "center" })
             }}>修复参数</button>
           </div>
@@ -797,7 +797,7 @@ export function TaskWizard({
                 setSecrets((current) => [...current.filter((item) => item.id !== created.id), created])
                 setSecretId(created.id)
                 setCredentialMode("existing")
-                notify("凭证已创建并关联")
+                notify("登录信息已创建并关联")
               }
               setSecretModal(false)
             }}

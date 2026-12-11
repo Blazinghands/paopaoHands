@@ -108,7 +108,7 @@ export function SettingsPage({
             <span className="settings-row-value">引擎本地的 SQLite 数据库</span>
           </div>
           <div className="settings-row">
-            <span className="settings-row-label">凭证安全</span>
+            <span className="settings-row-label">登录信息安全</span>
             <span className="settings-row-value">加密保存，仅授权后可读取</span>
           </div>
         </div>
