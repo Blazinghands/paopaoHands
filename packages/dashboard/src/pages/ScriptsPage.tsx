@@ -184,7 +184,7 @@ export function ScriptsPage({
                       <span>{script.source ?? (script.builtin ? "内置" : "自定义")}</span>
                       <span className="meta-sep">·</span>
                       <span>{fields.length > 0 ? `${fields.length} 个运行参数` : "无需参数"}</span>
-                      {creds.length > 0 ? <><span className="meta-sep">·</span><span>需要 {creds.length} 项凭证</span></> : null}
+                      {creds.length > 0 ? <><span className="meta-sep">·</span><span>需要 {creds.length} 项登录信息</span></> : null}
                       <span className="meta-sep">·</span>
                       <span>{usage(script)} 个任务在用</span>
                     </div>
@@ -232,9 +232,9 @@ export function ScriptsPage({
             <FieldTable fields={scriptFields(detail)} empty="这个脚本没有可填写的参数。" />
           </section>
           <section className="form-section">
-            <h2 className="section-title">需要的凭证</h2>
+            <h2 className="section-title">需要的登录信息</h2>
             <p className="section-note">登录信息会加密保存，不会写进脚本或日志。</p>
-            <FieldTable fields={scriptCredentials(detail)} empty="这个脚本不需要凭证。" secret />
+            <FieldTable fields={scriptCredentials(detail)} empty="这个脚本不需要登录信息。" secret />
           </section>
           <section className="form-section">
             <h2 className="section-title">示例参数</h2>

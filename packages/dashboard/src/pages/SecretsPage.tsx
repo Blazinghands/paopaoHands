@@ -97,7 +97,7 @@ export function SecretsPage({
     setBusyId(pending.id)
     try {
       await api.deleteSecret(pending.id)
-      notify("凭证已删除")
+      notify("登录信息已删除")
       setPending(null)
       if (detail?.id === pending.id) setDetail(null)
       onRefresh()
@@ -128,7 +128,7 @@ export function SecretsPage({
       ) : secrets.length === 0 ? (
         <EmptyState text="还没有保存登录信息" actionLabel="添加登录信息" onAction={() => setEditing("new")} />
       ) : visible.length === 0 ? (
-        <EmptyState text="没有匹配的凭证" actionLabel="清除搜索" onAction={() => setSearch("")} />
+        <EmptyState text="没有匹配的登录信息" actionLabel="清除搜索" onAction={() => setSearch("")} />
       ) : (
         <div className="secret-card-list">
           {visible.map((secret) => {
@@ -145,7 +145,7 @@ export function SecretsPage({
                   <div className="cell-actions">
                     <button className="btn btn-text" type="button" onClick={() => void openDetail(secret)}>查看详情</button>
                     <button className="btn btn-icon" type="button" aria-label="编辑登录信息" title="编辑登录信息" onClick={() => setEditing(secret.id)}><PencilIcon /></button>
-                    <button className="btn btn-icon" type="button" aria-label="删除凭证" title="删除凭证" disabled={busyId === secret.id} onClick={() => setPending(secret)}><TrashIcon /></button>
+                    <button className="btn btn-icon" type="button" aria-label="删除登录信息" title="删除登录信息" disabled={busyId === secret.id} onClick={() => setPending(secret)}><TrashIcon /></button>
                   </div>
                 </header>
 
@@ -170,7 +170,7 @@ export function SecretsPage({
             <h2 className="section-title">字段与值</h2>
             <p className="section-note">点某一行的眼睛只显示这一项；值来自加密登录信息，可随时查看或复制。</p>
             {detailLoading ? (
-              <p className="field-help">正在读取凭证…</p>
+              <p className="field-help">正在读取登录信息…</p>
             ) : detail.keys.length === 0 ? (
               <p className="cell-muted">还没有字段，点「编辑登录信息」添加。</p>
             ) : (
@@ -218,7 +218,7 @@ export function SecretsPage({
           <section className="form-section">
             <h2 className="section-title">被哪些任务使用</h2>
             {referenced(detail).length === 0 ? (
-              <p className="field-help">还没有任务使用这个凭证。</p>
+              <p className="field-help">还没有任务使用这个登录信息。</p>
             ) : (
               <div className="chip-row">
                 {referenced(detail).map((task) => (
@@ -243,9 +243,9 @@ export function SecretsPage({
 
       {pending ? (
         <ConfirmDialog
-          title="删除凭证"
+          title="删除登录信息"
           description={referenced(pending).length > 0
-            ? "以下任务使用该凭证：" + referenced(pending).map((task) => task.name).join("、") + "。删除后这些任务将无法读取凭证，请确认继续。"
+            ? "以下任务使用该登录信息：" + referenced(pending).map((task) => task.name).join("、") + "。删除后这些任务将无法读取登录信息，请确认继续。"
             : "删除后无法恢复，请确认继续。"}
           confirmLabel="删除"
           onConfirm={() => void remove()}

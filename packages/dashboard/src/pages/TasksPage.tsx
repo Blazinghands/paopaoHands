@@ -156,7 +156,7 @@ export function TasksPage({
       <PageHeader
         title="自动任务"
         subtitle={tasks.length > 0 ? `${tasks.length} 个任务 · ${enabledCount} 个已启用` : "按计划自动运行的任务"}
-        search={{ value: search, onChange: setSearch, placeholder: "搜索任务、脚本或凭证" }}
+        search={{ value: search, onChange: setSearch, placeholder: "搜索任务、脚本或登录信息" }}
         actions={
           <>
             <RunAllButton onRun={onBatch} busy={batchBusy} />

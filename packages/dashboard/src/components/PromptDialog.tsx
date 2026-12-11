@@ -20,7 +20,7 @@ export interface PromptSuggestion {
 }
 
 const LOGIN_OPTIONS: Array<{ value: LoginKind; label: string; hint: string }> = [
-  { value: "cookie", label: "用浏览器登录信息", hint: "最常见：从浏览器复制 Cookie，或登录后的一串凭证。" },
+  { value: "cookie", label: "用浏览器登录信息", hint: "最常见：从浏览器复制 Cookie，或登录后的一串登录信息。" },
   { value: "account", label: "用账号和密码", hint: "脚本会先登录，再完成签到；需要提供账号与密码。" },
   { value: "browser", label: "在浏览器里保持登录", hint: "适合需要验证码、页面由脚本渲染的站点。" },
   { value: "none", label: "不需要登录", hint: "公开页面或公开接口，不需要任何登录信息。" }
@@ -81,9 +81,9 @@ export function PromptDialog({
   const successOption = SUCCESS_OPTIONS.find((item) => item.value === successKind) ?? SUCCESS_OPTIONS[0]!
 
   const credentialLine = () => {
-    if (login === "cookie") return "使用浏览器登录信息。凭证字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取。"
-    if (login === "account") return "使用账号密码登录。凭证字段：USERNAME、PASSWORD（必填）；先登录，再完成动作。"
-    if (login === "browser") return "使用浏览器模式，依靠已保存的登录态；如需凭证，声明 SESSION 字段并说明用途。"
+    if (login === "cookie") return "使用浏览器登录信息。登录信息字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取。"
+    if (login === "account") return "使用账号密码登录。登录信息字段：USERNAME、PASSWORD（必填）；先登录，再完成动作。"
+    if (login === "browser") return "使用浏览器模式，依靠已保存的登录态；如需登录信息，声明 SESSION 字段并说明用途。"
     return "不需要登录，直接访问公开页面或接口。"
   }
 

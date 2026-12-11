@@ -94,14 +94,14 @@ export function DescriptorField({
       {isSecret && secretOptions && secretOptions.length > 0 && onSecretChange ? (
         <select
           className="select"
-          aria-label={"从凭证填充 " + field.label}
+          aria-label={"从登录信息填充 " + field.label}
           defaultValue=""
           onChange={(event) => {
             if (event.target.value) onSecretChange(event.target.value)
             event.target.value = ""
           }}
         >
-          <option value="">从凭证填充…</option>
+          <option value="">从登录信息填充…</option>
           {secretOptions.map((secret) => (
             <option key={secret.id} value={secret.id}>{secret.name}</option>
           ))}

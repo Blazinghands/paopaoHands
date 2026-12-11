@@ -1,6 +1,6 @@
 {
   "name": "paopao-hands-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server for PaopaoHands automation engine",
   "type": "module",
   "license": "MIT",
