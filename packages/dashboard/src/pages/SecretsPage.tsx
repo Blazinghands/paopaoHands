@@ -112,16 +112,21 @@ export function SecretsPage({
   return (
     <main className="page">
       <PageHeader
-        title="凭证库"
+        title="登录信息"
         subtitle={secrets.length > 0 ? `${secrets.length} 组登录信息 · 加密保存，运行时自动带入` : "保存站点的登录信息"}
         search={{ value: search, onChange: setSearch, placeholder: "搜索名称或字段" }}
-        actions={<button className="btn btn-primary" type="button" onClick={() => setEditing("new")}><PlusIcon />新建凭证</button>}
+        actions={<button className="btn btn-primary" type="button" onClick={() => setEditing("new")}><PlusIcon />添加登录信息</button>}
       />
+
+      <div className="guide-strip">
+        <strong>这里保存什么？</strong>
+        <span>网站要求的 Cookie、账号密码或访问令牌。新建任务时直接填写也会自动存到这里，之后可以重复使用；内容加密保存，不会写进运行日志。</span>
+      </div>
 
       {loading ? <TableSkeleton columns={[2, 2, 2]} rows={4} /> : error ? (
         <ErrorState text={error} onRetry={onRefresh} />
       ) : secrets.length === 0 ? (
-        <EmptyState text="暂无凭证" actionLabel="新建凭证" onAction={() => setEditing("new")} />
+        <EmptyState text="还没有保存登录信息" actionLabel="添加登录信息" onAction={() => setEditing("new")} />
       ) : visible.length === 0 ? (
         <EmptyState text="没有匹配的凭证" actionLabel="清除搜索" onAction={() => setSearch("")} />
       ) : (
@@ -139,7 +144,7 @@ export function SecretsPage({
                   </div>
                   <div className="cell-actions">
                     <button className="btn btn-text" type="button" onClick={() => void openDetail(secret)}>查看详情</button>
-                    <button className="btn btn-icon" type="button" aria-label="编辑凭证" title="编辑凭证" onClick={() => setEditing(secret.id)}><PencilIcon /></button>
+                    <button className="btn btn-icon" type="button" aria-label="编辑登录信息" title="编辑登录信息" onClick={() => setEditing(secret.id)}><PencilIcon /></button>
                     <button className="btn btn-icon" type="button" aria-label="删除凭证" title="删除凭证" disabled={busyId === secret.id} onClick={() => setPending(secret)}><TrashIcon /></button>
                   </div>
                 </header>
@@ -163,11 +168,11 @@ export function SecretsPage({
 
           <section className="form-section">
             <h2 className="section-title">字段与值</h2>
-            <p className="section-note">点某一行的眼睛只显示这一项；值来自加密凭证库，可随时查看或复制。</p>
+            <p className="section-note">点某一行的眼睛只显示这一项；值来自加密登录信息，可随时查看或复制。</p>
             {detailLoading ? (
               <p className="field-help">正在读取凭证…</p>
             ) : detail.keys.length === 0 ? (
-              <p className="cell-muted">还没有字段，点「编辑凭证」添加。</p>
+              <p className="cell-muted">还没有字段，点「编辑登录信息」添加。</p>
             ) : (
               <div className="secret-value-list secret-value-list--detail">
                 {detail.keys.map((key) => {
@@ -225,13 +230,13 @@ export function SecretsPage({
 
           <div className="drawer-sticky-actions">
             <button className="btn btn-text" type="button" onClick={() => setDetail(null)}>关闭</button>
-            <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); setEditing(detail.id) }}><PencilIcon />编辑凭证</button>
+            <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); setEditing(detail.id) }}><PencilIcon />编辑登录信息</button>
           </div>
         </Drawer>
       ) : null}
 
       {editing !== null ? (
-        <Drawer title={editing === "new" ? "新建凭证" : "编辑凭证"} className="drawer--secret" wide onClose={closeEditor}>
+        <Drawer title={editing === "new" ? "添加登录信息" : "编辑登录信息"} className="drawer--secret" wide onClose={closeEditor}>
           <SecretForm id={editing === "new" ? undefined : editing} tasks={tasks} notify={notify} onDone={closeEditor} onCancel={closeEditor} />
         </Drawer>
       ) : null}

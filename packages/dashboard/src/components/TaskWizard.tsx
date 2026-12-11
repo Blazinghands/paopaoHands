@@ -1,23 +1,25 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { api, errorMessage } from "../api"
-import { CodeEditor, ConfirmDialog, Modal } from "./Dialog"
+import { ConfirmDialog, Modal } from "./Dialog"
 import { DescriptorField, Field, SearchField, Switch } from "./Fields"
 import { PromptDialog } from "./PromptDialog"
+import type { PromptSuggestion } from "./PromptDialog"
 import { RetryPolicy } from "./RetryPolicy"
 import { SchedulePicker } from "./SchedulePicker"
 import { LoadingRows } from "./States"
 import { SecretForm } from "./SecretForm"
 import { ChevronRightIcon, CloseIcon, PlusIcon, SparkIcon, TrashIcon } from "../icons"
-import { DESCRIPTOR_PATTERNS } from "../scriptSpec"
+import { parseGenerationOutput } from "../scriptSpec"
+import type { ParsedScript } from "../scriptSpec"
+import { SCENARIOS, scenarioByValue } from "../scenarios"
 import type {
   FieldDescriptor,
   Notify,
   NotifyPolicy,
   ScriptDescriptor,
   SecretMeta,
-  Task,
-  TaskMode
+  Task
 } from "../types"
 import {
   fieldsDefaults,
@@ -30,15 +32,16 @@ import {
 import type { LogSource } from "./LogDrawer"
 import { useOverlay } from "./useOverlay"
 
-type SourceTab = "library" | "prompt" | "paste"
 type Step = 1 | 2
+type StepOneView = "scenario" | "library" | "paste"
 
 export interface WizardRequest {
   id?: string
   initialScriptId?: string
   initialStep?: Step
-  initialTab?: SourceTab
+  initialTab?: "library" | "prompt" | "paste"
 }
+
 
 function defaultTimezone(): string {
   try {
@@ -48,66 +51,6 @@ function defaultTimezone(): string {
   }
 }
 
-/** 轻量括号/字符串配对检查；正则字面量可能误报，仅作为编写提示。 */
-function syntaxHint(code: string): { ok: boolean; text: string } {
-  const closing: Record<string, string> = { "}": "{", ")": "(", "]": "[" }
-  const stack: string[] = []
-  let quote = ""
-  let escaped = false
-  let lineComment = false
-  let blockComment = false
-  for (let index = 0; index < code.length; index += 1) {
-    const char = code[index] ?? ""
-    const next = code[index + 1] ?? ""
-    if (lineComment) {
-      if (char === "\n") lineComment = false
-      continue
-    }
-    if (blockComment) {
-      if (char === "*" && next === "/") {
-        blockComment = false
-        index += 1
-      }
-      continue
-    }
-    if (quote) {
-      if (escaped) {
-        escaped = false
-      } else if (char === "\\") {
-        escaped = true
-      } else if (char === quote) {
-        quote = ""
-      }
-      continue
-    }
-    if (char === "/" && next === "/") {
-      lineComment = true
-      index += 1
-      continue
-    }
-    if (char === "/" && next === "*") {
-      blockComment = true
-      index += 1
-      continue
-    }
-    if (char === "\"" || char === "'" || char === String.fromCharCode(96)) {
-      quote = char
-      continue
-    }
-    if (char === "{" || char === "(" || char === "[") {
-      stack.push(char)
-    } else if (char === "}" || char === ")" || char === "]") {
-      if (stack[stack.length - 1] !== closing[char]) {
-        return { ok: false, text: "括号配对不正确，多出 " + char }
-      }
-      stack.pop()
-    }
-  }
-  if (quote) return { ok: false, text: "字符串未闭合" }
-  if (blockComment) return { ok: false, text: "注释未闭合" }
-  if (stack.length > 0) return { ok: false, text: "还有 " + stack.length + " 个括号未闭合（" + stack.join("") + "）" }
-  return { ok: true, text: "括号配对正常，可继续" }
-}
 
 export function TaskWizard({
   request,
@@ -130,20 +73,22 @@ export function TaskWizard({
   const [error, setError] = useState("")
 
   const [step, setStep] = useState<Step>(request.initialStep ?? (request.id ? 2 : 1))
-  const initialTab: SourceTab = request.initialTab ?? "library"
-  const [tab, setTab] = useState<SourceTab>(initialTab)
+  const [view, setView] = useState<StepOneView>(request.initialTab === "library" ? "library" : request.initialTab === "paste" ? "paste" : "scenario")
+  const [scenario, setScenario] = useState("checkin")
   const [chosenScriptId, setChosenScriptId] = useState(request.initialScriptId ?? "")
   const [scriptSearch, setScriptSearch] = useState("")
   const [promptOpen, setPromptOpen] = useState(false)
 
-  const [pasteName, setPasteName] = useState("")
-  const [pasteMode, setPasteMode] = useState<TaskMode>("http")
-  const [pasteCode, setPasteCode] = useState("")
+  const [pasteText, setPasteText] = useState("")
+  const [parsed, setParsed] = useState<ParsedScript | null>(null)
+  const [parsing, setParsing] = useState(false)
 
   const [params, setParams] = useState<Record<string, unknown>>({})
   const [jsonOpen, setJsonOpen] = useState(false)
   const [jsonText, setJsonText] = useState("{}")
   const [secretId, setSecretId] = useState("")
+  const [credentialMode, setCredentialMode] = useState<"existing" | "new">("existing")
+  const [credentialValues, setCredentialValues] = useState<Record<string, string>>({})
   const [secretModal, setSecretModal] = useState(false)
   const [trialBusy, setTrialBusy] = useState(false)
 
@@ -216,20 +161,10 @@ export function TaskWizard({
   const credentialFields = scriptCredentials(descriptor)
   const secretOptions = secrets.map((secret) => ({ id: secret.id, name: secret.name }))
 
-  const pasted = useMemo(() => {
-    const pick = (pattern: RegExp): string => {
-      const match = pattern.exec(pasteCode)
-      return match?.[1] ?? ""
-    }
-    return {
-      id: pick(DESCRIPTOR_PATTERNS.id),
-      name: pick(DESCRIPTOR_PATTERNS.name),
-      mode: pick(DESCRIPTOR_PATTERNS.mode),
-      syntax: syntaxHint(pasteCode)
-    }
-  }, [pasteCode])
+  const pastedCredentials = parsed?.credentials ?? []
 
-  /** 优先自动选中字段完全匹配的凭证，少让用户做一次选择。 */  const matchSecret = (script: ScriptDescriptor, list: SecretMeta[]) => {
+  /** 优先自动选中字段完全匹配的凭证，少让用户做一次选择。 */
+  const matchSecret = (script: ScriptDescriptor, list: SecretMeta[]) => {
     const keys = script.credentials.map((field) => field.key)
     if (!keys.length) return ""
     const candidates = list.filter((secret) => keys.every((key) => secret.keys.includes(key)))
@@ -247,41 +182,58 @@ export function TaskWizard({
     setParams(fieldsDefaults(scriptFields(script)))
     setJsonText("{}")
     setJsonOpen(false)
-    setSecretId((current) => current || matchSecret(script, secrets))
+    const matched = matchSecret(script, secrets)
+    setSecretId((current) => current || matched)
+    setCredentialMode(matched ? "existing" : "new")
+    setCredentialValues({})
     setTaskName((current) => (!current.trim() || current === previousDefault ? script.name + " 任务" : current))
     setError("")
     setStep(2)
   }
 
-  const adoptPaste = async () => {
-    if (!pasteCode.trim()) {
-      setError("请粘贴脚本代码")
+  const parsePaste = () => {
+    setError("")
+    try {
+      const next = parseGenerationOutput(pasteText)
+      setParsed(next)
+      notify("已识别到脚本，确认信息后继续")
+    } catch (cause) {
+      setParsed(null)
+      setError(errorMessage(cause))
+    }
+  }
+
+  const adoptParsed = async () => {
+    if (!parsed) {
+      parsePaste()
       return
     }
-    if (!pasted.syntax.ok) {
-      setError("脚本语法尚未通过检查：" + pasted.syntax.text)
-      return
-    }
-    const name = pasteName.trim() || pasted.name || "粘贴脚本"
-    const mode: TaskMode = pasted.mode === "browser" || pasteMode === "browser" ? "browser" : "http"
     setSaving(true)
     setError("")
     try {
       const result = await api.createScript({
-        name,
-        scriptId: pasted.id || safeScriptId(name),
-        mode,
-        code: pasteCode,
-        description: "粘贴脚本创建",
-        params: [],
-        credentials: []
+        name: parsed.name,
+        scriptId: safeScriptId(parsed.name),
+        mode: parsed.mode,
+        code: parsed.code,
+        description: parsed.description,
+        summary: parsed.summary,
+        params: parsed.params,
+        credentials: parsed.credentials
       })
       setScripts((current) => [...current.filter((item) => item.id !== result.descriptor.id), result.descriptor])
       setChosenScriptId(result.descriptor.id)
-      setParams({})
-      setTaskName(name + " 任务")
+      const defaults = { ...fieldsDefaults(scriptFields(result.descriptor)), ...(parsed.taskParams ?? {}) }
+      setParams(defaults)
+      setTaskName(parsed.taskName || parsed.name + " 任务")
+      setTargetValue((current) => current || parsed.targetValue || "")
+      setTargetKeyword((current) => current || parsed.targetKeyword || "")
+      const matched = matchSecret(result.descriptor, secrets)
+      setSecretId(matched)
+      setCredentialMode(matched ? "existing" : "new")
+      setCredentialValues({})
       setStep(2)
-      notify("脚本已保存，可继续配置任务")
+      notify("脚本已创建，登录信息可以在下一步直接填写")
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -306,6 +258,22 @@ export function TaskWizard({
     return normalizeParams(paramFields, params)
   }
 
+  /** 把当前表单里填的登录信息保存成凭证；已经有凭证时直接复用。 */
+  const ensureSecret = async (name: string): Promise<string> => {
+    if (secretId) return secretId
+    const filled: Record<string, string> = {}
+    for (const field of credentialFields) {
+      const value = String(credentialValues[field.key] ?? "").trim()
+      if (value) filled[field.key] = value
+    }
+    if (Object.keys(filled).length === 0) return ""
+    const secret = await api.createSecret({ name: `${name} · 登录信息`, values: filled })
+    setSecrets((current) => [...current.filter((item) => item.id !== secret.id), secret])
+    setSecretId(secret.id)
+    setCredentialMode("existing")
+    return secret.id
+  }
+
   const trial = async () => {
     if (!chosenScriptId) {
       setError("请先选择脚本")
@@ -316,9 +284,10 @@ export function TaskWizard({
     setTrialBusy(true)
     setError("")
     try {
+      const activeSecret = await ensureSecret(taskName.trim() || descriptor?.name || "任务")
       const result = await api.trialScript(chosenScriptId, {
         params: values,
-        ...(secretId ? { secretId } : {}),
+        ...(activeSecret ? { secretId: activeSecret } : {}),
         ...(targetValue.trim() ? { targetValue: targetValue.trim() } : {}),
         ...(targetKeyword.trim() ? { targetKeyword: targetKeyword.trim() } : {})
       })
@@ -339,12 +308,20 @@ export function TaskWizard({
     if (!values) return
     const name = taskName.trim() || (descriptor?.name ?? "任务") + " 任务"
     if (!cron.trim()) {
-      setError("请设置定时表达式")
+      setError("请设置运行时间")
       return
+    }
+    if (!secretId && credentialFields.length > 0) {
+      const missing = credentialFields.filter((field) => field.required && !String(credentialValues[field.key] ?? "").trim())
+      if (missing.length > 0) {
+        setError("请填写登录信息：" + missing.map((field) => field.label).join("、"))
+        return
+      }
     }
     setSaving(true)
     setError("")
     try {
+      const activeSecretId: string = await ensureSecret(name)
       const timeout = Number(timeoutMs)
       const retryCount = Number(retries)
       const retryDelay = Number(retryDelayMs)
@@ -355,7 +332,7 @@ export function TaskWizard({
         cron: cron.trim(),
         timezone: timezone.trim() || defaultTimezone(),
         enabled: intent !== "draft",
-        secretId: secretId || null,
+        secretId: activeSecretId || null,
         params: values,
         ...(targetValue.trim() ? { targetValue: targetValue.trim() } : {}),
         ...(targetKeyword.trim() ? { targetKeyword: targetKeyword.trim() } : {}),
@@ -405,7 +382,13 @@ export function TaskWizard({
     )
   })
 
-  const stepLabel = ["选择脚本", "设置任务"]
+  const keywords = scenarioByValue(scenario).keywords.map((keyword) => keyword.toLowerCase())
+  const matchingScripts = scripts.filter((script) => {
+    const hay = `${script.name} ${script.summary}`.toLowerCase()
+    return keywords.some((keyword) => hay.includes(keyword))
+  })
+
+  const stepLabel = ["选择场景", "任务设置"]
 
   return createPortal(
     <div className="wizard-overlay" onClick={onOverlayClick}>
@@ -420,7 +403,7 @@ export function TaskWizard({
       <div className="wizard-head">
         <div className="wizard-heading">
           <h2 className="dialog-title">{request.id ? "编辑任务" : "新建任务"}</h2>
-          <p className="field-help">先选脚本，再确认任务内容和运行时间。两步完成。</p>
+          <p className="field-help">先选要完成的场景，再确认任务内容和运行时间。两步完成。</p>
         </div>
         <button className="btn btn-icon" type="button" aria-label="关闭" onClick={onClose}>
           <CloseIcon />
@@ -447,19 +430,65 @@ export function TaskWizard({
 
       {!loading && step === 1 ? (
         <div className="wizard-body" key="step-1">
-          <div className="tab-row" role="tablist" aria-label="脚本来源">
-            <button className="tab" type="button" role="tab" aria-selected={tab === "library"} onClick={() => setTab("library")}>从脚本库选择</button>
-            <button className="tab" type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}><SparkIcon />按场景提问</button>
-            <button className="tab" type="button" role="tab" aria-selected={tab === "paste"} onClick={() => setTab("paste")}>粘贴脚本</button>
-          </div>
-
-          {tab === "library" ? (
+          {view === "scenario" ? (
             <>
+              <div className="wizard-intro">
+                <h3 className="section-title">这个任务要做什么？</h3>
+                <p className="section-note">先选一个最接近的场景，后面只需要回答几个简单问题，不用懂脚本。</p>
+              </div>
+              <div className="scenario-grid">
+                {SCENARIOS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    className={"choice-card scenario-card" + (scenario === item.value ? " is-active" : "")}
+                    aria-pressed={scenario === item.value}
+                    onClick={() => { setScenario(item.value); setError("") }}
+                  >
+                    <strong>{item.label}</strong>
+                    <span>{item.description}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="wizard-source-grid">
+                <div className="source-card">
+                  <strong>用现成的脚本</strong>
+                  <p>
+                    {matchingScripts.length > 0
+                      ? `脚本库里有 ${matchingScripts.length} 个和这个场景相关的脚本，可以直接使用。`
+                      : "脚本库里暂时没有匹配的脚本，也可以浏览全部脚本。"}
+                  </p>
+                  <button className="btn btn-secondary" type="button" onClick={() => setView("library")}>从脚本库选择</button>
+                </div>
+                <div className="source-card is-recommended">
+                  <span className="source-tag">推荐</span>
+                  <strong>让 AI 按这个场景生成</strong>
+                  <p>回答 4 个简单问题，复制提示词发给 AI，再把 AI 的回复粘贴回来即可。</p>
+                  <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />生成提示词</button>
+                </div>
+              </div>
+
+              <button className="btn btn-text wizard-paste-link" type="button" onClick={() => setView("paste")}>
+                已经有 AI 返回的内容？直接粘贴识别
+              </button>
+            </>
+          ) : null}
+
+          {view === "library" ? (
+            <>
+              <div className="wizard-subhead">
+                <div>
+                  <h3 className="section-title">从脚本库选择</h3>
+                  <p className="section-note">脚本描述了一次自动化动作，选中后填写必要信息即可。</p>
+                </div>
+                <button className="btn btn-text" type="button" onClick={() => { setView("scenario"); setError("") }}>返回场景选择</button>
+              </div>
               <SearchField value={scriptSearch} onChange={setScriptSearch} placeholder="搜索脚本或参数" />
               {library.length === 0 ? (
                 <div className="state-line state-empty">
                   <span>{scripts.length === 0 ? "脚本库为空" : "没有匹配的脚本"}</span>
-                  <button className="btn btn-text" type="button" onClick={() => setTab("paste")}>粘贴脚本</button>
+                  <button className="btn btn-secondary" type="button" onClick={() => setView("paste")}>粘贴 AI 返回内容</button>
                 </div>
               ) : (
                 <div className="script-pick-list">
@@ -486,57 +515,56 @@ export function TaskWizard({
             </>
           ) : null}
 
-          {tab === "prompt" ? (
-            <div className="prompt-tab">
-              <p className="field-help">用 4 个问题说明使用场景、登录方式、成功判断和运行计划，面板会生成一段可直接交给 AI 的提示词；生成代码后粘贴到「粘贴脚本」。</p>
-              <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />开始按场景提问</button>
-            </div>
-          ) : null}
-
-          {tab === "paste" ? (
+          {view === "paste" ? (
             <>
-              <Field label="脚本名称" help="留空时使用代码中识别到的 name。">
-                <input className="input" value={pasteName} placeholder="例如：站点签到" onChange={(event) => setPasteName(event.target.value)} />
-              </Field>
-              <Field label="运行模式">
-                <select className="select" value={pasteMode} onChange={(event) => setPasteMode(event.target.value as TaskMode)}>
-                  <option value="http">HTTP</option>
-                  <option value="browser">浏览器</option>
-                </select>
-              </Field>
-              <Field label="代码" required>
-                <CodeEditor value={pasteCode} onChange={(value) => { setPasteCode(value); setError("") }} />
-              </Field>
-              <div className="paste-analysis" aria-live="polite">
-                <div className="syntax-hint">
-                  <span className="field-label">语法检查</span>
-                  <span>{pasted.syntax.text}</span>
+              <div className="wizard-subhead">
+                <div>
+                  <h3 className="section-title">粘贴 AI 返回的内容</h3>
+                  <p className="section-note">整段粘贴即可。面板会识别脚本名称、运行方式、参数和需要的登录信息。</p>
                 </div>
-                <div className="paste-preview">
-                  <div className="preview-head">
-                    <span className="field-label">识别到的 descriptor</span>
-                    <button
-                      className="btn btn-text"
-                      type="button"
-                      disabled={!pasted.id && !pasted.name}
-                      onClick={() => {
-                        if (pasted.name) setPasteName(pasted.name)
-                        if (pasted.mode === "http" || pasted.mode === "browser") setPasteMode(pasted.mode)
-                      }}
-                    >
-                      填入表单
+                <button className="btn btn-text" type="button" onClick={() => { setView("scenario"); setParsed(null); setError("") }}>返回场景选择</button>
+              </div>
+              <Field
+                label="AI 返回内容"
+                required
+                help="包含两段：PAOPAO_META_V1 配置段和 PAOPAO_CODE_V1 代码段；只返回代码也能识别。"
+              >
+                <textarea
+                  className="textarea mono paste-input"
+                  value={pasteText}
+                  placeholder={"把 AI 的完整回复粘贴到这里…"}
+                  onChange={(event) => { setPasteText(event.target.value); setParsed(null); setError("") }}
+                />
+              </Field>
+              <div className="form-actions">
+                <button className="btn btn-secondary" type="button" disabled={!pasteText.trim()} onClick={parsePaste}>识别内容</button>
+              </div>
+
+              {parsed ? (
+                <div className="parse-result" aria-live="polite">
+                  <div className="parse-result-head">
+                    <strong>已识别脚本</strong>
+                    <span className="chip">{parsed.mode === "browser" ? "浏览器" : "HTTP"}</span>
+                  </div>
+                  <dl className="parse-list">
+                    <div><dt>名称</dt><dd>{parsed.name}</dd></div>
+                    {parsed.summary ? <div><dt>说明</dt><dd>{parsed.summary}</dd></div> : null}
+                    <div><dt>运行参数</dt><dd>{parsed.params.length > 0 ? parsed.params.map((field) => field.label).join("、") : "无需填写"}</dd></div>
+                    <div><dt>登录信息</dt><dd>{parsed.credentials.length > 0 ? parsed.credentials.map((field) => field.label).join("、") : "不需要"}</dd></div>
+                  </dl>
+                  {parsed.credentialHelp ? <p className="field-help">{parsed.credentialHelp}</p> : null}
+                  {parsed.notes.length > 0 ? (
+                    <ul className="parse-notes">
+                      {parsed.notes.map((note, index) => <li key={index}>{note}</li>)}
+                    </ul>
+                  ) : null}
+                  <div className="form-actions">
+                    <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void adoptParsed()}>
+                      {saving ? "正在创建…" : "创建脚本并继续"}
                     </button>
                   </div>
-                  <div className="meta meta--grid">
-                    <div className="meta-row"><span className="meta-key">id</span><span className="meta-value mono">{pasted.id || "—"}</span></div>
-                    <div className="meta-row"><span className="meta-key">name</span><span className="meta-value">{pasted.name || "—"}</span></div>
-                    <div className="meta-row"><span className="meta-key">mode</span><span className="meta-value mono">{pasted.mode || "—"}</span></div>
-                  </div>
                 </div>
-              </div>
-              <div className="form-actions">
-                <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void adoptPaste()}>使用此脚本</button>
-              </div>
+              ) : null}
             </>
           ) : null}
         </div>
@@ -588,27 +616,70 @@ export function TaskWizard({
 
           <section className="form-section">
             <div className="section-head">
-              <h2 className="section-title">登录凭证</h2>
-              <button className="btn btn-text" type="button" onClick={() => setSecretModal(true)}><PlusIcon />新建凭证</button>
+              <h2 className="section-title">登录信息</h2>
+              <button className="btn btn-text" type="button" onClick={() => setSecretModal(true)}><PlusIcon />新建登录信息</button>
             </div>
-            {credentialFields.length > 0 ? (
-              <p className="field-help">
-                这个脚本需要：{credentialFields.map((field) => field.label || field.key).join("、")}。凭证保存在凭证库，运行时自动带入，不会写进日志。
-              </p>
+            {credentialFields.length === 0 ? (
+              <p className="field-help">这个脚本不需要登录信息。</p>
             ) : (
-              <p className="field-help">这个脚本不需要登录凭证。</p>
+              <>
+                <p className="field-help">
+                  这个脚本需要：{credentialFields.map((field) => field.label || field.key).join("、")}。直接填写即可，保存任务时会自动保存并关联，不会写进日志。
+                </p>
+                {secrets.length > 0 ? (
+                  <div className="segmented segmented--sm" role="group" aria-label="登录信息来源">
+                    <button
+                      className={"segmented-item" + (credentialMode === "new" ? " is-active" : "")}
+                      type="button"
+                      aria-pressed={credentialMode === "new"}
+                      onClick={() => { setCredentialMode("new"); setSecretId("") }}
+                    >
+                      现在填写
+                    </button>
+                    <button
+                      className={"segmented-item" + (credentialMode === "existing" ? " is-active" : "")}
+                      type="button"
+                      aria-pressed={credentialMode === "existing"}
+                      onClick={() => setCredentialMode("existing")}
+                    >
+                      使用已有凭证
+                    </button>
+                  </div>
+                ) : null}
+                {credentialMode === "existing" && secrets.length > 0 ? (
+                  <Field label="选择登录信息" help="已保存的登录信息会加密存放，运行时自动带入。">
+                    <select
+                      className="select"
+                      value={secretId}
+                      onChange={(event) => { setSecretId(event.target.value); setError("") }}
+                    >
+                      <option value="">请选择</option>
+                      {secrets.map((secret) => <option key={secret.id} value={secret.id}>{secret.name}</option>)}
+                    </select>
+                  </Field>
+                ) : (
+                  <div className="credential-form">
+                    {credentialFields.map((field) => (
+                      <Field
+                        key={field.key}
+                        label={field.label || field.key}
+                        required={field.required}
+                        help={field.help || (field.key.toUpperCase() === "COOKIE" ? "从浏览器开发者工具里复制 Cookie 的值。" : undefined)}
+                      >
+                        <input
+                          className="input"
+                          type={field.type === "password" ? "password" : "text"}
+                          autoComplete="off"
+                          value={credentialValues[field.key] ?? ""}
+                          placeholder={field.placeholder || (field.type === "password" ? "粘贴登录信息" : "")}
+                          onChange={(event) => { setCredentialValues({ ...credentialValues, [field.key]: event.target.value }); setError("") }}
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
-            <Field label="使用哪个凭证" help={secretId ? "已按字段自动匹配，也可以换成别的凭证。" : "从凭证库选择登录信息；还没有就先新建。"}>
-              <select className="select" value={secretId} onChange={(event) => setSecretId(event.target.value)}>
-                <option value="">不关联</option>
-                {secrets.map((secret) => <option key={secret.id} value={secret.id}>{secret.name}</option>)}
-              </select>
-            </Field>
-            {secretId ? (
-              <p className="field-help">已选择：{secrets.find((secret) => secret.id === secretId)?.name ?? secretId}。需要修改内容时，到凭证库编辑。</p>
-            ) : credentialFields.length > 0 ? (
-              <p className="field-help">缺少凭证会导致运行失败；可以先保存，再到凭证库补上。</p>
-            ) : null}
           </section>
 
           <section className="form-section">
@@ -650,10 +721,10 @@ export function TaskWizard({
             <div className="wizard-advanced-body">
               <p className="field-help">留空时以脚本返回的结果为准；填写后，引擎会再核对一次目标和证据。</p>
               <div className="form-grid">
-                <Field label="期望拿到" help="完成后应该得到的值，例如 $5、12 积分。">
+                <Field label="预期目标" help="完成后应该得到的值，例如 $5、12 积分。">
                   <input className="input" value={targetValue} placeholder="$5" onChange={(event) => setTargetValue(event.target.value)} />
                 </Field>
-                <Field label="成功标志文字" help="结果里出现这段文字才算达成，例如 Check-in successful。">
+                <Field label="成功标志" help="结果里出现这段文字才算达成，例如 Check-in successful。">
                   <input className="input" value={targetKeyword} placeholder="Check-in successful" onChange={(event) => setTargetKeyword(event.target.value)} />
                 </Field>
                 <Field label="结果通知">
@@ -704,12 +775,14 @@ export function TaskWizard({
         <PromptDialog
           onClose={() => setPromptOpen(false)}
           notify={notify}
+          initialScenario={scenario}
           onApply={(suggestion) => {
             setTaskName(suggestion.name)
             setCron(suggestion.cron)
             setTargetValue(suggestion.targetValue)
             setTargetKeyword(suggestion.targetKeyword)
-            setTab("paste")
+            setScenario(suggestion.scenario)
+            setView("paste")
             setPromptOpen(false)
             setError("")
           }}
@@ -717,12 +790,13 @@ export function TaskWizard({
       ) : null}
 
       {secretModal ? (
-        <Modal title="新建凭证" onClose={() => setSecretModal(false)}>
+        <Modal title="新建登录信息" onClose={() => setSecretModal(false)}>
           <SecretForm
             onDone={(created) => {
               if (created) {
                 setSecrets((current) => [...current.filter((item) => item.id !== created.id), created])
                 setSecretId(created.id)
+                setCredentialMode("existing")
                 notify("凭证已创建并关联")
               }
               setSecretModal(false)

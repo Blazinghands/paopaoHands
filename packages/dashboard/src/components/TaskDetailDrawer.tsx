@@ -128,8 +128,8 @@ export function TaskDetailDrawer({
             <details className="advanced">
               <summary>更多设置（脚本、运行计划、结果判定）</summary>
               <dl className="detail-list">
-                <div className="detail-list-row"><dt>期望拿到</dt><dd>{plainGoalValue(task.targetValue)}</dd></div>
-                <div className="detail-list-row"><dt>成功标志文字</dt><dd className="mono">{task.targetKeyword || "—"}</dd></div>
+                <div className="detail-list-row"><dt>预期目标</dt><dd>{plainGoalValue(task.targetValue)}</dd></div>
+                <div className="detail-list-row"><dt>成功标志</dt><dd className="mono">{task.targetKeyword || "—"}</dd></div>
                 <div className="detail-list-row"><dt>失败处理</dt><dd>重试 {task.retries} 次，间隔 {Math.round((task.retryDelayMs ?? 60000) / 1000)} 秒；单次最长 {durationValue(task.timeoutMs)}<span className="unit">{durationUnit(task.timeoutMs)}</span></dd></div>
                 <div className="detail-list-row"><dt>结果通知</dt><dd>{task.notify === "failure" ? "仅失败时通知" : "每次运行后通知"}</dd></div>
                 <div className="detail-list-row"><dt>使用脚本</dt><dd className="mono">{task.scriptId || "—"}</dd></div>
@@ -172,8 +172,8 @@ export function TaskDetailDrawer({
                         </span>
                         <span className="timeline-meta">
                           <span className="tabular">{formatTime(run.startedAt)}</span>
-                          {run.targetValue ? <span>想拿到 {plainGoalValue(run.targetValue)}</span> : null}
-                          {run.achievedValue ? <span>实际拿到 {plainGoalValue(run.achievedValue)}</span> : null}
+                          {run.targetValue ? <span>预期 {plainGoalValue(run.targetValue)}</span> : null}
+                          {run.achievedValue ? <span>实际 {plainGoalValue(run.achievedValue)}</span> : null}
                         </span>
                       </span>
                       {typeof run.goalAchieved === "boolean" ? (
@@ -193,9 +193,9 @@ export function TaskDetailDrawer({
       <div className="drawer-actions">
         <button className="btn btn-primary" type="button" onClick={onRun}><PlayIcon />运行</button>
         <button className="btn btn-secondary" type="button" onClick={onEdit}><PencilIcon />编辑</button>
-        <button className="btn btn-text" type="button" onClick={onHistory}><HistoryIcon />查看记录</button>
-        <button className="btn btn-text" type="button" onClick={onToggle}>{task.enabled ? "停用" : "启用"}</button>
-        <button className="btn btn-text" type="button" onClick={onClose}>关闭</button>
+        <button className="btn btn-secondary" type="button" onClick={onHistory}><HistoryIcon />查看记录</button>
+        <button className="btn btn-secondary" type="button" onClick={onToggle}>{task.enabled ? "停用" : "启用"}</button>
+        <button className="btn btn-secondary drawer-close" type="button" onClick={onClose}>关闭</button>
       </div>
     </Drawer>
   )

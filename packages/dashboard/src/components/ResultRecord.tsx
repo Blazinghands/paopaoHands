@@ -32,14 +32,17 @@ export function ResultRecord({
         ? "is-success"
         : ""
   const headline = status === "failed"
-    ? "这次没有成功"
+    ? "运行失败"
     : status === "already"
-      ? "今天已经签到过了"
+      ? "今日已完成"
       : status === "running"
-        ? "正在执行"
+        ? "正在运行"
         : status === "success"
-          ? "这次执行成功"
-          : "执行结果"
+          ? "运行成功"
+          : "运行结果"
+  const heroText = status === "success" && plainGoalValue(achievedValue)
+    ? "脚本已完成操作，实际结果见下方记录。"
+    : plainResult(message) || "这次运行没有留下文字说明，可以查看下面的关键过程。"
   const icon = status === "failed"
     ? <CrossIcon />
     : status === "already"
@@ -52,14 +55,14 @@ export function ResultRecord({
         <span className="result-hero-icon" aria-hidden="true">{icon}</span>
         <div className="result-hero-copy">
           <h3>{headline}</h3>
-          <p>{plainResult(message) || "这次运行没有留下文字说明，可以查看下面的关键过程。"}</p>
+          <p>{heroText}</p>
         </div>
       </div>
 
       {diagnosis ? (
         <div className="failure-note">
           <div className="failure-note-head">
-            <span className="failure-note-kicker">为什么失败</span>
+            <span className="failure-note-kicker">失败原因</span>
             <strong>{diagnosis.title}</strong>
           </div>
           <p>{diagnosis.reason}</p>
@@ -73,23 +76,23 @@ export function ResultRecord({
 
       <dl className="result-facts">
         <div className="result-fact">
-          <dt>这次拿到</dt>
+          <dt>实际结果</dt>
           <dd>{plainGoalValue(achievedValue) || (status === "failed" ? "没有拿到结果" : "未记录具体结果")}</dd>
         </div>
         {targetValue ? (
           <div className="result-fact">
-            <dt>原来想要</dt>
+            <dt>预期目标</dt>
             <dd>{plainGoalValue(targetValue)}</dd>
           </div>
         ) : null}
         <div className="result-fact">
-          <dt>算完成吗</dt>
+          <dt>达成情况</dt>
           <dd className={goalAchieved === true || status === "already" ? "is-yes" : goalAchieved === false || status === "failed" ? "is-no" : ""}>
             {goalAchieved === true || status === "already"
-              ? "算完成"
+              ? "已达成"
               : goalAchieved === false || status === "failed"
-                ? "没完成"
-                : "没有判定"}
+                ? "未达成"
+                : "未判定"}
           </dd>
         </div>
       </dl>

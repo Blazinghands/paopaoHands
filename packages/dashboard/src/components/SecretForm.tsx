@@ -177,7 +177,7 @@ export function SecretForm({
         <button className="btn btn-text" type="button" onClick={add}>
           <PlusIcon />添加字段
         </button>
-        <p className="field-help">值保存在加密凭证库中，点眼睛按钮可查看；编辑后保存会直接更新凭证。</p>
+        <p className="field-help">值会加密保存，点眼睛按钮可查看；编辑后保存会直接更新。</p>
       </section>
 
       {id && tasks ? (

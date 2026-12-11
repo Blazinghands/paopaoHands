@@ -91,6 +91,19 @@
   gap: var(--space-4);
 }
 
+.data-table--tasks .cell-actions {
+  flex-wrap: nowrap;
+  gap: var(--space-6);
+}
+
+.data-table--tasks .cell-actions .btn {
+  height: var(--control-h-sm);
+}
+
+.data-table--tasks .cell-actions .run-cell {
+  min-width: 72px;
+}
+
 .cell-num,
 .data-table th.cell-num {
   text-align: right;
@@ -893,7 +906,7 @@
 .script-card-head,
 .secret-card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-16);
 }
@@ -937,8 +950,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  justify-content: flex-end;
+  gap: var(--space-6);
   flex: none;
+}
+
+.script-card-actions .btn {
+  height: var(--control-h-sm);
 }
 
 .script-pick {
