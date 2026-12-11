@@ -1,5 +1,5 @@
 import { CheckIcon, CrossIcon, MinusIcon } from "../icons"
-import { evidenceLines, plainGoalValue, plainResult } from "../utils"
+import { diagnoseFailure, evidenceLines, plainGoalValue, plainResult } from "../utils"
 
 /**
  * 一次运行的“结果记录”：用人话说明这次发生了什么。
@@ -23,6 +23,7 @@ export function ResultRecord({
   status?: string | null
 }) {
   const evidence = evidenceLines(logs, keyword, 3)
+  const diagnosis = status === "failed" || goalAchieved === false ? diagnoseFailure(message, logs) : null
   const tone = status === "failed" || goalAchieved === false
     ? "is-failed"
     : status === "already"
@@ -54,6 +55,21 @@ export function ResultRecord({
           <p>{plainResult(message) || "这次运行没有留下文字说明，可以查看下面的关键过程。"}</p>
         </div>
       </div>
+
+      {diagnosis ? (
+        <div className="failure-note">
+          <div className="failure-note-head">
+            <span className="failure-note-kicker">为什么失败</span>
+            <strong>{diagnosis.title}</strong>
+          </div>
+          <p>{diagnosis.reason}</p>
+          <ol className="failure-steps">
+            {diagnosis.steps.map((step, index) => (
+              <li key={index}><span>{index + 1}</span>{step}</li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
 
       <dl className="result-facts">
         <div className="result-fact">

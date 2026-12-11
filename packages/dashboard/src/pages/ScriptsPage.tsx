@@ -142,10 +142,11 @@ export function ScriptsPage({
     <main className="page">
       <PageHeader
         title="脚本库"
+        subtitle={scripts.length > 0 ? `${scripts.length} 个脚本 · 用于描述一次自动化动作` : "自动化的动作定义"}
         search={{ value: search, onChange: setSearch, placeholder: "搜索脚本或参数" }}
         actions={
           <>
-            <button className="btn btn-text" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />获取生成提示词</button>
+            <button className="btn btn-text" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />按场景生成脚本</button>
             <button className="btn btn-primary" type="button" onClick={() => setCreating(true)}><PlusIcon />新建脚本</button>
           </>
         }
@@ -191,7 +192,7 @@ export function ScriptsPage({
                   <div className="script-card-actions">
                     <button className="btn btn-text" type="button" onClick={() => setDetail(script)}>详情</button>
                     <button
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-secondary btn-sm"
                       type="button"
                       onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
                     >

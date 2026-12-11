@@ -56,6 +56,10 @@ function resolveGoal(
   return { achievedValue: "", goalAchieved: false }
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 export class Runner {
   private readonly queue: QueueItem[] = []
   private running = 0
@@ -214,32 +218,52 @@ export class Runner {
     })
     this.events.emit({ type: "task.updated", task: this.store.getTask(task.id)! })
 
-    const { result, reportedGoal } = await this.runScript({
-      scriptId: task.scriptId,
-      mode: task.mode,
-      params: task.params,
-      secretId: task.secretId,
-      timeoutMs: task.timeoutMs,
-      targetValue: task.targetValue ?? "",
-      targetKeyword: task.targetKeyword ?? ""
-    }, log)
+    const maxAttempts = Math.max(0, Math.floor(task.retries)) + 1
+    const retryDelayMs = Math.min(10 * 60_000, Math.max(1_000, task.retryDelayMs ?? 60_000))
+    let result: ScriptResult = { status: "failed", message: "任务未执行" }
+    let reportedGoal = ""
 
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (maxAttempts > 1) log(`第 ${attempt} / ${maxAttempts} 次尝试`)
+      const outcome = await this.runScript({
+        scriptId: task.scriptId,
+        mode: task.mode,
+        params: task.params,
+        secretId: task.secretId,
+        timeoutMs: task.timeoutMs,
+        targetValue: task.targetValue ?? "",
+        targetKeyword: task.targetKeyword ?? ""
+      }, log)
+      result = outcome.result
+      reportedGoal = outcome.reportedGoal
+      if (result.status !== "failed") break
+      if (attempt < maxAttempts) {
+        log(`本次失败：${result.message}`)
+        log(`${Math.round(retryDelayMs / 1000)} 秒后进行第 ${attempt + 1} 次尝试`)
+        await delay(retryDelayMs)
+      }
+    }
+
+    const message = result.status === "failed" && maxAttempts > 1
+      ? `${result.message}（共尝试 ${maxAttempts} 次）`
+      : result.message
     const logs = lines.join("\n")
-    const goal = resolveGoal(reportedGoal, task.targetValue ?? "", task.targetKeyword ?? "", result.message, logs)
+    const goal = resolveGoal(reportedGoal, task.targetValue ?? "", task.targetKeyword ?? "", message, logs)
     const finished = this.store.finishRun(
-      run.id, result.status, result.message, logs, run.startedAt,
+      run.id, result.status, message, logs, run.startedAt,
       goal.achievedValue, goal.goalAchieved
     )
     const taskStatus = result.status === "failed" ? "failed" : "success"
-    this.store.setTaskRuntime(task.id, { status: taskStatus, lastMessage: result.message })
+    this.store.setTaskRuntime(task.id, { status: taskStatus, lastMessage: message })
     const updated = this.store.getTask(task.id)
     if (updated) this.events.emit({ type: "task.updated", task: updated })
     this.events.emit({ type: "run.finished", run: finished })
-    void this.notify(finished)
+    void this.notify(finished, task.notify)
   }
 
-  private async notify(run: RunRecord): Promise<void> {
+  private async notify(run: RunRecord, policy: "always" | "failure" = "always"): Promise<void> {
     if (!this.config.webhookUrl) return
+    if (policy === "failure" && run.status !== "failed") return
     try {
       await fetch(this.config.webhookUrl, {
         method: "POST",

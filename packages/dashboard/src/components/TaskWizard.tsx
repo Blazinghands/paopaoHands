@@ -4,12 +4,13 @@ import { api, errorMessage } from "../api"
 import { CodeEditor, ConfirmDialog, Modal } from "./Dialog"
 import { DescriptorField, Field, SearchField, Switch } from "./Fields"
 import { PromptDialog } from "./PromptDialog"
+import { RetryPolicy } from "./RetryPolicy"
+import { SchedulePicker } from "./SchedulePicker"
 import { LoadingRows } from "./States"
 import { SecretForm } from "./SecretForm"
 import { ChevronRightIcon, CloseIcon, PlusIcon, SparkIcon, TrashIcon } from "../icons"
 import { DESCRIPTOR_PATTERNS } from "../scriptSpec"
 import type {
-  CronPreview,
   FieldDescriptor,
   Notify,
   NotifyPolicy,
@@ -19,12 +20,9 @@ import type {
   TaskMode
 } from "../types"
 import {
-  describeCron,
   fieldsDefaults,
-  formatTime,
   normalizeParams,
   parseParamsJson,
-  previewTimes,
   safeScriptId,
   scriptCredentials,
   scriptFields
@@ -41,12 +39,6 @@ export interface WizardRequest {
   initialStep?: Step
   initialTab?: SourceTab
 }
-
-const PRESETS: Array<{ label: string; value: string }> = [
-  { label: "每天 09:00", value: "0 9 * * *" },
-  { label: "每 6 小时", value: "0 */6 * * *" },
-  { label: "每周一", value: "0 9 * * 1" }
-]
 
 function defaultTimezone(): string {
   try {
@@ -161,10 +153,10 @@ export function TaskWizard({
   const [cron, setCron] = useState("0 9 * * *")
   const [timezone, setTimezone] = useState(defaultTimezone)
   const [timeoutMs, setTimeoutMs] = useState("60000")
-  const [retries, setRetries] = useState("0")
+  const [retries, setRetries] = useState("2")
+  const [retryDelayMs, setRetryDelayMs] = useState("60000")
   const [enabled, setEnabled] = useState(true)
   const [notifyPolicy, setNotifyPolicy] = useState<NotifyPolicy>("always")
-  const [cronPreview, setCronPreview] = useState<CronPreview | null>(null)
   const [saving, setSaving] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
@@ -210,6 +202,7 @@ export function TaskWizard({
     setTimezone(task.timezone)
     setTimeoutMs(String(task.timeoutMs))
     setRetries(String(task.retries))
+    setRetryDelayMs(String(task.retryDelayMs ?? 60000))
     setEnabled(task.enabled)
     setNotifyPolicy(task.notify ?? "always")
     setStep(2)
@@ -236,19 +229,7 @@ export function TaskWizard({
     }
   }, [pasteCode])
 
-  useEffect(() => {
-    if (step !== 2 || !cron.trim()) return
-    let active = true
-    const timer = window.setTimeout(() => {
-      api.previewCron(cron.trim(), timezone.trim() || defaultTimezone(), 3)
-        .then((value) => { if (active) setCronPreview(value) })
-        .catch(() => { if (active) setCronPreview(null) })
-    }, 200)
-    return () => { active = false; window.clearTimeout(timer) }
-  }, [step, cron, timezone])
-
-  /** 优先自动选中字段完全匹配的凭证，少让用户做一次选择。 */
-  const matchSecret = (script: ScriptDescriptor, list: SecretMeta[]) => {
+  /** 优先自动选中字段完全匹配的凭证，少让用户做一次选择。 */  const matchSecret = (script: ScriptDescriptor, list: SecretMeta[]) => {
     const keys = script.credentials.map((field) => field.key)
     if (!keys.length) return ""
     const candidates = list.filter((secret) => keys.every((key) => secret.keys.includes(key)))
@@ -337,7 +318,9 @@ export function TaskWizard({
     try {
       const result = await api.trialScript(chosenScriptId, {
         params: values,
-        ...(secretId ? { secretId } : {})
+        ...(secretId ? { secretId } : {}),
+        ...(targetValue.trim() ? { targetValue: targetValue.trim() } : {}),
+        ...(targetKeyword.trim() ? { targetKeyword: targetKeyword.trim() } : {})
       })
       onOpenLog({ trial: result, title: "试运行结果" })
     } catch (cause) {
@@ -364,6 +347,7 @@ export function TaskWizard({
     try {
       const timeout = Number(timeoutMs)
       const retryCount = Number(retries)
+      const retryDelay = Number(retryDelayMs)
       const input = {
         name,
         scriptId: chosenScriptId,
@@ -377,6 +361,7 @@ export function TaskWizard({
         ...(targetKeyword.trim() ? { targetKeyword: targetKeyword.trim() } : {}),
         timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 60000,
         retries: Number.isFinite(retryCount) && retryCount >= 0 ? retryCount : 0,
+        retryDelayMs: Number.isFinite(retryDelay) && retryDelay >= 0 ? retryDelay : 60000,
         notify: notifyPolicy
       }
       const task = request.id
@@ -462,10 +447,9 @@ export function TaskWizard({
 
       {!loading && step === 1 ? (
         <div className="wizard-body" key="step-1">
-          <p className="field-help">选一个现成脚本，或者让 AI 生成、直接粘贴代码。下一步再填写任务信息和运行时间。</p>
           <div className="tab-row" role="tablist" aria-label="脚本来源">
             <button className="tab" type="button" role="tab" aria-selected={tab === "library"} onClick={() => setTab("library")}>从脚本库选择</button>
-            <button className="tab" type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}><SparkIcon />获取提示词</button>
+            <button className="tab" type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}><SparkIcon />按场景提问</button>
             <button className="tab" type="button" role="tab" aria-selected={tab === "paste"} onClick={() => setTab("paste")}>粘贴脚本</button>
           </div>
 
@@ -504,8 +488,8 @@ export function TaskWizard({
 
           {tab === "prompt" ? (
             <div className="prompt-tab">
-              <p className="field-help">把规范交给外部 AI 生成脚本，再把结果粘贴到「粘贴脚本」页签；面板不会调用生成服务。</p>
-              <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />获取生成提示词</button>
+              <p className="field-help">用 4 个问题说明使用场景、登录方式、成功判断和运行计划，面板会生成一段可直接交给 AI 的提示词；生成代码后粘贴到「粘贴脚本」。</p>
+              <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />开始按场景提问</button>
             </div>
           ) : null}
 
@@ -628,69 +612,57 @@ export function TaskWizard({
           </section>
 
           <section className="form-section">
-            <h2 className="section-title">什么时候运行</h2>
-            <div className="presets">
-              {PRESETS.map((preset) => (
-                <button className="preset" type="button" key={preset.value} aria-pressed={cron.trim() === preset.value} onClick={() => setCron(preset.value)}>{preset.label}</button>
-              ))}
-              <button className="preset" type="button" aria-pressed={!PRESETS.some((preset) => preset.value === cron.trim())} onClick={() => setCron("")}>自定义</button>
-            </div>
-            <div className="form-grid">
-              <Field label="运行频率" required help={describeCron(cron)}>
-                <input className="input mono" value={cron} placeholder="0 9 * * *" onChange={(event) => { setCron(event.target.value); setCronPreview(null) }} />
-              </Field>
-              <Field label="时区">
-                <input className="input" list="oac-wizard-timezones" value={timezone} onChange={(event) => setTimezone(event.target.value)} />
-                <datalist id="oac-wizard-timezones">
-                  <option value="Asia/Shanghai" /><option value="UTC" /><option value="Asia/Tokyo" /><option value="Europe/London" />
-                </datalist>
-              </Field>
-            </div>
-            <div className="cron-preview">
-              <span className="field-label">接下来 3 次运行</span>
-              {previewTimes(cronPreview).length > 0 ? (
-                <ul className="time-list">
-                  {previewTimes(cronPreview).map((time) => <li key={time} className="mono tabular">{formatTime(time)}</li>)}
-                </ul>
-              ) : (
-                <p className="field-help">保存后可在任务列表查看下次运行时间。</p>
-              )}
-            </div>
+            <h2 className="section-title">运行计划</h2>
+            <p className="section-note">按天、周、月或固定间隔选择，不用记 cron 表达式。下方会显示接下来 3 次运行时间。</p>
+            <SchedulePicker
+              cron={cron}
+              timezone={timezone}
+              onChange={(value) => { setCron(value); setError("") }}
+              onTimezoneChange={setTimezone}
+            />
+          </section>
+
+          <section className="form-section">
+            <h2 className="section-title">失败处理</h2>
+            <p className="section-note">网络抖动或对方站点慢时，先自动重试再记录失败。</p>
+            <RetryPolicy
+              retries={Number(retries) || 0}
+              delayMs={Number(retryDelayMs) || 60000}
+              onChange={(value) => setRetries(String(value))}
+              onDelayChange={(value) => setRetryDelayMs(String(value))}
+            />
+            <Field label="单次最长等待（秒）" help="单次尝试超过这个时间就中止，避免任务卡住。">
+              <input
+                className="input input--short"
+                type="number"
+                min={1}
+                value={String(Math.max(1, Math.round((Number(timeoutMs) || 60000) / 1000)))}
+                onChange={(event) => {
+                  const seconds = Number(event.target.value)
+                  setTimeoutMs(String(Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60000))
+                }}
+              />
+            </Field>
           </section>
 
           <details className="advanced wizard-more">
-            <summary>更多选项（结果判定、超时、重试、通知）</summary>
+            <summary>结果怎么算成功（可选）</summary>
             <div className="wizard-advanced-body">
-              <p className="field-help">这些都有合理默认值，只有需要精确判断结果或调整运行行为时才改。</p>
+              <p className="field-help">留空时以脚本返回的结果为准；填写后，引擎会再核对一次目标和证据。</p>
               <div className="form-grid">
-                <Field label="目标值" help="预期结果，例如 $5 或 2500000 额度。">
+                <Field label="期望拿到" help="完成后应该得到的值，例如 $5、12 积分。">
                   <input className="input" value={targetValue} placeholder="$5" onChange={(event) => setTargetValue(event.target.value)} />
                 </Field>
-                <Field label="证据关键词" help="实际结果包含该词时才算达成，例如 Check-in successful。">
+                <Field label="成功标志文字" help="结果里出现这段文字才算达成，例如 Check-in successful。">
                   <input className="input" value={targetKeyword} placeholder="Check-in successful" onChange={(event) => setTargetKeyword(event.target.value)} />
                 </Field>
-                <Field label="最长运行时间（秒）" help="超过后自动中止，避免卡住。">
-                  <input
-                    className="input"
-                    type="number"
-                    min={1}
-                    value={String(Math.max(1, Math.round((Number(timeoutMs) || 60000) / 1000)))}
-                    onChange={(event) => {
-                      const seconds = Number(event.target.value)
-                      setTimeoutMs(String(Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60000))
-                    }}
-                  />
-                </Field>
-                <Field label="失败重试次数">
-                  <input className="input" type="number" min={0} value={retries} onChange={(event) => setRetries(event.target.value)} />
-                </Field>
-                <Field label="通知策略">
+                <Field label="结果通知">
                   <select className="select" value={notifyPolicy} onChange={(event) => setNotifyPolicy(event.target.value as NotifyPolicy)}>
                     <option value="always">每次运行后通知</option>
                     <option value="failure">仅失败时通知</option>
                   </select>
                 </Field>
-                <Switch label="启用任务" checked={enabled} onChange={setEnabled} />
+                <Switch label="保存后启用这个任务" checked={enabled} onChange={setEnabled} />
               </div>
             </div>
           </details>
@@ -728,7 +700,21 @@ export function TaskWizard({
         </div>
       ) : null}
 
-      {promptOpen ? <PromptDialog onClose={() => setPromptOpen(false)} notify={notify} /> : null}
+      {promptOpen ? (
+        <PromptDialog
+          onClose={() => setPromptOpen(false)}
+          notify={notify}
+          onApply={(suggestion) => {
+            setTaskName(suggestion.name)
+            setCron(suggestion.cron)
+            setTargetValue(suggestion.targetValue)
+            setTargetKeyword(suggestion.targetKeyword)
+            setTab("paste")
+            setPromptOpen(false)
+            setError("")
+          }}
+        />
+      ) : null}
 
       {secretModal ? (
         <Modal title="新建凭证" onClose={() => setSecretModal(false)}>

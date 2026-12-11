@@ -19,6 +19,10 @@ export interface Task {
   params: Record<string, unknown>
   timeoutMs: number
   retries: number
+  /** 两次重试之间的等待时间，单位毫秒。 */
+  retryDelayMs?: number
+  /** 结果通知策略：每次通知或仅失败通知。 */
+  notify?: "always" | "failure"
   status: TaskStatus
   lastRunAt: string | null
   nextRunAt: string | null
@@ -42,6 +46,8 @@ export interface CreateTaskInput {
   params?: Record<string, unknown>
   timeoutMs?: number
   retries?: number
+  retryDelayMs?: number
+  notify?: "always" | "failure"
   targetValue?: string
   targetKeyword?: string
 }
@@ -217,6 +223,7 @@ export interface DailyRunStats {
   total: number
   success: number
   failed: number
+  already: number
 }
 
 /** 运行历史汇总；比率均为 0..1，保留 4 位小数。 */

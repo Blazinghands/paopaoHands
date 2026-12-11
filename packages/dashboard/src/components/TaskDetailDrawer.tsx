@@ -101,6 +101,7 @@ export function TaskDetailDrawer({
                 message={latest.message}
                 logs={latest.logs}
                 keyword={latest.targetKeyword}
+                status={latest.status}
               />
             ) : (
               <div className="state-line"><span>还没有运行记录，点下面的“运行”试一次</span></div>
@@ -125,15 +126,16 @@ export function TaskDetailDrawer({
             </div>
 
             <details className="advanced">
-              <summary>更多设置（脚本、定时、目标）</summary>
+              <summary>更多设置（脚本、运行计划、结果判定）</summary>
               <dl className="detail-list">
-                <div className="detail-list-row"><dt>想拿到</dt><dd>{plainGoalValue(task.targetValue)}</dd></div>
-                <div className="detail-list-row"><dt>证据关键词</dt><dd className="mono">{task.targetKeyword || "—"}</dd></div>
-                <div className="detail-list-row"><dt>重试 / 超时</dt><dd>{task.retries} 次 / {durationValue(task.timeoutMs)}<span className="unit">{durationUnit(task.timeoutMs)}</span></dd></div>
-                <div className="detail-list-row"><dt>脚本</dt><dd className="mono">{task.scriptId || "—"}</dd></div>
-                <div className="detail-list-row"><dt>模式</dt><dd><ModeBadge mode={task.mode} /></dd></div>
-                <div className="detail-list-row"><dt>凭证</dt><dd className="mono">{task.secretId || "—"}</dd></div>
-                <div className="detail-list-row"><dt>定时</dt><dd>{describeCron(task.cron)} <span className="mono">{task.cron}</span></dd></div>
+                <div className="detail-list-row"><dt>期望拿到</dt><dd>{plainGoalValue(task.targetValue)}</dd></div>
+                <div className="detail-list-row"><dt>成功标志文字</dt><dd className="mono">{task.targetKeyword || "—"}</dd></div>
+                <div className="detail-list-row"><dt>失败处理</dt><dd>重试 {task.retries} 次，间隔 {Math.round((task.retryDelayMs ?? 60000) / 1000)} 秒；单次最长 {durationValue(task.timeoutMs)}<span className="unit">{durationUnit(task.timeoutMs)}</span></dd></div>
+                <div className="detail-list-row"><dt>结果通知</dt><dd>{task.notify === "failure" ? "仅失败时通知" : "每次运行后通知"}</dd></div>
+                <div className="detail-list-row"><dt>使用脚本</dt><dd className="mono">{task.scriptId || "—"}</dd></div>
+                <div className="detail-list-row"><dt>运行方式</dt><dd><ModeBadge mode={task.mode} /></dd></div>
+                <div className="detail-list-row"><dt>登录信息</dt><dd className="mono">{task.secretId || "—"}</dd></div>
+                <div className="detail-list-row"><dt>运行计划</dt><dd>{describeCron(task.cron)}</dd></div>
                 <div className="detail-list-row"><dt>时区</dt><dd>{task.timezone || "—"}</dd></div>
                 <div className="detail-list-row"><dt>任务编号</dt><dd className="mono">{task.id}</dd></div>
                 <div className="detail-list-row"><dt>最近消息</dt><dd>{plainResult(task.lastMessage)}</dd></div>

@@ -11,6 +11,12 @@ import { AlertIcon, PlusIcon } from "../icons"
 import type { BatchFilter, Navigate, Notify, RunRecord, StatsSummary, Task } from "../types"
 import { formatShortTime, formatTime, isToday, plainGoalValue, plainResult } from "../utils"
 
+function todayLabel(): string {
+  const now = new Date()
+  const weekdays = ["日", "一", "二", "三", "四", "五", "六"]
+  return `${now.getMonth() + 1} 月 ${now.getDate()} 日 · 周${weekdays[now.getDay()]}`
+}
+
 export function OverviewPage({
   version,
   navigate,
@@ -57,20 +63,23 @@ export function OverviewPage({
   const today = runs.filter((run) => isToday(run.startedAt))
   const succeeded = today.filter((run) => run.status === "success").length
   const already = today.filter((run) => run.status === "already").length
-  const failed = today.filter((run) => run.status === "failed").length
+  const failedToday = today.filter((run) => run.status === "failed").length
   const running = tasks.filter((task) => task.status === "running").length
+  const enabled = tasks.filter((task) => task.enabled).length
   const upcoming = tasks
     .filter((task) => task.enabled && task.nextRunAt)
     .map((task) => task.nextRunAt as string)
     .sort()
   const nextRun = upcoming[0] ?? null
-  const recentResults = runs.filter((run) => run.status === "success" || run.status === "already").slice(0, 3)
   const failedTasks = tasks.filter((task) => task.status === "failed")
+  const latestFailed = runs.find((run) => run.status === "failed")
+  const recent = runs.slice(0, 6)
 
   return (
     <main className="page">
       <PageHeader
         title="首页"
+        subtitle={`${todayLabel()} · ${enabled} 个任务在运行`}
         actions={
           <>
             <RunAllButton onRun={onBatch} busy={batchBusy} />
@@ -83,73 +92,65 @@ export function OverviewPage({
         <ErrorState text={error} onRetry={onRefresh} />
       ) : (
         <>
-          <section className="kpi-ribbon kpi-ribbon--overview" aria-label="今天的情况">
+          <section className="kpi-ribbon" aria-label="今天的情况">
             <div className="kpi kpi--primary">
-              <span className="kpi-label">今天成功</span>
+              <span className="kpi-label">今天完成</span>
               <span className="kpi-value kpi-value--display">{succeeded + already}</span>
+              <span className="kpi-note">成功 {succeeded} · 已签到 {already}</span>
             </div>
-            <div className="kpi">
-              <span className="kpi-label">失败</span>
-              <span className="kpi-value">{failed}</span>
+            <div className={"kpi" + (failedToday > 0 ? " kpi--alert" : "")}>
+              <span className="kpi-label">今天失败</span>
+              <span className="kpi-value">{failedToday}</span>
+              <span className="kpi-note">{failedToday > 0 ? "可以查看原因并重跑" : "今天没有失败"}</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">正在运行</span>
               <span className="kpi-value">{running}</span>
+              <span className="kpi-note">{enabled} 个任务已启用</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">下次运行</span>
               <span className="kpi-value kpi-value--time">{formatShortTime(nextRun)}</span>
+              <span className="kpi-note">{nextRun ? "按运行计划自动触发" : "还没有排定时间"}</span>
             </div>
           </section>
 
-          {failedTasks.length > 0 || failed > 0 ? (
+          {failedTasks.length > 0 || failedToday > 0 ? (
             <div className="failure-banner" role="status">
               <span className="failure-icon"><AlertIcon /></span>
-              <span>有 {failedTasks.length > 0 ? failedTasks.length + " 个任务" : failed + " 条运行"}失败，需要看一下</span>
+              <div className="failure-copy">
+                <strong>{failedTasks.length > 0 ? `${failedTasks.length} 个任务上次没有成功` : `今天有 ${failedToday} 次运行失败`}</strong>
+                <span>{latestFailed ? plainResult(latestFailed.message) : "打开失败记录查看具体原因。"}</span>
+              </div>
               <button className="btn btn-text" type="button" onClick={() => navigate({ name: "runs", status: "failed" })}>查看失败记录</button>
             </div>
           ) : null}
 
           {stats ? (
-            <>
-              <section className="section-block">
-                <div className="section-head">
-                  <h2 className="section-title">最近 7 天执行情况</h2>
+            <section className="section-block chart-card">
+              <div className="section-head section-head--split">
+                <div>
+                  <h2 className="section-title">最近 7 天</h2>
+                  <p className="section-note">每天运行了多少次，结果分布如何。</p>
                 </div>
-                <ActivityBars daily={stats.daily} compact />
-              </section>
-
-              <section className="section-block">
-                <div className="section-head">
-                  <h2 className="section-title">最近结果</h2>
-                  <button className="btn btn-text header-link" type="button" onClick={() => navigate({ name: "stats" })}>查看执行统计</button>
+                <div className="chart-legend" aria-hidden="true">
+                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--success" />成功</span>
+                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--already" />已签到</span>
+                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--failed" />失败</span>
                 </div>
-                {recentResults.length === 0 ? (
-                  <div className="state-line"><span>还没有结果，运行一次任务后就能看到</span></div>
-                ) : (
-                  <ul className="perf-list">
-                    {recentResults.map((run) => (
-                      <li className="perf-item" key={run.id}>
-                        <div className="perf-line">
-                          <span className="perf-name">{run.taskName}</span>
-                          <StatusLabel status={run.status} />
-                        </div>
-                        <div className="cell-muted result-line">{plainResult(run.message)}</div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </>
+              </div>
+              <ActivityBars daily={stats.daily} compact />
+              <button className="btn btn-text chart-link" type="button" onClick={() => navigate({ name: "stats" })}>查看完整统计</button>
+            </section>
           ) : null}
 
           <section className="section-block">
             <div className="section-head">
-              <h2 className="section-title">最近执行</h2>
+              <h2 className="section-title">最近运行</h2>
               <button className="btn btn-text header-link" type="button" onClick={() => navigate({ name: "runs" })}>查看全部</button>
             </div>
             {runs.length === 0 ? (
-              <EmptyState text="还没有执行记录" actionLabel="新建任务" onAction={() => onOpenWizard({})} />
+              <EmptyState text="还没有运行记录，创建一个任务开始" actionLabel="新建任务" onAction={() => onOpenWizard({})} />
             ) : (
               <div className="table-wrap">
                 <table className="data-table data-table--overview">
@@ -162,19 +163,20 @@ export function OverviewPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {runs.slice(0, 8).map((run) => (
-                      <tr key={run.id}>
+                    {recent.map((run) => (
+                      <tr key={run.id} className="row-click" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>
                         <td className="cell-name">
                           <span className="cell-main">{run.taskName}</span>
-                          {run.targetValue ? <span className="cell-sub">想拿到 {plainGoalValue(run.targetValue)}</span> : null}
+                          {run.targetValue ? <span className="cell-sub">期望 {plainGoalValue(run.targetValue)}</span> : null}
                         </td>
                         <td>
                           <StatusLabel status={run.status} />
                           <span className="cell-main cell-muted result-line" title={plainResult(run.message)}>{plainResult(run.message)}</span>
                         </td>
                         <td className="cell-time">{formatTime(run.startedAt)}</td>
-                        <td>
-                          <button className="btn btn-text" type="button" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>查看结果</button>
+                        <td className="cell-end">
+                          <span className="row-chevron" aria-hidden="true">›</span>
+                          <span className="sr-only">查看结果</span>
                         </td>
                       </tr>
                     ))}

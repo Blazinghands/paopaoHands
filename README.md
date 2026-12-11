@@ -169,7 +169,7 @@ http://localhost:8787/paopao/?token=你的OAC_AUTH_TOKEN
 | `OAC_DATA_DIR` | `data` | 数据库、凭证、自定义脚本目录 |
 | `OAC_TIMEZONE` | `Asia/Shanghai` | 定时任务时区 |
 | `OAC_CONCURRENCY` | `4` | 最大并发执行数 |
-| `OAC_RUN_RETENTION_DAYS` | `3` | 运行记录保留天数 |
+| `OAC_RUN_RETENTION_DAYS` | `7` | 运行记录保留天数 |
 | `CHROMIUM_PATH` | 无 | 浏览器模式脚本使用的 Chromium 路径 |
 | `OAC_LLM_BASE_URL` / `OAC_LLM_API_KEY` / `OAC_LLM_MODEL` | 无 | 可选；面板 AI 生成脚本功能 |
 

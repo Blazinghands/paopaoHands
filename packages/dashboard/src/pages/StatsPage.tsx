@@ -66,11 +66,14 @@ export function StatsPage({
 
   const completion = stats ? Math.round(ratePercent(stats.completionRate)) : 0
   const completed = stats ? stats.successRuns + stats.alreadyRuns : 0
+  const days = stats?.daily.length || 7
+  const average = stats ? (stats.totalRuns / days).toFixed(1) : "0"
 
   return (
     <main className="page">
       <PageHeader
         title="执行统计"
+        subtitle={stats ? `最近 ${days} 天 · 记录保留 ${stats.retentionDays} 天` : "汇总每一次运行的结果"}
         actions={
           <button className="btn btn-secondary" type="button" onClick={onRefresh}>
             <RefreshIcon />刷新
@@ -87,80 +90,84 @@ export function StatsPage({
         </div>
       ) : !stats ? (
         <div className="state-line">
-          <span>暂无运行记录，创建任务后即可查看统计</span>
+          <span>还没有运行记录，创建任务后就能看到统计</span>
           <button className="btn btn-text" type="button" onClick={() => navigate({ name: "tasks" })}>查看任务</button>
         </div>
       ) : (
         <>
-          <section className="stat-hero" aria-label="完成率概览">
-            <div className="stat-hero-summary">
+          <section className="report" aria-label="完成率概览">
+            <div className="report-left">
               <div
                 className="stat-ring"
                 role="img"
                 aria-label={"完成率 " + completion + "%"}
-                style={{ background: "conic-gradient(var(--success) " + completion + "%, var(--border) 0)" }}
+                style={{ background: "conic-gradient(var(--accent) " + completion + "%, var(--surface-2) 0)" }}
               >
                 <div className="stat-ring-inner">
                   <strong>{completion}<span className="stat-ring-unit">%</span></strong>
                   <span>完成率</span>
                 </div>
               </div>
-              <div className="stat-hero-copy">
-                <span className="stat-eyebrow">总体表现</span>
-                <h2 className="stat-hero-title">{completed} / {stats.totalRuns} 次达成目标</h2>
-                <p className="stat-hero-note">成功和今日已签到都算完成，失败不计入完成率。</p>
+              <div className="report-copy">
+                <span className="report-kicker">总体表现</span>
+                <h2 className="report-title">{completed} / {stats.totalRuns} 次达成目标</h2>
+                <p className="report-note">成功和「今天已签到」都算完成，失败不计入完成率。</p>
               </div>
             </div>
-            <div className="stat-breakdown">
-              <div className="stat-breakdown-row">
-                <span className="stat-dot stat-dot--success" aria-hidden="true" />
-                <span className="stat-breakdown-label">成功</span>
-                <span className="stat-breakdown-value">{stats.successRuns}</span>
-                <span className="stat-breakdown-pct">{percentOf(stats.successRuns, stats.totalRuns)}%</span>
+            <div className="report-legend" aria-label="结果分布">
+              <div className="report-legend-row">
+                <span className="chart-swatch chart-swatch--success" aria-hidden="true" />
+                <span>成功</span>
+                <b>{stats.successRuns}</b>
+                <em>{percentOf(stats.successRuns, stats.totalRuns)}%</em>
               </div>
-              <div className="stat-breakdown-row">
-                <span className="stat-dot stat-dot--already" aria-hidden="true" />
-                <span className="stat-breakdown-label">今日已签到</span>
-                <span className="stat-breakdown-value">{stats.alreadyRuns}</span>
-                <span className="stat-breakdown-pct">{percentOf(stats.alreadyRuns, stats.totalRuns)}%</span>
+              <div className="report-legend-row">
+                <span className="chart-swatch chart-swatch--already" aria-hidden="true" />
+                <span>已签到</span>
+                <b>{stats.alreadyRuns}</b>
+                <em>{percentOf(stats.alreadyRuns, stats.totalRuns)}%</em>
               </div>
-              <div className="stat-breakdown-row">
-                <span className="stat-dot stat-dot--failed" aria-hidden="true" />
-                <span className="stat-breakdown-label">失败</span>
-                <span className="stat-breakdown-value">{stats.failedRuns}</span>
-                <span className="stat-breakdown-pct">{percentOf(stats.failedRuns, stats.totalRuns)}%</span>
+              <div className="report-legend-row">
+                <span className="chart-swatch chart-swatch--failed" aria-hidden="true" />
+                <span>失败</span>
+                <b>{stats.failedRuns}</b>
+                <em>{percentOf(stats.failedRuns, stats.totalRuns)}%</em>
               </div>
             </div>
           </section>
 
-          <section className="stat-cards" aria-label="运行数据">
-            <div className="stat-card">
-              <span className="stat-card-label">总运行</span>
-              <span className="stat-card-value">{stats.totalRuns}</span>
-              <span className="stat-card-foot">全部执行记录</span>
+          <section className="metric-strip" aria-label="运行数据">
+            <div className="metric">
+              <span className="metric-label">总运行</span>
+              <span className="metric-value">{stats.totalRuns}</span>
+              <span className="metric-note">最近 {days} 天</span>
             </div>
-            <div className="stat-card stat-card--info">
-              <span className="stat-card-label">今天运行</span>
-              <span className="stat-card-value">{stats.todayRuns}</span>
-              <span className="stat-card-foot">今天自动与手动执行</span>
+            <div className="metric">
+              <span className="metric-label">平均每天</span>
+              <span className="metric-value">{average}</span>
+              <span className="metric-note">次运行</span>
             </div>
-            <div className="stat-card stat-card--success">
-              <span className="stat-card-label">今天成功</span>
-              <span className="stat-card-value">{stats.todaySuccess + stats.todayAlready}</span>
-              <span className="stat-card-foot">含今日已签到</span>
+            <div className="metric">
+              <span className="metric-label">今天运行</span>
+              <span className="metric-value">{stats.todayRuns}</span>
+              <span className="metric-note">含自动与手动</span>
             </div>
-            <div className="stat-card stat-card--danger">
-              <span className="stat-card-label">失败记录</span>
-              <span className="stat-card-value">{stats.failedRuns}</span>
-              <span className="stat-card-foot">可到执行记录查看原因</span>
-            </div>
+            <button
+              className={"metric metric--button" + (stats.failedRuns > 0 ? " metric--danger" : "")}
+              type="button"
+              onClick={() => navigate({ name: "runs", status: "failed" })}
+            >
+              <span className="metric-label">失败记录</span>
+              <span className="metric-value">{stats.failedRuns}</span>
+              <span className="metric-note">{stats.failedRuns > 0 ? "查看原因与修复建议" : "暂时没有失败"}</span>
+            </button>
           </section>
 
           <section className="stats-section">
-            <div className="section-head stats-section-head">
+            <div className="section-head section-head--split">
               <div>
-                <h2 className="section-title">最近 7 天执行情况</h2>
-                <p className="section-note">柱子越高代表当天运行越多，颜色区分结果。</p>
+                <h2 className="section-title">最近 7 天运行分布</h2>
+                <p className="section-note">悬停或聚焦某一天，查看成功、已签到和失败的精确数量。</p>
               </div>
               <div className="chart-legend" aria-hidden="true">
                 <span className="chart-legend-item"><span className="chart-swatch chart-swatch--success" />成功</span>
@@ -169,18 +176,37 @@ export function StatsPage({
               </div>
             </div>
             <ActivityBars daily={stats.daily} />
+            <details className="advanced chart-data">
+              <summary>查看每天的数据表</summary>
+              <table className="chart-table">
+                <thead>
+                  <tr><th scope="col">日期</th><th scope="col">运行</th><th scope="col">成功</th><th scope="col">已签到</th><th scope="col">失败</th></tr>
+                </thead>
+                <tbody>
+                  {stats.daily.map((day) => (
+                    <tr key={day.date}>
+                      <td>{day.date}</td>
+                      <td>{day.total}</td>
+                      <td>{day.success}</td>
+                      <td>{day.already}</td>
+                      <td>{day.failed}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
           </section>
 
           <section className="stats-section">
-            <div className="section-head stats-section-head">
+            <div className="section-head">
               <div>
-                <h2 className="section-title">各任务表现</h2>
-                <p className="section-note">按运行次数排序，条形颜色对应结果分布。</p>
+                <h2 className="section-title">各脚本表现</h2>
+                <p className="section-note">使用同一脚本的任务合并统计；条形长度表示结果占比，右侧是完成率。</p>
               </div>
             </div>
             {scripts.length === 0 ? (
               <div className="state-line">
-                <span>暂无脚本运行数据</span>
+                <span>暂无任务运行数据</span>
                 <button className="btn btn-text" type="button" onClick={() => navigate({ name: "scripts" })}>查看脚本库</button>
               </div>
             ) : (
@@ -197,9 +223,11 @@ export function StatsPage({
                       <span className="task-stat-seg task-stat-seg--failed" style={{ width: percentOf(item.failed, item.total) + "%" }} />
                     </div>
                     <div className="task-stat-foot">
-                      <span className="task-stat-pill task-stat-pill--success">成功 {item.success}</span>
-                      <span className="task-stat-pill task-stat-pill--already">已签到 {item.already}</span>
-                      <span className="task-stat-pill task-stat-pill--failed">失败 {item.failed}</span>
+                      <span className="task-stat-counts">
+                        <span><i className="chart-swatch chart-swatch--success" />成功 {item.success}</span>
+                        <span><i className="chart-swatch chart-swatch--already" />已签到 {item.already}</span>
+                        <span><i className="chart-swatch chart-swatch--failed" />失败 {item.failed}</span>
+                      </span>
                       <span className="task-stat-rate"><Rate value={item.completionRate} /> 完成</span>
                     </div>
                   </div>
@@ -209,8 +237,11 @@ export function StatsPage({
           </section>
 
           <section className="stats-section">
-            <div className="section-head stats-section-head">
-              <h2 className="section-title">记录保存</h2>
+            <div className="section-head section-head--split">
+              <div>
+                <h2 className="section-title">记录保存</h2>
+                <p className="section-note">超过保留天数的运行记录会自动清理，凭证与任务不受影响。</p>
+              </div>
             </div>
             <div className="retention-row">
               <div className="retention-item">
@@ -218,7 +249,7 @@ export function StatsPage({
                 <span className="retention-value">{stats.retentionDays}<span className="unit">天</span></span>
               </div>
               <div className="retention-item">
-                <span className="retention-key">最早的一次</span>
+                <span className="retention-key">最早的一条</span>
                 <span className="retention-value">{fullDate(stats.oldestRunAt)}</span>
               </div>
               <button className="btn btn-secondary" type="button" disabled={cleaning} onClick={() => void cleanup()}>

@@ -35,6 +35,7 @@ export interface Task {
   targetKeyword?: string
   timeoutMs: number
   retries: number
+  retryDelayMs?: number
   notify?: NotifyPolicy
   status: TaskStatus
   lastRunAt: string | null
@@ -57,6 +58,7 @@ export interface CreateTaskInput {
   targetKeyword?: string
   timeoutMs?: number
   retries?: number
+  retryDelayMs?: number
   notify?: NotifyPolicy
 }
 
@@ -183,12 +185,16 @@ export interface CreateScriptResult {
 export interface TrialInput {
   params?: Record<string, unknown>
   secretId?: string
+  targetValue?: string
+  targetKeyword?: string
 }
 
 export interface TrialResult {
   status: RunStatus | "queued"
   message: string
   logs: string
+  achievedValue?: string
+  goalAchieved?: boolean
 }
 
 export interface CronPreview {
@@ -236,6 +242,7 @@ export interface DailyStat {
   total: number
   success: number
   failed: number
+  already: number
 }
 
 export interface StatsSummary {

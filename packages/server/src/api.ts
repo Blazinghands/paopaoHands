@@ -390,6 +390,8 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
         params: isObject(body.params) ? body.params : {},
         timeoutMs: typeof body.timeoutMs === "number" && body.timeoutMs > 0 ? body.timeoutMs : 60_000,
         retries: typeof body.retries === "number" && body.retries >= 0 ? body.retries : 2,
+        retryDelayMs: typeof body.retryDelayMs === "number" && body.retryDelayMs >= 0 ? body.retryDelayMs : 60_000,
+        notify: body.notify === "failure" ? "failure" : "always",
         targetValue: textValue(body.targetValue, ""),
         targetKeyword: textValue(body.targetKeyword, "")
       }
@@ -433,6 +435,8 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
       if (body.params !== undefined) patch.params = isObject(body.params) ? body.params : {}
       if (body.timeoutMs !== undefined) patch.timeoutMs = Number(body.timeoutMs) > 0 ? Number(body.timeoutMs) : 60_000
       if (body.retries !== undefined) patch.retries = Number(body.retries) >= 0 ? Number(body.retries) : 2
+      if (body.retryDelayMs !== undefined) patch.retryDelayMs = Number(body.retryDelayMs) >= 0 ? Number(body.retryDelayMs) : 60_000
+      if (body.notify !== undefined) patch.notify = body.notify === "failure" ? "failure" : "always"
       if (body.targetValue !== undefined) patch.targetValue = textValue(body.targetValue, "")
       if (body.targetKeyword !== undefined) patch.targetKeyword = textValue(body.targetKeyword, "")
       const updated = store.updateTask(id, patch)
@@ -570,7 +574,7 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     const query = request.query as { days?: string }
     const parsed = query.days === undefined ? 7 : Number(query.days)
     const days = Number.isFinite(parsed) ? Math.min(365, Math.max(1, Math.floor(parsed))) : 7
-    return store.getStatsSummary(days, config.runRetentionDays)
+    return store.getStatsSummary(days, config.runRetentionDays, config.timezone)
   })
 
   app.get(API.secrets, async () => store.listSecrets())

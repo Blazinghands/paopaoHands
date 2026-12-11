@@ -113,6 +113,7 @@ export function SecretsPage({
     <main className="page">
       <PageHeader
         title="凭证库"
+        subtitle={secrets.length > 0 ? `${secrets.length} 组登录信息 · 加密保存，运行时自动带入` : "保存站点的登录信息"}
         search={{ value: search, onChange: setSearch, placeholder: "搜索名称或字段" }}
         actions={<button className="btn btn-primary" type="button" onClick={() => setEditing("new")}><PlusIcon />新建凭证</button>}
       />

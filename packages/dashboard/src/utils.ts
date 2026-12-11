@@ -201,14 +201,107 @@ export function describeCron(cron: string): string {
   if (/^0 9 \* \* 1$/.test(value)) return "每周一 09:00"
   const minutes = value.match(/^\*\/(\d+) \* \* \* \*$/)
   if (minutes) return "每 " + minutes[1] + " 分钟"
+  if (/^0 \* \* \* \*$/.test(value)) return "每小时整点"
+  const everyHourAt = value.match(/^(\d{1,2}) \* \* \* \*$/)
+  if (everyHourAt) return "每小时第 " + pad(Number(everyHourAt[1])) + " 分"
   const hours = value.match(/^0 \*\/(\d+) \* \* \*$/)
   if (hours) return "每 " + hours[1] + " 小时"
   const daily = value.match(/^(\d{1,2}) (\d{1,2}) \* \* \*$/)
   if (daily) return "每天 " + pad(Number(daily[2])) + ":" + pad(Number(daily[1]))
-  return value ? "按 cron 表达式运行" : "未设置定时"
+  const weekly = value.match(/^(\d{1,2}) (\d{1,2}) \* \* (\d)$/)
+  if (weekly) return "每周" + WEEKDAY_NAMES[Number(weekly[3])] + " " + pad(Number(weekly[2])) + ":" + pad(Number(weekly[1]))
+  const monthly = value.match(/^(\d{1,2}) (\d{1,2}) (\d{1,2}) \* \*$/)
+  if (monthly) return "每月 " + monthly[3] + " 日 " + pad(Number(monthly[2])) + ":" + pad(Number(monthly[1]))
+  return value ? "按自定义时间运行" : "未设置定时"
 }
+
+export const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"]
 
 export function previewTimes(preview: CronPreview | null): string[] {
   if (!preview) return []
   return preview.times.filter((item) => !Number.isNaN(new Date(item).getTime())).slice(0, 3)
+}
+
+export interface FailureDiagnosis {
+  title: string
+  reason: string
+  steps: string[]
+}
+
+/**
+ * 把常见的失败信号翻译成「为什么失败 + 下一步怎么做」。
+ * 只依据运行消息与日志，不改写原始记录。
+ */
+export function diagnoseFailure(message: string | null | undefined, logs?: string | null): FailureDiagnosis | null {
+  const text = [String(message ?? ""), String(logs ?? "")].join("\n")
+  if (!text.trim()) return null
+
+  if (/401|403|unauthor|unauthorized|forbidden|token[_ ]?expired|invalid[_ ]?token|令牌|过期|未授权|登录失效|重新登录/i.test(text)) {
+    return {
+      title: "登录信息已失效",
+      reason: "对方站点拒绝了这次请求，通常是 Cookie 或访问令牌过期，也可能是在别处退出登录导致。",
+      steps: ["到凭证库更新这个任务的 Cookie 或令牌", "确认账号没有在别处被退出，也没有改过密码", "保存后先试运行一次，再恢复定时"]
+    }
+  }
+  if (/429|too many requests|rate.?limit|请求过于频繁|限流/i.test(text)) {
+    return {
+      title: "请求太频繁，被对方限流",
+      reason: "站点短时间内收到的请求过多，主动拒绝了这一次。",
+      steps: ["把运行时间错开到整点之后几分钟", "降低运行频率，或把重试间隔调长", "如果长期出现，联系站点确认调用额度"]
+    }
+  }
+  if (/5\d\d|bad gateway|service unavailable|gateway timeout|服务器错误|服务不可用/i.test(text)) {
+    return {
+      title: "对方站点暂时不可用",
+      reason: "请求已经到达站点，但站点自身返回了 5xx 错误，通常是临时故障或维护。",
+      steps: ["过 10–30 分钟再运行一次", "把失败重试设为 2–3 次，间隔 5 分钟", "如果持续一整天，查看站点公告"]
+    }
+  }
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|DNS|域名解析/i.test(text)) {
+    return {
+      title: "域名解析失败",
+      reason: "引擎找不到这个网站，可能是地址写错、域名过期，或服务器 DNS 暂时异常。",
+      steps: ["检查任务里的网址是否完整（含 https://）", "在服务器上执行 nslookup 确认域名可解析", "确认站点没有更换域名"]
+    }
+  }
+  if (/ECONNREFUSED|ECONNRESET|socket hang up|连接被拒绝|连接被重置/i.test(text)) {
+    return {
+      title: "无法与站点建立连接",
+      reason: "站点地址可达，但连接被拒绝或中途断开，常见于接口下线、端口变化或网络策略拦截。",
+      steps: ["确认接口地址仍然有效", "如果站点更换了域名或路径，更新任务参数", "检查服务器出网是否正常"]
+    }
+  }
+  if (/ETIMEDOUT|timeout|timed out|超时|aborted/i.test(text)) {
+    return {
+      title: "等待对方响应超时",
+      reason: "在限定时间内没有拿到站点响应，可能是网络慢、站点负载高，或页面一直没加载完。",
+      steps: ["把「单次最长等待」调大到 90–120 秒", "浏览器模式可适当减少等待元素", "如果经常超时，避开站点高峰时段"]
+    }
+  }
+  if (/locator|selector|waiting for|element|页面结构|元素|选择器/i.test(text)) {
+    return {
+      title: "页面结构可能变了",
+      reason: "脚本在页面上找不到预期的按钮或文字，通常是站点改版，或页面没有加载完成。",
+      steps: ["先手动打开站点确认签到入口还在", "在脚本库查看脚本使用的选择器", "让 AI 重新生成脚本，或改用 HTTP 模式"]
+    }
+  }
+  if (/凭证|credential|secret|缺少.*(cookie|token|账号|密码)/i.test(text)) {
+    return {
+      title: "缺少登录信息",
+      reason: "任务需要的凭证没有填写或没有关联，脚本没有拿到登录态。",
+      steps: ["打开任务详情，确认已选择正确的凭证", "到凭证库补齐缺少的字段", "保存后试运行一次"]
+    }
+  }
+  if (/未识别|未找到|没有.*成功|not found|no match|unexpected|判定失败|success.*not/i.test(text)) {
+    return {
+      title: "没有识别到成功标志",
+      reason: "脚本跑完了，但返回内容里没有出现任务的「成功标志」，所以不能算达成。",
+      steps: ["打开原始日志，确认站点实际返回了什么", "把成功标志改成日志里稳定出现的那段文字", "如果站点已经改成别的提示语，更新成功标志或脚本"]
+    }
+  }
+  return {
+    title: "这次运行没有完成",
+    reason: "脚本在运行中报错或被中止。下面的原始日志保留了出错前后的内容。",
+    steps: ["打开「原始日志」，从最后一条错误往前看", "修正后点「重跑」验证一次", "如果反复出现，把日志发给维护者"]
+  }
 }
