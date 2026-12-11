@@ -110,12 +110,12 @@ export function LogDrawer({
         <>
           <ResultRecord
             targetValue={run?.targetValue}
-            achievedValue={run?.achievedValue}
-            goalAchieved={run?.goalAchieved}
+            achievedValue={run?.achievedValue ?? trial?.achievedValue}
+            goalAchieved={run?.goalAchieved ?? trial?.goalAchieved}
             message={message}
             logs={logs}
             keyword={run?.targetKeyword}
-            status={run?.status}
+            status={trial ? trial.status : run?.status}
           />
 
           <details className="advanced">

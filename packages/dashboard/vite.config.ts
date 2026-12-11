@@ -7,6 +7,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      "/paopao/api": {
+        target: "http://127.0.0.1:8787",
+        rewrite: (path) => path.replace(/^\/paopao/, "")
+      },
       "/api": "http://127.0.0.1:8787"
     }
   },

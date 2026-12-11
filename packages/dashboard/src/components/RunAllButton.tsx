@@ -29,7 +29,7 @@ export function RunAllButton({
   const options: Array<{ value: BatchFilter; label: string }> = [
     { value: "all", label: "全部任务" },
     { value: "enabled", label: "已启用的任务" },
-    { value: "failed", label: "失败过的任务" }
+    { value: "failed", label: "上次失败的任务" }
   ]
 
   return (

@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { api, errorMessage, readToken, subscribeEvents, writeToken } from "./api"
 import { ConnectionDialog } from "./components/Dialog"
-import { LogDrawer } from "./components/LogDrawer"
-import type { LogSource } from "./components/LogDrawer"
 import { Sidebar } from "./components/Sidebar"
-import { TaskWizard } from "./components/TaskWizard"
+import { TableSkeleton } from "./components/States"
+import type { LogSource } from "./components/LogDrawer"
 import type { WizardRequest } from "./components/TaskWizard"
 import { OverviewPage } from "./pages/OverviewPage"
-import { RunsPage } from "./pages/RunsPage"
-import { ScriptsPage } from "./pages/ScriptsPage"
-import { StatsPage } from "./pages/StatsPage"
-import { SecretsPage } from "./pages/SecretsPage"
-import { SettingsPage } from "./pages/SettingsPage"
-import { TasksPage } from "./pages/TasksPage"
 import type { BatchFilter, BatchState, Notify, ThemePreference, View } from "./types"
+
+const TasksPage = lazy(() => import("./pages/TasksPage").then((module) => ({ default: module.TasksPage })))
+const RunsPage = lazy(() => import("./pages/RunsPage").then((module) => ({ default: module.RunsPage })))
+const ScriptsPage = lazy(() => import("./pages/ScriptsPage").then((module) => ({ default: module.ScriptsPage })))
+const StatsPage = lazy(() => import("./pages/StatsPage").then((module) => ({ default: module.StatsPage })))
+const SecretsPage = lazy(() => import("./pages/SecretsPage").then((module) => ({ default: module.SecretsPage })))
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })))
+const TaskWizard = lazy(() => import("./components/TaskWizard").then((module) => ({ default: module.TaskWizard })))
+const LogDrawer = lazy(() => import("./components/LogDrawer").then((module) => ({ default: module.LogDrawer })))
 
 const THEME_KEY = "oac.theme"
 
@@ -169,22 +171,30 @@ export function App() {
         connected={connected}
       />
       <div className="app-main">
-        <div className="page-enter" key={view.name === "runs" ? view.name + (view.taskId ?? "") + (view.status ?? "") : view.name}>{currentView()}</div>
+        <Suspense fallback={<div className="page"><TableSkeleton columns={[3, 3, 2, 2]} rows={5} /></div>}>
+          <div className="page-enter" key={view.name === "runs" ? view.name + (view.taskId ?? "") + (view.status ?? "") : view.name}>{currentView()}</div>
+        </Suspense>
       </div>
       {connectionOpen ? (
         <ConnectionDialog token={token} onSave={saveConnection} onClose={() => setConnectionOpen(false)} />
       ) : null}
       {wizard ? (
-        <TaskWizard
-          request={wizard}
-          notify={notify}
-          live={live}
-          onOpenLog={openLog}
-          onClose={() => setWizard(null)}
-          onDone={() => { setWizard(null); refresh() }}
-        />
+        <Suspense fallback={null}>
+          <TaskWizard
+            request={wizard}
+            notify={notify}
+            live={live}
+            onOpenLog={openLog}
+            onClose={() => setWizard(null)}
+            onDone={() => { setWizard(null); refresh() }}
+          />
+        </Suspense>
       ) : null}
-      <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version} live={live} onRerun={rerunFromLog} />
+      {logSource ? (
+        <Suspense fallback={null}>
+          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version} live={live} onRerun={rerunFromLog} />
+        </Suspense>
+      ) : null}
       {toast ? (
         <div className="toast" role="status" key={toast.id}>{toast.message}</div>
       ) : null}

@@ -65,6 +65,8 @@ function toTask(row: Row): Task {
     params: parseJson<Record<string, unknown>>(row, "params", {}),
     timeoutMs: num(row, "timeout_ms"),
     retries: num(row, "retries"),
+    retryDelayMs: num(row, "retry_delay_ms") || 60_000,
+    notify: text(row, "notify") === "failure" ? "failure" : "always",
     status: text(row, "status") as TaskStatus,
     lastRunAt: nullableText(row, "last_run_at"),
     nextRunAt: nullableText(row, "next_run_at"),
@@ -119,6 +121,8 @@ export class Store {
         params TEXT NOT NULL DEFAULT '{}',
         timeout_ms INTEGER NOT NULL DEFAULT 60000,
         retries INTEGER NOT NULL DEFAULT 2,
+        retry_delay_ms INTEGER NOT NULL DEFAULT 60000,
+        notify TEXT NOT NULL DEFAULT 'always',
         status TEXT NOT NULL DEFAULT 'idle',
         last_run_at TEXT,
         next_run_at TEXT,
@@ -156,17 +160,19 @@ export class Store {
     // 旧数据库没有迁移机制：按需补齐新列，已有行取默认值（空串 / 0）。
     this.ensureColumn("tasks", "target_value", "TEXT")
     this.ensureColumn("tasks", "target_keyword", "TEXT")
+    this.ensureColumn("tasks", "retry_delay_ms", "INTEGER", "60000")
+    this.ensureColumn("tasks", "notify", "TEXT", "'always'")
     this.ensureColumn("runs", "target_value", "TEXT")
     this.ensureColumn("runs", "achieved_value", "TEXT")
     this.ensureColumn("runs", "goal_achieved", "INTEGER")
   }
 
   /** 幂等地为表添加列；table/column/type 仅来自本文件内部的固定字面量。 */
-  private ensureColumn(table: "tasks" | "runs", column: string, type: "TEXT" | "INTEGER"): void {
+  private ensureColumn(table: "tasks" | "runs", column: string, type: "TEXT" | "INTEGER", defaultSql?: string): void {
     const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as unknown as Array<{ name: string }>
     if (columns.some((item) => item.name === column)) return
-    const defaultSql = type === "INTEGER" ? "0" : "''"
-    this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type} NOT NULL DEFAULT ${defaultSql}`)
+    const fallback = defaultSql ?? (type === "INTEGER" ? "0" : "''")
+    this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type} NOT NULL DEFAULT ${fallback}`)
   }
 
   close(): void {
@@ -189,9 +195,9 @@ export class Store {
     this.db.prepare(`
       INSERT INTO tasks
         (id, name, script_id, mode, cron, timezone, enabled, secret_id, params,
-         timeout_ms, retries, status, last_run_at, next_run_at, last_message,
+         timeout_ms, retries, retry_delay_ms, notify, status, last_run_at, next_run_at, last_message,
          target_value, target_keyword, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?)
     `).run(
       id,
       input.name,
@@ -204,6 +210,8 @@ export class Store {
       JSON.stringify(input.params ?? {}),
       input.timeoutMs ?? 60_000,
       input.retries ?? 2,
+      input.retryDelayMs ?? 60_000,
+      input.notify === "failure" ? "failure" : "always",
       input.targetValue ?? "",
       input.targetKeyword ?? "",
       timestamp,
@@ -223,7 +231,7 @@ export class Store {
     this.db.prepare(`
       UPDATE tasks SET
         name = ?, script_id = ?, mode = ?, cron = ?, timezone = ?, enabled = ?,
-        secret_id = ?, params = ?, timeout_ms = ?, retries = ?,
+        secret_id = ?, params = ?, timeout_ms = ?, retries = ?, retry_delay_ms = ?, notify = ?,
         target_value = ?, target_keyword = ?, updated_at = ?
       WHERE id = ?
     `).run(
@@ -237,6 +245,8 @@ export class Store {
       JSON.stringify(next.params),
       next.timeoutMs,
       next.retries,
+      next.retryDelayMs ?? 60_000,
+      next.notify === "failure" ? "failure" : "always",
       next.targetValue ?? "",
       next.targetKeyword ?? "",
       next.updatedAt,
@@ -322,92 +332,110 @@ export class Store {
    * runs 表本身没有 script_id：有对应任务时通过 task_id 联表取 script_id / 任务名，
    * 任务已删除时回退到运行记录里的 task_name，两者分别作为 scriptId / scriptName。
    */
-  getStatsSummary(days = 7, retentionDays = 3): StatsSummary {
+  getStatsSummary(days = 7, retentionDays = 3, timezone = "UTC"): StatsSummary {
     const windowDays = Math.min(365, Math.max(1, Math.floor(days)))
     const now = new Date()
-    const dayStart = new Date(now)
-    dayStart.setUTCHours(0, 0, 0, 0)
-    const windowStart = new Date(dayStart)
-    windowStart.setUTCDate(dayStart.getUTCDate() - (windowDays - 1))
-    const windowStartIso = windowStart.toISOString()
+    let dateFormat: Intl.DateTimeFormat
+    try {
+      dateFormat = new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      })
+    } catch {
+      dateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" })
+    }
+    const dateKey = (value: unknown): string => {
+      const date = new Date(String(value))
+      return Number.isNaN(date.getTime()) ? "" : dateFormat.format(date)
+    }
+    const todayKey = dateFormat.format(now)
+    const keySet = new Set<string>()
+    const daily: DailyRunStats[] = []
+    const base = new Date(`${todayKey}T00:00:00Z`)
+    for (let offset = windowDays - 1; offset >= 0; offset -= 1) {
+      const date = new Date(base)
+      date.setUTCDate(base.getUTCDate() - offset)
+      const key = date.toISOString().slice(0, 10)
+      keySet.add(key)
+      daily.push({ date: key, total: 0, success: 0, failed: 0, already: 0 })
+    }
+    const dailyByDate = new Map(daily.map((day) => [day.date, day]))
 
-    const totalsRow = this.db.prepare(`
-      SELECT COUNT(*) AS total,
-        SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success,
-        SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-        SUM(CASE WHEN status = 'already' THEN 1 ELSE 0 END) AS already
-      FROM runs WHERE started_at >= ?
-    `).get(windowStartIso) as unknown as Row
-    const totalRuns = num(totalsRow, "total")
-    const successRuns = num(totalsRow, "success")
-    const failedRuns = num(totalsRow, "failed")
-    const alreadyRuns = num(totalsRow, "already")
-
-    const todayRow = this.db.prepare(`
-      SELECT COUNT(*) AS total,
-        SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success,
-        SUM(CASE WHEN status = 'already' THEN 1 ELSE 0 END) AS already
-      FROM runs WHERE started_at >= ?
-    `).get(dayStart.toISOString()) as unknown as Row
-
-    const oldestRow = this.db.prepare("SELECT MIN(started_at) AS oldest FROM runs").get() as unknown as Row
-    const oldestRunAt = nullableText(oldestRow, "oldest")
-
-    const scriptRows = this.db.prepare(`
-      SELECT
+    // 多取两天，避免时区偏移把窗口边缘的记录切掉；最终按目标时区的日期过滤。
+    const since = new Date(now.getTime() - (windowDays + 2) * 86_400_000).toISOString()
+    const rows = this.db.prepare(`
+      SELECT r.status, r.started_at, r.task_name,
         COALESCE(NULLIF(t.script_id, ''), r.task_name) AS group_id,
-        MAX(COALESCE(t.name, r.task_name)) AS group_name,
-        COUNT(*) AS total,
-        SUM(CASE WHEN r.status = 'success' THEN 1 ELSE 0 END) AS success,
-        SUM(CASE WHEN r.status = 'failed' THEN 1 ELSE 0 END) AS failed,
-        SUM(CASE WHEN r.status = 'already' THEN 1 ELSE 0 END) AS already
+        COALESCE(t.name, r.task_name) AS group_name
       FROM runs r
       LEFT JOIN tasks t ON t.id = r.task_id
       WHERE r.started_at >= ?
-      GROUP BY group_id
-      ORDER BY total DESC, group_id ASC
-    `).all(windowStartIso) as unknown as Row[]
-    const byScript: ScriptRunStats[] = scriptRows.map((row) => {
-      const total = num(row, "total")
-      const success = num(row, "success")
-      const already = num(row, "already")
-      return {
-        scriptId: text(row, "group_id"),
-        scriptName: text(row, "group_name"),
-        total,
-        success,
-        failed: num(row, "failed"),
-        already,
-        successRate: rate(success, total),
-        completionRate: rate(success + already, total)
-      }
-    })
+    `).all(since) as unknown as Row[]
 
-    const dailyRows = this.db.prepare(`
-      SELECT substr(started_at, 1, 10) AS date,
-        COUNT(*) AS total,
-        SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success,
-        SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
-      FROM runs WHERE started_at >= ?
-      GROUP BY date ORDER BY date ASC
-    `).all(windowStartIso) as unknown as Row[]
-    const dailyByDate = new Map<string, DailyRunStats>()
-    for (const row of dailyRows) {
-      const date = text(row, "date")
-      dailyByDate.set(date, {
-        date,
-        total: num(row, "total"),
-        success: num(row, "success"),
-        failed: num(row, "failed")
-      })
+    let totalRuns = 0
+    let successRuns = 0
+    let failedRuns = 0
+    let alreadyRuns = 0
+    let todayRuns = 0
+    let todaySuccess = 0
+    let todayAlready = 0
+    const scriptGroups = new Map<string, ScriptRunStats>()
+
+    for (const row of rows) {
+      const date = dateKey(row.started_at)
+      if (!keySet.has(date)) continue
+      const status = text(row, "status")
+      const success = status === "success" ? 1 : 0
+      const failed = status === "failed" ? 1 : 0
+      const already = status === "already" ? 1 : 0
+      totalRuns += 1
+      successRuns += success
+      failedRuns += failed
+      alreadyRuns += already
+      if (date === todayKey) {
+        todayRuns += 1
+        todaySuccess += success
+        todayAlready += already
+      }
+
+      const day = dailyByDate.get(date)
+      if (day) {
+        day.total += 1
+        day.success += success
+        day.failed += failed
+        day.already += already
+      }
+
+      const groupId = text(row, "group_id")
+      const group = scriptGroups.get(groupId) ?? {
+        scriptId: groupId,
+        scriptName: text(row, "group_name"),
+        total: 0,
+        success: 0,
+        failed: 0,
+        already: 0,
+        successRate: 0,
+        completionRate: 0
+      }
+      group.total += 1
+      group.success += success
+      group.failed += failed
+      group.already += already
+      scriptGroups.set(groupId, group)
     }
-    const daily: DailyRunStats[] = []
-    for (let offset = 0; offset < windowDays; offset += 1) {
-      const date = new Date(windowStart)
-      date.setUTCDate(windowStart.getUTCDate() + offset)
-      const key = date.toISOString().slice(0, 10)
-      daily.push(dailyByDate.get(key) ?? { date: key, total: 0, success: 0, failed: 0 })
-    }
+
+    const byScript = Array.from(scriptGroups.values())
+      .map((group) => ({
+        ...group,
+        successRate: rate(group.success, group.total),
+        completionRate: rate(group.success + group.already, group.total)
+      }))
+      .sort((left, right) => right.total - left.total || left.scriptId.localeCompare(right.scriptId))
+
+    const oldestRow = this.db.prepare("SELECT MIN(started_at) AS oldest FROM runs").get() as unknown as Row
+    const oldestRunAt = nullableText(oldestRow, "oldest")
 
     return {
       totalRuns,
@@ -416,9 +444,9 @@ export class Store {
       alreadyRuns,
       successRate: rate(successRuns, totalRuns),
       completionRate: rate(successRuns + alreadyRuns, totalRuns),
-      todayRuns: num(todayRow, "total"),
-      todaySuccess: num(todayRow, "success"),
-      todayAlready: num(todayRow, "already"),
+      todayRuns,
+      todaySuccess,
+      todayAlready,
       byScript,
       daily,
       retentionDays,

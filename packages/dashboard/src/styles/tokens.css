@@ -6,77 +6,127 @@
   font-display: swap;
 }
 
-/* Quiet Console — quiet blue-grey console. Only colour changes with theme; all
-   spacing, type, radii and motion tokens stay fixed across themes. */
+/* PaopaoHands — 晨间手账。
+   纸感浅色、低饱和青蓝、细线分隔；所有尺寸走同一套令牌。 */
 :root {
   color-scheme: light;
 
-  --bg: #FFFFFF;
-  --surface: #F5F5F5;
-  --border: #EFEFEF;
-  --text-primary: #1D1E20;
-  --text-secondary: #6B7078;
-  --accent: #3B5CCC;
+  --bg: #FAF9F6;
+  --bg-subtle: #F5F3ED;
+  --surface: #F3F0E9;
+  --surface-2: #EAE6DC;
+  --surface-3: #E0DBD0;
+  --border: #E6E1D7;
+  --border-strong: #D5CFC2;
+  --ink: #201F1B;
+  --text: #2B2925;
+  --muted: #6C675E;
+  --faint: #746D61;
+  --accent: #2E6673;
+  --accent-hover: #25535D;
+  --accent-soft: #E6EFF0;
   --accent-ink: #FFFFFF;
-  --focus: #3B5CCC;
-  --success: #1F7A46;
-  --warning: #8A6A1F;
-  --danger: #B4343E;
-  --info: #3B5CCC;
-  --success-soft: #E9F5EE;
-  --warning-soft: #F8F1E1;
-  --danger-soft: #FBECEE;
-  --info-soft: #EEF1FB;
-  --overlay: rgba(0, 0, 0, 0.32);
-  --hover: color-mix(in srgb, var(--text-primary) 4%, transparent);
-  --pressed: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --success: #2F7D53;
+  --success-soft: #E7F2EA;
+  --warning: #8A5F1A;
+  --warning-soft: #F7EFDF;
+  --danger: #AD4A41;
+  --danger-soft: #F8E9E6;
+  --info: #2E6673;
+  --info-soft: #E6EFF0;
+  --overlay: rgba(28, 26, 22, 0.36);
+  --hover: rgba(32, 31, 27, 0.045);
+  --pressed: rgba(32, 31, 27, 0.08);
+  --shadow-sm: 0 1px 2px rgba(32, 30, 25, 0.05);
+  --shadow-md: 0 18px 40px -24px rgba(32, 30, 25, 0.28);
 
+  --space-2: 2px;
   --space-4: 4px;
+  --space-6: 6px;
   --space-8: 8px;
+  --space-10: 10px;
   --space-12: 12px;
   --space-16: 16px;
+  --space-20: 20px;
   --space-24: 24px;
   --space-32: 32px;
+  --space-40: 40px;
   --space-48: 48px;
   --space-64: 64px;
 
-  --font-body-sm: 14px;
-  --font-body: 16px;
-  --font-section: 18px;
-  --font-title: 24px;
-  --font-display: 40px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 26px;
+  --text-3xl: 36px;
 
-  --radius-8: 8px;
-  --radius-12: 12px;
-  --radius-16: 16px;
-  --radius-24: 24px;
-  --radius-32: 32px;
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-body: 1.65;
 
-  --duration: 160ms;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
 
-  --font-sans: "Geist", "PingFang SC", "HarmonyOS Sans", "Noto Sans SC", sans-serif;
+  --control-h: 36px;
+  --control-h-sm: 30px;
+  --control-h-lg: 40px;
+
+  --duration-fast: 140ms;
+  --duration: 200ms;
+  --duration-slow: 320ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  --font-sans: "Geist", "PingFang SC", "HarmonyOS Sans", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono", "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --sidebar-w: 232px;
+  --content-max: 1100px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #121314;
-  --surface: #1C1D1F;
-  --border: #242628;
-  --text-primary: #F2F3F3;
-  --text-secondary: #9A9DA4;
-  --accent: #8095E6;
-  --accent-ink: #0E1014;
-  --focus: #8095E6;
-  --success: #4CC38A;
-  --warning: #D4B36A;
-  --danger: #E08A92;
-  --info: #8095E6;
-  --success-soft: rgba(76, 195, 138, 0.12);
-  --warning-soft: rgba(212, 179, 106, 0.12);
-  --danger-soft: rgba(224, 138, 146, 0.12);
-  --info-soft: rgba(128, 149, 230, 0.12);
-  --hover: color-mix(in srgb, var(--text-primary) 6%, transparent);
-  --pressed: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --bg: #141412;
+  --bg-subtle: #191916;
+  --surface: #1E1D1A;
+  --surface-2: #27251F;
+  --surface-3: #322F28;
+  --border: #2F2C25;
+  --border-strong: #3D3931;
+  --ink: #F5F2EA;
+  --text: #E9E5DB;
+  --muted: #A7A196;
+  --faint: #8F887B;
+  --accent: #86B7B4;
+  --accent-hover: #9CC7C4;
+  --accent-soft: rgba(134, 183, 180, 0.13);
+  --accent-ink: #12211F;
+  --success: #7BBD93;
+  --success-soft: rgba(123, 189, 147, 0.13);
+  --warning: #D8B574;
+  --warning-soft: rgba(216, 181, 116, 0.13);
+  --danger: #E09187;
+  --danger-soft: rgba(224, 145, 135, 0.13);
+  --info: #86B7B4;
+  --info-soft: rgba(134, 183, 180, 0.13);
+  --overlay: rgba(0, 0, 0, 0.55);
+  --hover: rgba(245, 242, 234, 0.055);
+  --pressed: rgba(245, 242, 234, 0.1);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 18px 40px -24px rgba(0, 0, 0, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+    --duration-slow: 0ms;
+  }
 }

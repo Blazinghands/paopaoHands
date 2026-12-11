@@ -249,7 +249,9 @@ function normalizeTrial(raw: unknown): TrialResult {
   return {
     status: resolved,
     message: asString(record.message ?? record.summary),
-    logs: asString(record.logs ?? record.output ?? record.result)
+    logs: asString(record.logs ?? record.output ?? record.result),
+    ...(optionalString(record.achievedValue) ? { achievedValue: optionalString(record.achievedValue) } : {}),
+    ...(typeof record.goalAchieved === "boolean" ? { goalAchieved: record.goalAchieved } : {})
   }
 }
 
@@ -267,7 +269,8 @@ function normalizeDaily(raw: unknown): DailyStat[] {
       date: asString(record.date),
       total: finiteNumber(record.total),
       success: finiteNumber(record.success),
-      failed: finiteNumber(record.failed)
+      failed: finiteNumber(record.failed),
+      already: finiteNumber(record.already)
     }
   }).filter((day) => Boolean(day.date))
 }
@@ -344,6 +347,7 @@ function normalizeTask(raw: unknown): Task {
     ...(optionalString(record.targetKeyword) ? { targetKeyword: optionalString(record.targetKeyword) } : {}),
     timeoutMs: typeof record.timeoutMs === "number" ? record.timeoutMs : 60000,
     retries: typeof record.retries === "number" ? record.retries : 0,
+    retryDelayMs: typeof record.retryDelayMs === "number" ? record.retryDelayMs : 60000,
     ...(record.notify === "failure" || record.notify === "always" ? { notify: record.notify } : {}),
     status: record.status === "running" || record.status === "success" || record.status === "failed"
       ? record.status

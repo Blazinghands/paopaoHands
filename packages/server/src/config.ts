@@ -75,6 +75,6 @@ export function loadConfig(): Config {
     llmApiKey: process.env.OAC_LLM_API_KEY ?? "",
     llmModel: process.env.OAC_LLM_MODEL ?? "",
     llmSessionId: process.env.OAC_LLM_SESSION_ID ?? "",
-    runRetentionDays: clampedIntEnv("OAC_RUN_RETENTION_DAYS", 3, 1, 365)
+    runRetentionDays: clampedIntEnv("OAC_RUN_RETENTION_DAYS", 7, 1, 365)
   }
 }

@@ -25,7 +25,19 @@ async function main(): Promise<void> {
 
   const publicDir = resolve(fileURLToPath(new URL(".", import.meta.url)), "public")
   if (existsSync(publicDir)) {
-    await app.register(fastifyStatic, { root: publicDir, prefix: "/" })
+    await app.register(fastifyStatic, {
+      root: publicDir,
+      prefix: "/",
+      cacheControl: false,
+      setHeaders(reply, path) {
+        const normalized = path.replace(/\\/g, "/")
+        if (normalized.includes("/assets/") || normalized.includes("/fonts/")) {
+          reply.setHeader("Cache-Control", "public, max-age=31536000, immutable")
+        } else if (normalized.endsWith("index.html")) {
+          reply.setHeader("Cache-Control", "no-cache")
+        }
+      }
+    })
     app.setNotFoundHandler(async (request, reply) => {
       if (request.method === "GET" && !request.url.startsWith("/api/")) {
         return reply.type("text/html; charset=utf-8").sendFile("index.html")
