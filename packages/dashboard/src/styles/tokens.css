@@ -83,7 +83,7 @@
   --duration-slow: 320ms;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
-  --font-sans: "Geist", "PingFang SC", "HarmonyOS Sans", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-sans: "Noto Serif SC Variable", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
   --font-mono: "Geist Mono", "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --sidebar-w: 232px;

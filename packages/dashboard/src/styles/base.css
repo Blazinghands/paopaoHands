@@ -23,7 +23,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  font-weight: 400;
+  font-weight: 450;
   line-height: var(--leading-body);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;

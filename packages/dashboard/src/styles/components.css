@@ -844,6 +844,23 @@
   white-space: nowrap;
 }
 
+@media (max-width: 560px) {
+  .failure-banner {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .failure-copy span {
+    white-space: normal;
+  }
+
+  .failure-banner > .btn {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: calc(28px + var(--space-12));
+  }
+}
+
 /* ---------- 卡片列表 ---------- */
 
 .script-card-list,
