@@ -575,9 +575,10 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
   })
 
   app.get(API.runs, async (request) => {
-    const query = request.query as { taskId?: string; limit?: string }
+    const query = request.query as { taskId?: string; limit?: string; includeLogs?: string }
     const limit = query.limit ? Number(query.limit) : 50
-    return store.listRuns(query.taskId, Number.isFinite(limit) ? limit : 50)
+    const includeLogs = query.includeLogs === "1" || query.includeLogs === "true"
+    return store.listRuns(query.taskId, Number.isFinite(limit) ? limit : 50, includeLogs)
   })
 
   app.get("/api/runs/:id", async (request, reply) => {
