@@ -137,8 +137,8 @@ node packages/mcp/dist/index.js
 
 | 工具 | 参数 | 说明 |
 |---|---|---|
-| `paopao_task_create` | `name` `script` `cron` 等 | 创建任务；自动匹配脚本模式与唯一登录信息 |
-| `paopao_task_update` | `task` + 要改的字段 | 修改任务；参数合并，cron 先校验 |
+| `paopao_task_create` | `name` `script` `cron?` `scheduleType?` `runAt?` 等 | 创建任务；周期任务用 `cron`，一次性任务用 `scheduleType: "once"` + `runAt` |
+| `paopao_task_update` | `task` + 要改的字段 | 修改任务；参数合并，cron 先校验；也可切换为一次性任务 |
 | `paopao_task_set_enabled` | `task` `enabled` | 明确启用 / 停用 |
 | `paopao_task_run` | `task` `waitSeconds?` `logChars?` | 立即运行，可等待结果 |
 | `paopao_task_delete` | `task` | 删除任务，不可恢复 |

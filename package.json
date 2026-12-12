@@ -9,10 +9,11 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @oac/shared && npm run build -w @oac/dashboard && npm run build -w @oac/server && npm run build -w opencode-auto-checkin-plugin && npm run build -w paopao-hands-mcp",
+    "build": "npm run build -w @oac/shared && npm run build -w @oac/dashboard && npm run build -w @oac/server && npm run build -w opencode-auto-checkin-plugin && npm run build -w paopao-hands-mcp && npm run build -w paopao-hands-dsh-plugin",
     "build:server": "npm run build -w @oac/shared && npm run build -w @oac/dashboard && npm run build -w @oac/server",
     "build:plugin": "npm run build -w @oac/shared && npm run build -w opencode-auto-checkin-plugin",
     "build:mcp": "npm run build -w paopao-hands-mcp",
+    "build:dsh": "npm run build -w paopao-hands-dsh-plugin",
     "dev:server": "npm run dev -w @oac/server",
     "dev:dashboard": "npm run dev -w @oac/dashboard",
     "start": "npm run start -w @oac/server",

@@ -196,7 +196,7 @@ function errorCode(error: unknown): { code: z.infer<typeof ERROR_SCHEMA>["code"]
   if (message.includes("无法连接泡泡之手引擎")) return { code: "ENGINE_UNAVAILABLE", retryable: true };
   if (/没有找到|不存在|未找到/.test(message)) return { code: "NOT_FOUND", retryable: false };
   if (message.includes("匹配到多个")) return { code: "AMBIGUOUS", retryable: false };
-  if (/请提供|不能为空|无效|必须|不是合法/.test(message)) return { code: "INVALID_INPUT", retryable: false };
+  if (/请提供|需要提供|不能为空|无效|必须|不是合法/.test(message)) return { code: "INVALID_INPUT", retryable: false };
   return { code: "INTERNAL", retryable: false };
 }
 
@@ -1210,11 +1210,13 @@ server.registerTool(
   {
     title: "创建任务",
     description:
-      "创建自动任务。先选脚本（ID 或名称），运行模式会从脚本自动取。会校验 cron、必填参数和登录信息，并自动匹配唯一登录信息。返回任务和接下来 3 次运行时间。",
+      "创建自动任务。先选脚本（ID 或名称），运行模式会从脚本自动取。周期任务填写 cron；一次性任务填写 scheduleType=once 和 runAt。会校验必填参数和登录信息，并自动匹配唯一登录信息。",
     inputSchema: z.object({
       name: z.string().min(1).describe("任务名称"),
       script: z.string().min(1).describe("脚本 ID 或名称，可用 paopao_script_list 查看"),
-      cron: z.string().min(1).describe("5 段 cron，例如 0 9 * * *"),
+      cron: z.string().optional().describe("周期任务的 5 段 cron，例如 0 9 * * *；scheduleType=once 时不需要"),
+      scheduleType: z.enum(["cron", "once"]).optional().describe("cron 周期任务或 once 一次性任务，默认 cron"),
+      runAt: z.string().optional().describe("一次性任务的执行时间，ISO 字符串，例如 2026-12-12T01:00:00.000Z"),
       timezone: z.string().optional().describe("IANA 时区，默认 Asia/Shanghai"),
       secret: z.string().optional().describe("登录信息名称或 ID；不传时会自动匹配唯一登录信息"),
       params: z
@@ -1232,22 +1234,27 @@ server.registerTool(
     outputSchema: OUTPUT,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
-  async ({ name, script, cron, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, retryDelayMs, notify, enabled }) =>
+  async ({ name, script, cron, scheduleType, runAt, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, retryDelayMs, notify, enabled }) =>
     wrapped(async () => {
       const scriptRecord = resolveOne(await fetchScripts(), script, "脚本");
       const scriptId = stringValue(scriptRecord.id);
       const mode = stringValue(scriptRecord.mode) === "browser" ? "browser" : "http";
       const values = params || {};
+      const once = scheduleType === "once";
+      if (once && !runAt) throw new Error("一次性任务需要提供 runAt（ISO 时间）。");
+      if (!once && !cron) throw new Error("周期任务需要提供 cron 表达式。");
 
       checkRequiredParams(scriptRecord, values);
       const secretId = await resolveSecretForScript(scriptRecord, secret);
-      const times = await previewCron(cron, timezone, 3);
+      const times = once ? [runAt!] : await previewCron(cron!, timezone, 3);
 
       const body: Json = {
         name,
         scriptId,
         mode,
-        cron,
+        scheduleType: once ? "once" : "cron",
+        runAt: once ? runAt : null,
+        cron: once ? "" : cron!,
         enabled: enabled !== false,
         params: values
       };
@@ -1283,6 +1290,8 @@ server.registerTool(
       name: z.string().min(1).optional().describe("新任务名称"),
       script: z.string().optional().describe("新脚本 ID 或名称；一般不需要改"),
       cron: z.string().optional().describe("新 cron 表达式"),
+      scheduleType: z.enum(["cron", "once"]).optional().describe("改为周期任务或一次性任务"),
+      runAt: z.string().optional().describe("一次性任务的执行时间，ISO 字符串"),
       timezone: z.string().optional().describe("新时区"),
       secret: z.string().optional().describe("登录信息名称或 ID；传空字符串表示解除关联"),
       params: z
@@ -1300,7 +1309,7 @@ server.registerTool(
     outputSchema: OUTPUT,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   },
-  async ({ task: taskRef, name, script, cron, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, retryDelayMs, notify, enabled }) =>
+  async ({ task: taskRef, name, script, cron, scheduleType, runAt, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, retryDelayMs, notify, enabled }) =>
     wrapped(async () => {
       const existing = resolveOne(await fetchTasks(), taskRef, "任务");
       const taskId = stringValue(existing.id);
@@ -1323,8 +1332,10 @@ server.registerTool(
         body.mode = stringValue(scriptRecord.mode) === "browser" ? "browser" : "http";
       }
 
+      if (scheduleType !== undefined) body.scheduleType = scheduleType;
+      if (runAt !== undefined) body.runAt = runAt || null;
       if (cron !== undefined) {
-        await previewCron(cron, timezone || stringValue(existing.timezone), 3);
+        if (cron.trim() !== "") await previewCron(cron, timezone || stringValue(existing.timezone), 3);
         body.cron = cron;
       }
 

@@ -366,13 +366,15 @@ export default Plugin.define({
 
       editor.add({
         name: "create",
-        description: "在远程引擎新建一个签到任务（name、scriptId、cron 为必填）",
+        description: "在远程引擎新建一个签到任务（name、scriptId 必填；周期任务填 cron，一次性任务填 scheduleType=once 与 runAt）",
         input: {
           type: "object",
           properties: {
             name: { type: "string", description: "任务名称" },
             scriptId: { type: "string", description: "脚本 ID，可用 checkin.scripts 查看" },
-            cron: { type: "string", description: "cron 表达式" },
+            cron: { type: "string", description: "周期任务的 cron 表达式" },
+            scheduleType: { type: "string", enum: ["cron", "once"], description: "cron 周期任务或 once 一次性任务" },
+            runAt: { type: "string", description: "一次性任务的 ISO 执行时间" },
             mode: { type: "string", enum: ["http", "browser"] },
             timezone: { type: "string" },
             enabled: { type: "boolean" },
@@ -383,17 +385,22 @@ export default Plugin.define({
             targetValue: { type: "string", description: "期望目标值，例如 $5 或 2500000 额度" },
             targetKeyword: { type: "string", description: "证明目标达成的关键字" },
           },
-          required: ["name", "scriptId", "cron"],
+          required: ["name", "scriptId"],
           additionalProperties: false,
         },
         options: { namespace: "checkin", codemode: true },
         execute: (input, context) =>
           safe(async (signal) => {
             const args = asRecord(input)
+            const scheduleType = args["scheduleType"] === "once" ? "once" : "cron"
+            const cron = scheduleType === "once" ? "" : requiredString(args, "cron")
+            const runAt = scheduleType === "once" ? requiredString(args, "runAt") : null
             const body: Record<string, unknown> = {
               name: requiredString(args, "name"),
               scriptId: requiredString(args, "scriptId"),
-              cron: requiredString(args, "cron"),
+              cron,
+              scheduleType,
+              runAt,
             }
             const mode = optionalString(args, "mode")
             if (mode !== undefined) body["mode"] = mode

@@ -31,6 +31,19 @@ body {
   transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
 }
 
+/* 极淡的环境色，让大面积留白不再只有一种绿。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 42% at 6% -6%, var(--ambient-1), transparent 62%),
+    radial-gradient(52% 38% at 102% -2%, var(--ambient-2), transparent 60%),
+    radial-gradient(46% 40% at 88% 104%, var(--ambient-3), transparent 64%);
+}
+
 h1, h2, h3, h4, p, pre, dl, dd, figure {
   margin: 0;
 }
@@ -87,7 +100,7 @@ svg {
 }
 
 :where(button, a, input, select, textarea, summary, [tabindex], [contenteditable]):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -163,12 +176,51 @@ kbd {
     background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease),
+    box-shadow var(--duration) var(--ease),
+    transform var(--duration-fast) var(--ease),
     opacity var(--duration-fast) var(--ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.975);
+}
+
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 140%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, currentColor 28%, transparent), transparent 62%);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.btn:active:not(:disabled)::after {
+  animation: btn-ripple 420ms var(--ease);
+}
+
+@keyframes btn-ripple {
+  0% { opacity: 0.55; transform: translate(-50%, -50%) scale(0); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
 }
 
 .btn svg {
   width: 15px;
   height: 15px;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.btn:hover:not(:disabled) svg {
+  transform: translateY(-1px);
 }
 
 .btn:disabled {
@@ -176,13 +228,17 @@ kbd {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--gradient-brand);
+  background-size: 160% 160%;
+  background-position: 0% 50%;
   color: var(--accent-ink);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(20, 32, 29, 0.12), 0 10px 24px -16px color-mix(in srgb, var(--accent-2) 70%, transparent);
+  transition: background-position var(--duration-slow) var(--ease), box-shadow var(--duration) var(--ease), transform var(--duration-fast) var(--ease);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background-position: 100% 50%;
+  box-shadow: 0 2px 4px rgba(20, 32, 29, 0.12), 0 16px 30px -18px color-mix(in srgb, var(--accent-2) 80%, transparent);
 }
 
 .btn-secondary {
@@ -193,7 +249,8 @@ kbd {
 
 .btn-secondary:hover:not(:disabled) {
   background: var(--surface);
-  border-color: var(--faint);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-text {

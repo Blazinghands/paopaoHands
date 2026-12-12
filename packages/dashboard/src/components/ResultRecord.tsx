@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { CheckIcon, CrossIcon, MinusIcon } from "../icons"
 import { diagnoseFailure, evidenceLines, plainGoalValue, plainResult } from "../utils"
 
@@ -32,17 +33,17 @@ export function ResultRecord({
         ? "is-success"
         : ""
   const headline = status === "failed"
-    ? "运行失败"
+    ? t("运行失败")
     : status === "already"
-      ? "今日已完成"
+      ? t("今日已完成")
       : status === "running"
-        ? "正在运行"
+        ? t("正在运行")
         : status === "success"
-          ? "运行成功"
-          : "运行结果"
+          ? t("运行成功")
+          : t("运行结果")
   const heroText = status === "success" && plainGoalValue(achievedValue)
-    ? "脚本已完成操作，实际结果见下方记录。"
-    : plainResult(message) || "这次运行没有留下文字说明，可以查看下面的关键过程。"
+    ? t("脚本已完成操作，实际结果见下方记录。")
+    : plainResult(message) || t("这次运行没有留下文字说明，可以查看下面的关键过程。")
   const icon = status === "failed"
     ? <CrossIcon />
     : status === "already"
@@ -50,7 +51,7 @@ export function ResultRecord({
       : <CheckIcon />
 
   return (
-    <section className="result-card" aria-label="结果记录">
+    <section className="result-card" aria-label={t("结果记录")}>
       <div className={"result-hero " + tone}>
         <span className="result-hero-icon" aria-hidden="true">{icon}</span>
         <div className="result-hero-copy">
@@ -62,7 +63,7 @@ export function ResultRecord({
       {diagnosis ? (
         <div className="failure-note">
           <div className="failure-note-head">
-            <span className="failure-note-kicker">失败原因</span>
+            <span className="failure-note-kicker">{t("失败原因")}</span>
             <strong>{diagnosis.title}</strong>
           </div>
           <p>{diagnosis.reason}</p>
@@ -76,30 +77,30 @@ export function ResultRecord({
 
       <dl className="result-facts">
         <div className="result-fact">
-          <dt>实际结果</dt>
-          <dd>{plainGoalValue(achievedValue) || (status === "failed" ? "没有拿到结果" : "未记录具体结果")}</dd>
+          <dt>{t("实际结果")}</dt>
+          <dd>{plainGoalValue(achievedValue) || (status === "failed" ? t("没有拿到结果") : t("未记录具体结果"))}</dd>
         </div>
         {targetValue ? (
           <div className="result-fact">
-            <dt>预期目标</dt>
+            <dt>{t("预期目标")}</dt>
             <dd>{plainGoalValue(targetValue)}</dd>
           </div>
         ) : null}
         <div className="result-fact">
-          <dt>达成情况</dt>
+          <dt>{t("达成情况")}</dt>
           <dd className={goalAchieved === true || status === "already" ? "is-yes" : goalAchieved === false || status === "failed" ? "is-no" : ""}>
             {goalAchieved === true || status === "already"
-              ? "已达成"
+              ? t("已达成")
               : goalAchieved === false || status === "failed"
-                ? "未达成"
-                : "未判定"}
+                ? t("未达成")
+                : t("未判定")}
           </dd>
         </div>
       </dl>
 
       {evidence.length > 0 ? (
         <div className="result-evidence">
-          <span className="result-evidence-label">关键过程</span>
+          <span className="result-evidence-label">{t("关键过程")}</span>
           <ul>
             {evidence.map((line, index) => <li key={index}>{line}</li>)}
           </ul>

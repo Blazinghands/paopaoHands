@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useMemo, useState } from "react"
 import { Modal } from "./Dialog"
 import { Field } from "./Fields"
@@ -19,20 +20,26 @@ export interface PromptSuggestion {
   scenario: string
 }
 
-const LOGIN_OPTIONS: Array<{ value: LoginKind; label: string; hint: string }> = [
-  { value: "cookie", label: "用浏览器登录信息", hint: "最常见：从浏览器复制 Cookie，或登录后的一串登录信息。" },
-  { value: "account", label: "用账号和密码", hint: "脚本会先登录，再完成签到；需要提供账号与密码。" },
-  { value: "browser", label: "在浏览器里保持登录", hint: "适合需要验证码、页面由脚本渲染的站点。" },
-  { value: "none", label: "不需要登录", hint: "公开页面或公开接口，不需要任何登录信息。" }
-]
+function loginOptions(): Array<{ value: LoginKind; label: string; hint: string }> {
+  return [
+    { value: "cookie", label: t("用浏览器登录信息"), hint: t("最常见：从浏览器复制 Cookie，或登录后的一串登录信息。") },
+    { value: "account", label: t("用账号和密码"), hint: t("脚本会先登录，再完成签到；需要提供账号与密码。") },
+    { value: "browser", label: t("在浏览器里保持登录"), hint: t("适合需要验证码、页面由脚本渲染的站点。") },
+    { value: "none", label: t("不需要登录"), hint: t("公开页面或公开接口，不需要任何登录信息。") }
+  ]
+}
 
-const SUCCESS_OPTIONS: Array<{ value: SuccessKind; label: string; hint: string }> = [
-  { value: "text", label: "出现成功文字", hint: "例如「签到成功」「已领取」。" },
-  { value: "value", label: "余额或积分增加", hint: "例如积分从 86 变成 98，或额度增加 $5。" },
-  { value: "response", label: "接口正常返回", hint: "例如 HTTP 200，或 JSON 里有 success 字段。" }
-]
+function successOptions(): Array<{ value: SuccessKind; label: string; hint: string }> {
+  return [
+    { value: "text", label: t("出现成功文字"), hint: t("例如「签到成功」「已领取」。") },
+    { value: "value", label: t("余额或积分增加"), hint: t("例如积分从 86 变成 98，或额度增加 $5。") },
+    { value: "response", label: t("接口正常返回"), hint: t("例如 HTTP 200，或 JSON 里有 success 字段。") }
+  ]
+}
 
-const STEPS = ["做什么", "在哪里", "怎么算成功", "生成提示词"]
+function stepLabels(): string[] {
+  return [t("做什么"), t("在哪里"), t("怎么算成功"), t("生成提示词")]
+}
 
 function defaultTimezone(): string {
   try {
@@ -78,13 +85,14 @@ export function PromptDialog({
   const [error, setError] = useState("")
 
   const scenarioLabel = scenarioByValue(scenario).label
-  const successOption = SUCCESS_OPTIONS.find((item) => item.value === successKind) ?? SUCCESS_OPTIONS[0]!
+  const steps = stepLabels()
+  const successOption = successOptions().find((item) => item.value === successKind) ?? successOptions()[0]!
 
   const credentialLine = () => {
-    if (login === "cookie") return "使用浏览器登录信息。登录信息字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取。"
-    if (login === "account") return "使用账号密码登录。登录信息字段：USERNAME、PASSWORD（必填）；先登录，再完成动作。"
-    if (login === "browser") return "使用浏览器模式，依靠已保存的登录态；如需登录信息，声明 SESSION 字段并说明用途。"
-    return "不需要登录，直接访问公开页面或接口。"
+    if (login === "cookie") return t("使用浏览器登录信息。登录信息字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取。")
+    if (login === "account") return t("使用账号密码登录。登录信息字段：USERNAME、PASSWORD（必填）；先登录，再完成动作。")
+    if (login === "browser") return t("使用浏览器模式，依靠已保存的登录态；如需登录信息，声明 SESSION 字段并说明用途。")
+    return t("不需要登录，直接访问公开页面或接口。")
   }
 
   const prompt = useMemo(() => {
@@ -113,28 +121,28 @@ export function PromptDialog({
 
   const next = () => {
     if (!canNext()) {
-      setError(step === 1 ? "请填写目标网站地址" : step === 2 ? "请填写成功判断依据" : "请说明任务目标")
+      setError(step === 1 ? t("请填写目标网站地址") : step === 2 ? t("请填写成功判断依据") : t("请说明任务目标"))
       return
     }
     setError("")
-    setStep((current) => Math.min(STEPS.length - 1, current + 1))
+    setStep((current) => Math.min(steps.length - 1, current + 1))
   }
 
   const copy = async () => {
     if (!site.trim() || !goal.trim()) {
-      setError("请先填写目标网站和任务目标")
+      setError(t("请先填写目标网站和任务目标"))
       return
     }
     if (!navigator.clipboard) {
-      notify("当前环境不支持复制，请手动选择提示词")
+      notify(t("当前环境不支持复制，请手动选择提示词"))
       return
     }
     try {
       await navigator.clipboard.writeText(prompt)
       setCopied(true)
-      notify("提示词已复制，发给 AI 后把返回内容粘贴回来")
+      notify(t("提示词已复制，发给 AI 后把返回内容粘贴回来"))
     } catch {
-      notify("复制失败，请手动选择提示词")
+      notify(t("复制失败，请手动选择提示词"))
     }
   }
 
@@ -153,14 +161,14 @@ export function PromptDialog({
   }
 
   return (
-    <Modal title="生成脚本提示词" onClose={onClose} wide>
+    <Modal title={t("生成脚本提示词")} onClose={onClose} wide>
       <div className="prompt-wizard">
-        <ol className="prompt-steps" aria-label="引导步骤">
-          {STEPS.map((label, index) => (
+        <ol className="prompt-steps" aria-label={t("引导步骤")}>
+          {steps.map((label, index) => (
             <li key={label} className={index === step ? "is-active" : index < step ? "is-done" : ""}>
               <span className="prompt-step-index">{index < step ? <CheckIcon /> : index + 1}</span>
               <span>{label}</span>
-              {index < STEPS.length - 1 ? <ChevronRightIcon className="prompt-step-arrow" /> : null}
+              {index < steps.length - 1 ? <ChevronRightIcon className="prompt-step-arrow" /> : null}
             </li>
           ))}
         </ol>
@@ -168,8 +176,8 @@ export function PromptDialog({
         <div className="prompt-step-body">
           {step === 0 ? (
             <section className="prompt-question">
-              <h3>这个任务要做什么？</h3>
-              <p className="section-note">选一个最接近的，提示词会按这个场景补全；选好后可以再改文字。</p>
+              <h3>{t("这个任务要做什么？")}</h3>
+              <p className="section-note">{t("选一个最接近的，提示词会按这个场景补全；选好后可以再改文字。")}</p>
               <div className="choice-grid">
                 {SCENARIOS.map((item) => (
                   <button
@@ -179,22 +187,22 @@ export function PromptDialog({
                     aria-pressed={scenario === item.value}
                     onClick={() => {
                       setScenario(item.value)
-                      setGoal(item.goal)
-                      setSuccess(item.success)
+                      setGoal(t(item.goal))
+                      setSuccess(t(item.success))
                       setError("")
                       setCopied(false)
                     }}
                   >
-                    <strong>{item.label}</strong>
-                    <span>{item.description}</span>
+                    <strong>{t(item.label)}</strong>
+                    <span>{t(item.description)}</span>
                   </button>
                 ))}
               </div>
-              <Field label="具体目标" required help="一句话说明每天要完成什么，越具体越好。">
+              <Field label={t("具体目标")} required help={t("一句话说明每天要完成什么，越具体越好。")}>
                 <textarea
                   className="textarea"
                   value={goal}
-                  placeholder="例如：每天登录后进入会员中心签到，领取当日积分；已经签到过时不要重复提交。"
+                  placeholder={t("例如：每天登录后进入会员中心签到，领取当日积分；已经签到过时不要重复提交。")}
                   onChange={(event) => { setGoal(event.target.value); setError(""); setCopied(false) }}
                 />
               </Field>
@@ -203,9 +211,9 @@ export function PromptDialog({
 
           {step === 1 ? (
             <section className="prompt-question">
-              <h3>在哪个网站，怎么登录？</h3>
-              <p className="section-note">填首页或登录页都可以，脚本会自己寻找签到或领取入口。</p>
-              <Field label="目标网站" required help="完整地址，例如 https://www.example.com">
+              <h3>{t("在哪个网站，怎么登录？")}</h3>
+              <p className="section-note">{t("填首页或登录页都可以，脚本会自己寻找签到或领取入口。")}</p>
+              <Field label={t("目标网站")} required help={t("完整地址，例如 https://www.example.com")}>
                 <input
                   className="input"
                   value={site}
@@ -214,7 +222,7 @@ export function PromptDialog({
                 />
               </Field>
               <div className="choice-grid choice-grid--two">
-                {LOGIN_OPTIONS.map((item) => (
+                {loginOptions().map((item) => (
                   <button
                     key={item.value}
                     type="button"
@@ -232,10 +240,10 @@ export function PromptDialog({
 
           {step === 2 ? (
             <section className="prompt-question">
-              <h3>怎么判断这次成功了？</h3>
-              <p className="section-note">选一个站点上稳定出现的信号，脚本会用它区分成功、已完成和失败。</p>
+              <h3>{t("怎么判断这次成功了？")}</h3>
+              <p className="section-note">{t("选一个站点上稳定出现的信号，脚本会用它区分成功、已完成和失败。")}</p>
               <div className="choice-grid choice-grid--three">
-                {SUCCESS_OPTIONS.map((item) => (
+                {successOptions().map((item) => (
                   <button
                     key={item.value}
                     type="button"
@@ -248,27 +256,27 @@ export function PromptDialog({
                   </button>
                 ))}
               </div>
-              <Field label="具体信号" help={successKind === "value" ? "例如积分增加到 98，或余额增加 $5。" : "例如「签到成功」「已领取」。"}>
+              <Field label={t("具体信号")} help={successKind === "value" ? t("例如积分增加到 98，或余额增加 $5。") : t("例如「签到成功」「已领取」。")}>
                 <input
                   className="input"
                   value={success}
-                  placeholder={successKind === "value" ? "积分余额增加 12" : successKind === "response" ? "HTTP 200 且 success=true" : "签到成功"}
+                  placeholder={successKind === "value" ? t("积分余额增加 12") : successKind === "response" ? t("HTTP 200 且 success=true") : t("签到成功")}
                   onChange={(event) => { setSuccess(event.target.value); setError(""); setCopied(false) }}
                 />
               </Field>
-              <Field label="预期目标（可选）" help="完成后应该得到的值，用于结果对比。">
+              <Field label={t("预期目标（可选）")} help={t("完成后应该得到的值，用于结果对比。")}>
                 <input
                   className="input"
                   value={targetValue}
-                  placeholder="例如 $5 或 12 积分"
+                  placeholder={t("例如 $5 或 12 积分")}
                   onChange={(event) => { setTargetValue(event.target.value); setCopied(false) }}
                 />
               </Field>
-              <Field label="补充说明（可选）" help="特殊限制、接口地址、需要绕过的验证等。">
+              <Field label={t("补充说明（可选）")} help={t("特殊限制、接口地址、需要绕过的验证等。")}>
                 <textarea
                   className="textarea"
                   value={extra}
-                  placeholder="例如：签到接口是 /api/daily，需要先请求 /api/login 获取 token。"
+                  placeholder={t("例如：签到接口是 /api/daily，需要先请求 /api/login 获取 token。")}
                   onChange={(event) => { setExtra(event.target.value); setCopied(false) }}
                 />
               </Field>
@@ -277,12 +285,12 @@ export function PromptDialog({
 
           {step === 3 ? (
             <section className="prompt-question">
-              <h3>什么时候运行？</h3>
-              <p className="section-note">运行时间和重试次数会写进提示词，并带入下一步，不需要自己填表达式。</p>
+              <h3>{t("什么时候运行？")}</h3>
+              <p className="section-note">{t("运行时间和重试次数会写进提示词，并带入下一步，不需要自己填表达式。")}</p>
               <SchedulePicker cron={cron} timezone={timezone} onChange={setCron} onTimezoneChange={setTimezone} />
               <div className="retry-inline">
-                <span className="retry-label">失败自动重试</span>
-                <div className="segmented segmented--sm" role="group" aria-label="失败重试次数">
+                <span className="retry-label">{t("失败自动重试")}</span>
+                <div className="segmented segmented--sm" role="group" aria-label={t("失败重试次数")}>
                   {[0, 1, 2, 3].map((value) => (
                     <button
                       key={value}
@@ -291,17 +299,17 @@ export function PromptDialog({
                       aria-pressed={retries === value}
                       onClick={() => setRetries(value)}
                     >
-                      {value === 0 ? "不重试" : value + " 次"}
+                      {value === 0 ? t("不重试") : t("{count} 次", { count: value })}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="prompt-howto">
-                <strong>接下来这样做</strong>
+                <strong>{t("接下来这样做")}</strong>
                 <ol>
-                  <li>复制提示词，发给任意 AI（例如 OpenCode）。</li>
-                  <li>等 AI 返回两段内容：一段配置，一段代码。</li>
-                  <li>回到这里点「去粘贴结果」，整段粘贴即可自动识别。</li>
+                  <li>{t("复制提示词，发给任意 AI（例如 OpenCode）。")}</li>
+                  <li>{t("等 AI 返回两段内容：一段配置，一段代码。")}</li>
+                  <li>{t("回到这里点「去粘贴结果」，整段粘贴即可自动识别。")}</li>
                 </ol>
               </div>
             </section>
@@ -312,27 +320,27 @@ export function PromptDialog({
 
         <div className="prompt-wizard-foot">
           <div className="prompt-wizard-nav">
-            {step > 0 ? <button className="btn btn-text" type="button" onClick={() => { setStep(step - 1); setError("") }}>上一步</button> : <button className="btn btn-text" type="button" onClick={onClose}>取消</button>}
-            {step < STEPS.length - 1 ? <button className="btn btn-primary" type="button" onClick={next}>下一步</button> : null}
+            {step > 0 ? <button className="btn btn-text" type="button" onClick={() => { setStep(step - 1); setError("") }}>{t("上一步")}</button> : <button className="btn btn-text" type="button" onClick={onClose}>{t("取消")}</button>}
+            {step < steps.length - 1 ? <button className="btn btn-primary" type="button" onClick={next}>{t("下一步")}</button> : null}
           </div>
-          {step === STEPS.length - 1 ? (
+          {step === steps.length - 1 ? (
             <div className="prompt-wizard-actions">
               <button className="btn btn-secondary" type="button" onClick={() => void copy()}>
-                {copied ? <CheckIcon /> : <CopyIcon />}{copied ? "已复制" : "复制提示词"}
+                {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t("已复制") : t("复制提示词")}
               </button>
-              {onApply ? <button className="btn btn-primary" type="button" onClick={proceed}><SparkIcon />去粘贴结果</button> : null}
+              {onApply ? <button className="btn btn-primary" type="button" onClick={proceed}><SparkIcon />{t("去粘贴结果")}</button> : null}
             </div>
           ) : null}
         </div>
       </div>
 
       <details className="advanced prompt-preview-block">
-        <summary>预览生成的提示词</summary>
+        <summary>{t("预览生成的提示词")}</summary>
         <textarea
           className="textarea mono prompt-output"
           value={prompt}
           readOnly
-          aria-label="生成脚本提示词"
+          aria-label={t("生成脚本提示词")}
           onFocus={(event) => event.currentTarget.select()}
         />
       </details>

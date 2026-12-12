@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useEffect, useRef, useState } from "react"
 import { MoreIcon } from "../icons"
 
@@ -50,7 +51,7 @@ export function RowMenu({ items }: { items: MenuItem[] }) {
       <button
         className="btn btn-icon"
         type="button"
-        aria-label="更多操作"
+        aria-label={t("更多操作")}
         aria-expanded={open}
         onClick={toggle}
       >

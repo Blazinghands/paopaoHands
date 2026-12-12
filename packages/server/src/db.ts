@@ -59,6 +59,8 @@ function toTask(row: Row): Task {
     scriptId: text(row, "script_id"),
     mode: text(row, "mode") as TaskMode,
     cron: text(row, "cron"),
+    scheduleType: text(row, "schedule_type") === "once" ? "once" : "cron",
+    runAt: nullableText(row, "run_at") || null,
     timezone: text(row, "timezone"),
     enabled: bool(row, "enabled"),
     secretId: nullableText(row, "secret_id"),
@@ -115,6 +117,8 @@ export class Store {
         script_id TEXT NOT NULL,
         mode TEXT NOT NULL,
         cron TEXT NOT NULL,
+        schedule_type TEXT NOT NULL DEFAULT 'cron',
+        run_at TEXT NOT NULL DEFAULT '',
         timezone TEXT NOT NULL,
         enabled INTEGER NOT NULL DEFAULT 1,
         secret_id TEXT,
@@ -162,6 +166,8 @@ export class Store {
     this.ensureColumn("tasks", "target_keyword", "TEXT")
     this.ensureColumn("tasks", "retry_delay_ms", "INTEGER", "60000")
     this.ensureColumn("tasks", "notify", "TEXT", "'always'")
+    this.ensureColumn("tasks", "schedule_type", "TEXT", "'cron'")
+    this.ensureColumn("tasks", "run_at", "TEXT")
     this.ensureColumn("runs", "target_value", "TEXT")
     this.ensureColumn("runs", "achieved_value", "TEXT")
     this.ensureColumn("runs", "goal_achieved", "INTEGER")
@@ -194,16 +200,18 @@ export class Store {
     const timestamp = nowIso()
     this.db.prepare(`
       INSERT INTO tasks
-        (id, name, script_id, mode, cron, timezone, enabled, secret_id, params,
+        (id, name, script_id, mode, cron, schedule_type, run_at, timezone, enabled, secret_id, params,
          timeout_ms, retries, retry_delay_ms, notify, status, last_run_at, next_run_at, last_message,
          target_value, target_keyword, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?)
     `).run(
       id,
       input.name,
       input.scriptId,
       input.mode ?? "http",
       input.cron,
+      input.scheduleType === "once" ? "once" : "cron",
+      input.runAt ?? "",
       input.timezone ?? "Asia/Shanghai",
       input.enabled === false ? 0 : 1,
       input.secretId ?? null,
@@ -230,7 +238,7 @@ export class Store {
     }
     this.db.prepare(`
       UPDATE tasks SET
-        name = ?, script_id = ?, mode = ?, cron = ?, timezone = ?, enabled = ?,
+        name = ?, script_id = ?, mode = ?, cron = ?, schedule_type = ?, run_at = ?, timezone = ?, enabled = ?,
         secret_id = ?, params = ?, timeout_ms = ?, retries = ?, retry_delay_ms = ?, notify = ?,
         target_value = ?, target_keyword = ?, updated_at = ?
       WHERE id = ?
@@ -239,6 +247,8 @@ export class Store {
       next.scriptId,
       next.mode,
       next.cron,
+      next.scheduleType === "once" ? "once" : "cron",
+      next.runAt ?? "",
       next.timezone,
       next.enabled ? 1 : 0,
       next.secretId,

@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { Field, StatusLabel } from "./Fields"
@@ -5,7 +6,7 @@ import { LoadingRows } from "./States"
 import { CloseIcon, EyeIcon, EyeOffIcon, PlusIcon } from "../icons"
 import { describeSecretKey } from "../secretFields"
 import type { Notify, SecretMeta, Task } from "../types"
-import { describeCron } from "../utils"
+import { describeSchedule } from "../utils"
 
 interface Pair {
   key: string
@@ -73,30 +74,30 @@ export function SecretForm({
   const save = async () => {
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setError("请填写名称后保存")
+      setError(t("请填写名称后保存"))
       return
     }
     const valid = pairs.filter((pair) => pair.key.trim())
     if (valid.length === 0) {
-      setError("请填写至少一个字段名")
+      setError(t("请填写至少一个字段名"))
       return
     }
     const values: Record<string, string> = {}
     for (const pair of valid) {
       const key = pair.key.trim()
       if (Object.prototype.hasOwnProperty.call(values, key)) {
-        setError("字段名 " + key + " 重复，请修改为不同的名称")
+        setError(t("字段名 {key} 重复，请修改为不同的名称", { key }))
         return
       }
       if (!id && !pair.value) {
-        setError("请为 " + key + " 填写值")
+        setError(t("请为 {key} 填写值", { key }))
         return
       }
       // 编辑时把读取到的完整值一并提交：服务端按整体覆盖保存。
       values[key] = pair.value
     }
     if (!id && Object.keys(values).length === 0) {
-      setError("请填写至少一个值后保存")
+      setError(t("请填写至少一个值后保存"))
       return
     }
     setSaving(true)
@@ -105,7 +106,7 @@ export function SecretForm({
       const saved = id
         ? await api.updateSecret(id, { name: trimmedName, values })
         : await api.createSecret({ name: trimmedName, values })
-      notify("已保存")
+      notify(t("已保存"))
       onDone(saved)
     } catch (cause) {
       setError(errorMessage(cause))
@@ -123,21 +124,21 @@ export function SecretForm({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
 
       <section className="form-section">
-        <h3 className="section-title">名称</h3>
-        <Field label="名称" required>
+        <h3 className="section-title">{t("名称")}</h3>
+        <Field label={t("名称")} required>
           <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
       </section>
 
       <section className="form-section">
-        <h3 className="section-title">字段</h3>
+        <h3 className="section-title">{t("字段")}</h3>
         <div className="secret-field-list">
           {pairs.map((pair, index) => (
             <div className="secret-field" key={index}>
               <div className="secret-field-key">
                 <input
                   className="input"
-                  aria-label="字段名"
+                  aria-label={t("字段名")}
                   value={pair.key}
                   readOnly={pair.existing}
                   onChange={(event) => update(index, { key: event.target.value, touched: true })}
@@ -148,16 +149,16 @@ export function SecretForm({
                 <input
                   className="input"
                   type={pair.revealed ? "text" : "password"}
-                  aria-label="值"
+                  aria-label={t("值")}
                   autoComplete="off"
                   value={pair.value}
-                  placeholder={id ? "填写新值" : "填写值"}
+                  placeholder={id ? t("填写新值") : t("填写值")}
                   onChange={(event) => update(index, { value: event.target.value, touched: true })}
                 />
                 <button
                   className="btn btn-icon reveal-btn"
                   type="button"
-                  aria-label={pair.revealed ? "隐藏值" : "显示值"}
+                  aria-label={pair.revealed ? t("隐藏值") : t("显示值")}
                   onClick={() => update(index, { revealed: !pair.revealed })}
                 >
                   {pair.revealed ? <EyeOffIcon /> : <EyeIcon />}
@@ -166,7 +167,7 @@ export function SecretForm({
               <button
                 className="btn btn-icon"
                 type="button"
-                aria-label="移除字段"
+                aria-label={t("移除字段")}
                 onClick={() => remove(index)}
               >
                 <CloseIcon />
@@ -175,24 +176,23 @@ export function SecretForm({
           ))}
         </div>
         <button className="btn btn-text" type="button" onClick={add}>
-          <PlusIcon />添加字段
-        </button>
-        <p className="field-help">值会加密保存，点眼睛按钮可查看；编辑后保存会直接更新。</p>
+          <PlusIcon />{t("添加字段")}</button>
+        <p className="field-help">{t("值会加密保存，点眼睛按钮可查看；编辑后保存会直接更新。")}</p>
       </section>
 
       {id && tasks ? (
         <section className="form-section">
-          <h3 className="section-title">引用任务</h3>
+          <h3 className="section-title">{t("引用任务")}</h3>
           {used.length === 0 ? (
             <ul className="usage-list">
-              <li className="usage-item">未被任何任务引用</li>
+              <li className="usage-item">{t("未被任何任务引用")}</li>
             </ul>
           ) : (
             <ul className="usage-list">
               {used.map((task) => (
                 <li className="usage-item" key={task.id}>
                   <span>{task.name}</span>
-                  <span>{describeCron(task.cron)}</span>
+                  <span>{describeSchedule(task)}</span>
                   <StatusLabel status={task.status} />
                 </li>
               ))}
@@ -203,9 +203,9 @@ export function SecretForm({
 
       <div className="drawer-actions">
         <button className="btn btn-primary" type="submit" disabled={saving}>
-          {saving ? "保存中…" : "保存"}
+          {saving ? t("保存中…") : t("保存")}
         </button>
-        <button className="btn btn-text" type="button" onClick={onCancel}>取消</button>
+        <button className="btn btn-text" type="button" onClick={onCancel}>{t("取消")}</button>
       </div>
     </form>
   )

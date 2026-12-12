@@ -1,3 +1,4 @@
+import { t, uiLocale } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { ActivityBars } from "../components/ActivityBars"
@@ -13,8 +14,7 @@ import { formatShortTime, formatTime, isToday, plainGoalValue, plainResult } fro
 
 function todayLabel(): string {
   const now = new Date()
-  const weekdays = ["日", "一", "二", "三", "四", "五", "六"]
-  return `${now.getMonth() + 1} 月 ${now.getDate()} 日 · 周${weekdays[now.getDay()]}`
+  return new Intl.DateTimeFormat(uiLocale(), { month: "long", day: "numeric", weekday: "short" }).format(now)
 }
 
 export function OverviewPage({
@@ -78,12 +78,12 @@ export function OverviewPage({
   return (
     <main className="page">
       <PageHeader
-        title="首页"
-        subtitle={`${todayLabel()} · ${enabled} 个任务在运行`}
+        title={t("首页")}
+        subtitle={t("{date} · {count} 个任务在运行", { date: todayLabel(), count: enabled })}
         actions={
           <>
             <RunAllButton onRun={onBatch} busy={batchBusy} />
-            <button className="btn btn-primary" type="button" onClick={() => onOpenWizard({})}><PlusIcon />新建任务</button>
+            <button className="btn btn-primary" type="button" onClick={() => onOpenWizard({})}><PlusIcon />{t("新建任务")}</button>
           </>
         }
       />
@@ -92,26 +92,26 @@ export function OverviewPage({
         <ErrorState text={error} onRetry={onRefresh} />
       ) : (
         <>
-          <section className="kpi-ribbon" aria-label="今天的情况">
+          <section className="kpi-ribbon" aria-label={t("今天的情况")}>
             <div className="kpi kpi--primary">
-              <span className="kpi-label">今天完成</span>
+              <span className="kpi-label">{t("今天完成")}</span>
               <span className="kpi-value kpi-value--display">{succeeded + already}</span>
-              <span className="kpi-note">成功 {succeeded} · 已签到 {already}</span>
+              <span className="kpi-note">{t("成功 {success} · 已签到 {already}", { success: succeeded, already })}</span>
             </div>
             <div className={"kpi" + (failedToday > 0 ? " kpi--alert" : "")}>
-              <span className="kpi-label">今天失败</span>
+              <span className="kpi-label">{t("今天失败")}</span>
               <span className="kpi-value">{failedToday}</span>
-              <span className="kpi-note">{failedToday > 0 ? "可以查看原因并重跑" : "今天没有失败"}</span>
+              <span className="kpi-note">{failedToday > 0 ? t("可以查看原因并重跑") : t("今天没有失败")}</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">正在运行</span>
+              <span className="kpi-label">{t("正在运行")}</span>
               <span className="kpi-value">{running}</span>
-              <span className="kpi-note">{enabled} 个任务已启用</span>
+              <span className="kpi-note">{enabled} {t("个任务已启用")}</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">下次运行</span>
+              <span className="kpi-label">{t("下次运行")}</span>
               <span className="kpi-value kpi-value--time">{formatShortTime(nextRun)}</span>
-              <span className="kpi-note">{nextRun ? "按运行计划自动触发" : "还没有排定时间"}</span>
+              <span className="kpi-note">{nextRun ? t("按运行计划自动触发") : t("还没有排定时间")}</span>
             </div>
           </section>
 
@@ -119,10 +119,10 @@ export function OverviewPage({
             <div className="failure-banner" role="status">
               <span className="failure-icon"><AlertIcon /></span>
               <div className="failure-copy">
-                <strong>{failedTasks.length > 0 ? `${failedTasks.length} 个任务上次没有成功` : `今天有 ${failedToday} 次运行失败`}</strong>
-                <span>{latestFailed ? plainResult(latestFailed.message) : "打开失败记录查看具体原因。"}</span>
+                <strong>{failedTasks.length > 0 ? t("{count} 个任务上次没有成功", { count: failedTasks.length }) : t("今天有 {count} 次运行失败", { count: failedToday })}</strong>
+                <span>{latestFailed ? plainResult(latestFailed.message) : t("打开失败记录查看具体原因。")}</span>
               </div>
-              <button className="btn btn-text" type="button" onClick={() => navigate({ name: "runs", status: "failed" })}>查看失败记录</button>
+              <button className="btn btn-text" type="button" onClick={() => navigate({ name: "runs", status: "failed" })}>{t("查看失败记录")}</button>
             </div>
           ) : null}
 
@@ -130,36 +130,36 @@ export function OverviewPage({
             <section className="section-block chart-card">
               <div className="section-head section-head--split">
                 <div>
-                  <h2 className="section-title">最近 7 天</h2>
-                  <p className="section-note">每天运行了多少次，结果分布如何。</p>
+                  <h2 className="section-title">{t("最近 7 天")}</h2>
+                  <p className="section-note">{t("每天运行了多少次，结果分布如何。")}</p>
                 </div>
                 <div className="chart-legend" aria-hidden="true">
-                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--success" />成功</span>
-                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--already" />已签到</span>
-                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--failed" />失败</span>
+                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--success" />{t("成功")}</span>
+                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--already" />{t("已签到")}</span>
+                  <span className="chart-legend-item"><span className="chart-swatch chart-swatch--failed" />{t("失败")}</span>
                 </div>
               </div>
               <ActivityBars daily={stats.daily} compact />
-              <button className="btn btn-text chart-link" type="button" onClick={() => navigate({ name: "stats" })}>查看完整统计</button>
+              <button className="btn btn-text chart-link" type="button" onClick={() => navigate({ name: "stats" })}>{t("查看完整统计")}</button>
             </section>
           ) : null}
 
           <section className="section-block">
             <div className="section-head">
-              <h2 className="section-title">最近运行</h2>
-              <button className="btn btn-text header-link" type="button" onClick={() => navigate({ name: "runs" })}>查看全部</button>
+              <h2 className="section-title">{t("最近运行")}</h2>
+              <button className="btn btn-text header-link" type="button" onClick={() => navigate({ name: "runs" })}>{t("查看全部")}</button>
             </div>
             {runs.length === 0 ? (
-              <EmptyState text="还没有运行记录，创建一个任务开始" actionLabel="新建任务" onAction={() => onOpenWizard({})} />
+              <EmptyState text={t("还没有运行记录，创建一个任务开始")} actionLabel={t("新建任务")} onAction={() => onOpenWizard({})} />
             ) : (
               <div className="table-wrap">
                 <table className="data-table data-table--overview">
                   <thead>
                     <tr>
-                      <th scope="col">任务</th>
-                      <th scope="col">结果</th>
-                      <th scope="col">时间</th>
-                      <th scope="col" aria-label="操作" />
+                      <th scope="col">{t("任务")}</th>
+                      <th scope="col">{t("结果")}</th>
+                      <th scope="col">{t("时间")}</th>
+                      <th scope="col" aria-label={t("操作")} />
                     </tr>
                   </thead>
                   <tbody>
@@ -167,7 +167,7 @@ export function OverviewPage({
                       <tr key={run.id} className="row-click" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>
                         <td className="cell-name">
                           <span className="cell-main">{run.taskName}</span>
-                          {run.targetValue ? <span className="cell-sub">期望 {plainGoalValue(run.targetValue)}</span> : null}
+                          {run.targetValue ? <span className="cell-sub">{t("期望 {value}", { value: plainGoalValue(run.targetValue) })}</span> : null}
                         </td>
                         <td>
                           <StatusLabel status={run.status} />
@@ -176,7 +176,7 @@ export function OverviewPage({
                         <td className="cell-time">{formatTime(run.startedAt)}</td>
                         <td className="cell-end">
                           <span className="row-chevron" aria-hidden="true">›</span>
-                          <span className="sr-only">查看结果</span>
+                          <span className="sr-only">{t("查看结果")}</span>
                         </td>
                       </tr>
                     ))}

@@ -1,36 +1,52 @@
-/* PaopaoHands — 晨间薄荷。
-   近白底色、清透青绿、细线分隔；所有尺寸走同一套令牌。 */
+/* PaopaoHands — 晨雾与靛蓝。
+   暖白纸感底色、青绿主色，配合靛蓝与琥珀作为第二、第三强调色。 */
 :root {
   color-scheme: light;
 
-  --bg: #F7FAF9;
-  --bg-subtle: #EFF5F3;
-  --surface: #F2F8F6;
-  --surface-2: #E7F0ED;
-  --surface-3: #DAE7E2;
-  --border: #DDE9E5;
-  --border-strong: #C9DAD4;
-  --ink: #142320;
-  --text: #26332F;
-  --muted: #5F716B;
-  --faint: #6E807A;
-  --accent: #17796A;
-  --accent-hover: #126557;
-  --accent-soft: #E1F3EE;
+  --bg: #F7F8F4;
+  --bg-subtle: #EFF3EE;
+  --surface: #FCFDFB;
+  --surface-2: #E9EFEA;
+  --surface-3: #DEE7E1;
+  --border: #DCE5DF;
+  --border-strong: #C6D3CB;
+  --ink: #14201D;
+  --text: #2A3632;
+  --muted: #5E6F68;
+  --faint: #71817A;
+  --accent: #147A69;
+  --accent-hover: #0F6557;
+  --accent-soft: #DDF2EB;
   --accent-ink: #FFFFFF;
-  --success: #2E8B62;
-  --success-soft: #E3F4EB;
+  --accent-2: #4E63C8;
+  --accent-2-hover: #3E51AF;
+  --accent-2-soft: #E6EAFB;
+  --accent-2-ink: #FFFFFF;
+  --accent-3: #B87B32;
+  --accent-3-soft: #F8ECDC;
+  --accent-4: #B85C74;
+  --accent-4-soft: #F8E7EB;
+  --accent-5: #4C7E9B;
+  --accent-5-soft: #E5EFF5;
+  --gradient-brand: linear-gradient(135deg, #147A69 0%, #2C8C92 52%, #4E63C8 100%);
+  --ambient-1: rgba(20, 122, 105, 0.14);
+  --ambient-2: rgba(78, 99, 200, 0.12);
+  --ambient-3: rgba(184, 123, 50, 0.1);
+  --success: #2F8A60;
+  --success-soft: #E1F2E9;
   --warning: #9A6B1C;
-  --warning-soft: #FAF1DE;
+  --warning-soft: #FAF0DC;
   --danger: #C0504A;
   --danger-soft: #FBE9E7;
-  --info: #2B7A8C;
-  --info-soft: #E3F1F4;
-  --overlay: rgba(18, 34, 30, 0.36);
-  --hover: rgba(20, 35, 32, 0.045);
-  --pressed: rgba(20, 35, 32, 0.08);
-  --shadow-sm: 0 1px 2px rgba(20, 35, 32, 0.05);
-  --shadow-md: 0 18px 40px -24px rgba(20, 35, 32, 0.26);
+  --info: #3E6FA8;
+  --info-soft: #E6EEF8;
+  --overlay: rgba(18, 32, 29, 0.36);
+  --hover: rgba(20, 32, 29, 0.045);
+  --pressed: rgba(20, 32, 29, 0.09);
+  --ring: color-mix(in srgb, var(--accent-2) 55%, transparent);
+  --shadow-sm: 0 1px 2px rgba(20, 32, 29, 0.05);
+  --shadow-md: 0 18px 40px -24px rgba(20, 32, 29, 0.26);
+  --shadow-lg: 0 30px 70px -34px rgba(20, 32, 29, 0.34);
 
   --space-2: 2px;
   --space-4: 4px;
@@ -78,41 +94,57 @@
   --font-sans: "Noto Serif SC Variable", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
   --font-mono: "Geist Mono", "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --sidebar-w: 232px;
+  --sidebar-w: 240px;
   --content-max: 1100px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0E1614;
-  --bg-subtle: #131E1B;
-  --surface: #172420;
-  --surface-2: #20302B;
-  --surface-3: #2A3C36;
-  --border: #253832;
+  --bg: #0D1513;
+  --bg-subtle: #111C19;
+  --surface: #16231F;
+  --surface-2: #1E2E29;
+  --surface-3: #273A34;
+  --border: #243831;
   --border-strong: #33493F;
   --ink: #EFF7F3;
   --text: #DCEBE4;
   --muted: #9BB0A8;
   --faint: #849A92;
-  --accent: #6FC7B4;
-  --accent-hover: #8AD6C5;
-  --accent-soft: rgba(111, 199, 180, 0.13);
+  --accent: #68C8B4;
+  --accent-hover: #86D8C6;
+  --accent-soft: rgba(104, 200, 180, 0.13);
   --accent-ink: #0C211C;
+  --accent-2: #8B9BE8;
+  --accent-2-hover: #A3B0F0;
+  --accent-2-soft: rgba(139, 155, 232, 0.14);
+  --accent-2-ink: #10152E;
+  --accent-3: #D6A466;
+  --accent-3-soft: rgba(214, 164, 102, 0.14);
+  --accent-4: #D98BA0;
+  --accent-4-soft: rgba(217, 139, 160, 0.14);
+  --accent-5: #7FB6D4;
+  --accent-5-soft: rgba(127, 182, 212, 0.14);
+  --gradient-brand: linear-gradient(135deg, #2C8C92 0%, #4E63C8 100%);
+  --ambient-1: rgba(104, 200, 180, 0.09);
+  --ambient-2: rgba(139, 155, 232, 0.09);
+  --ambient-3: rgba(214, 164, 102, 0.06);
   --success: #7BC79F;
   --success-soft: rgba(123, 199, 159, 0.13);
   --warning: #D9B36B;
   --warning-soft: rgba(217, 179, 107, 0.13);
   --danger: #E4938C;
   --danger-soft: rgba(228, 147, 140, 0.13);
-  --info: #7FC4D2;
-  --info-soft: rgba(127, 196, 210, 0.13);
+  --info: #8BB4E0;
+  --info-soft: rgba(139, 180, 224, 0.13);
   --overlay: rgba(0, 0, 0, 0.58);
   --hover: rgba(239, 247, 243, 0.055);
   --pressed: rgba(239, 247, 243, 0.1);
+  --ring: color-mix(in srgb, var(--accent-2) 60%, transparent);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 18px 40px -24px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 30px 70px -34px rgba(0, 0, 0, 0.8);
 }
 
 @media (prefers-reduced-motion: reduce) {

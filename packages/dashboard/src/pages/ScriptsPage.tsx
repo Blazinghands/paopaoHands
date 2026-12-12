@@ -1,6 +1,8 @@
+import { listText, t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { CodeBlock, ConfirmDialog, Drawer } from "../components/Dialog"
+import { DetailTabs } from "../components/DetailTabs"
 import { ModeBadge, SearchField } from "../components/Fields"
 import type { LogSource } from "../components/LogDrawer"
 import { PromptDialog } from "../components/PromptDialog"
@@ -14,6 +16,7 @@ import type { FieldDescriptor, Notify, ScriptDescriptor, Task } from "../types"
 import { fieldsDefaults, scriptCredentials, scriptFields } from "../utils"
 
 type ModeFilter = "all" | "http" | "browser"
+type ScriptTab = "overview" | "fields" | "code"
 
 function fieldHint(field: FieldDescriptor): string {
   return field.help || field.placeholder || "—"
@@ -26,10 +29,10 @@ function FieldTable({ fields, empty, secret = false }: { fields: FieldDescriptor
       <table className="field-table">
         <thead>
           <tr>
-            <th scope="col">字段</th>
-            <th scope="col">名称</th>
-            <th scope="col">必填</th>
-            <th scope="col">说明</th>
+            <th scope="col">{t("字段")}</th>
+            <th scope="col">{t("名称")}</th>
+            <th scope="col">{t("必填")}</th>
+            <th scope="col">{t("说明")}</th>
           </tr>
         </thead>
         <tbody>
@@ -37,8 +40,8 @@ function FieldTable({ fields, empty, secret = false }: { fields: FieldDescriptor
             <tr key={field.key}>
               <td><code className="field-code">{field.key}</code></td>
               <td>{field.label || "—"}</td>
-              <td><span className={"field-required" + (field.required ? " is-required" : "")}>{field.required ? "必填" : "可选"}</span></td>
-              <td className="cell-muted">{secret ? (field.help || "加密保存，不会显示") : fieldHint(field)}</td>
+              <td><span className={"field-required" + (field.required ? " is-required" : "")}>{field.required ? t("必填") : t("可选")}</span></td>
+              <td className="cell-muted">{secret ? (field.help || t("加密保存，不会显示")) : fieldHint(field)}</td>
             </tr>
           ))}
         </tbody>
@@ -67,12 +70,15 @@ export function ScriptsPage({
   const [search, setSearch] = useState("")
   const [modeFilter, setModeFilter] = useState<ModeFilter>("all")
   const [detail, setDetail] = useState<ScriptDescriptor | null>(null)
+  const [detailTab, setDetailTab] = useState<ScriptTab>("overview")
   const [editing, setEditing] = useState<ScriptDescriptor | null>(null)
   const [copying, setCopying] = useState<ScriptDescriptor | null>(null)
   const [creating, setCreating] = useState(false)
   const [pending, setPending] = useState<ScriptDescriptor | null>(null)
   const [promptOpen, setPromptOpen] = useState(false)
   const [busyId, setBusyId] = useState("")
+
+  useEffect(() => { setDetailTab("overview") }, [detail?.id])
 
   useEffect(() => {
     let active = true
@@ -97,7 +103,7 @@ export function ScriptsPage({
     setBusyId(pending.id)
     try {
       await api.deleteScript(pending.id)
-      notify("脚本已删除")
+      notify(t("脚本已删除"))
       setPending(null)
       onRefresh()
     } catch (cause) {
@@ -112,14 +118,14 @@ export function ScriptsPage({
     const fields = scriptFields(script)
     const missing = fields.filter((field) => field.required && String(fieldsDefaults(fields)[field.key] ?? "").trim() === "")
     if (missing.length > 0) {
-      notify("该脚本有必填参数，请先在任务向导中填写")
+      notify(t("该脚本有必填参数，请先在任务向导中填写"))
       setDetail(null)
       onOpenWizard({ initialScriptId: script.id, initialStep: 2 })
       return
     }
     try {
       const result = await api.trialScript(script.id, { params: fieldsDefaults(fields) })
-      onOpenLog({ trial: result, title: script.name + " 试运行" })
+      onOpenLog({ trial: result, title: t("{name} 试运行", { name: script.name }) })
     } catch (cause) {
       notify(errorMessage(cause))
     }
@@ -141,22 +147,22 @@ export function ScriptsPage({
   return (
     <main className="page">
       <PageHeader
-        title="脚本库"
-        subtitle={scripts.length > 0 ? `${scripts.length} 个脚本 · 先按场景生成，再按需微调` : "先按场景生成脚本，不需要自己写代码"}
-        search={{ value: search, onChange: setSearch, placeholder: "搜索脚本或参数" }}
+        title={t("脚本库")}
+        subtitle={scripts.length > 0 ? t("{count} 个脚本 · 先按场景生成，再按需微调", { count: scripts.length }) : t("先按场景生成脚本，不需要自己写代码")}
+        search={{ value: search, onChange: setSearch, placeholder: t("搜索脚本或参数") }}
         actions={
           <>
-            <button className="btn btn-secondary" type="button" onClick={() => setCreating(true)}><PlusIcon />手写脚本</button>
-            <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />按场景生成脚本</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setCreating(true)}><PlusIcon />{t("手写脚本")}</button>
+            <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />{t("按场景生成脚本")}</button>
           </>
         }
       />
 
       <div className="filters">
-        <select className="select filter-select" aria-label="按模式筛选" value={modeFilter} onChange={(event) => setModeFilter(event.target.value as ModeFilter)}>
-          <option value="all">全部模式</option>
+        <select className="select filter-select" aria-label={t("按模式筛选")} value={modeFilter} onChange={(event) => setModeFilter(event.target.value as ModeFilter)}>
+          <option value="all">{t("全部模式")}</option>
           <option value="http">HTTP</option>
-          <option value="browser">浏览器</option>
+          <option value="browser">{t("浏览器")}</option>
         </select>
       </div>
 
@@ -164,8 +170,8 @@ export function ScriptsPage({
         <ErrorState text={error} onRetry={onRefresh} />
       ) : visible.length === 0 ? (
         <EmptyState
-          text={scripts.length === 0 ? "脚本库为空" : "没有匹配的脚本"}
-          actionLabel={scripts.length === 0 ? "获取生成提示词" : "清除筛选"}
+          text={scripts.length === 0 ? t("脚本库为空") : t("没有匹配的脚本")}
+          actionLabel={scripts.length === 0 ? t("获取生成提示词") : t("清除筛选")}
           onAction={() => (scripts.length === 0 ? setPromptOpen(true) : (setSearch(""), setModeFilter("all")))}
         />
       ) : (
@@ -178,15 +184,15 @@ export function ScriptsPage({
                 <div className="script-card-head">
                   <div className="script-card-title">
                     <button className="row-link script-name" type="button" onClick={() => setDetail(script)}>{script.name}</button>
-                    <p className="script-summary">{script.summary || "暂无描述"}</p>
+                    <p className="script-summary">{script.summary || t("暂无描述")}</p>
                     <div className="script-card-meta">
                       <ModeBadge mode={script.mode} />
-                      <span>{script.source ?? (script.builtin ? "内置" : "自定义")}</span>
+                      <span>{script.source ?? (script.builtin ? t("内置") : t("自定义"))}</span>
                       <span className="meta-sep">·</span>
-                      <span>{fields.length > 0 ? `${fields.length} 个运行参数` : "无需参数"}</span>
-                      {creds.length > 0 ? <><span className="meta-sep">·</span><span>需要 {creds.length} 项登录信息</span></> : null}
+                      <span>{fields.length > 0 ? t("{count} 个运行参数", { count: fields.length }) : t("无需参数")}</span>
+                      {creds.length > 0 ? <><span className="meta-sep">·</span><span>{t("需要 {count} 项登录信息", { count: creds.length })}</span></> : null}
                       <span className="meta-sep">·</span>
-                      <span>{usage(script)} 个任务在用</span>
+                      <span>{t("{count} 个任务在用", { count: usage(script) })}</span>
                     </div>
                   </div>
                   <div className="script-card-actions">
@@ -195,14 +201,13 @@ export function ScriptsPage({
                       type="button"
                       onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
                     >
-                      用此脚本
-                    </button>
-                    <button className="btn btn-secondary btn-sm" type="button" onClick={() => setDetail(script)}>详情</button>
+                      {t("用此脚本")}</button>
+                    <button className="btn btn-secondary btn-sm" type="button" onClick={() => setDetail(script)}>{t("详情")}</button>
                     <RowMenu
                       items={[
-                        { label: "编辑脚本", onClick: () => setEditing(script) },
-                        { label: "复制为新脚本", onClick: () => setCopying(script) },
-                        ...(script.builtin ? [] : [{ label: "删除脚本", onClick: () => setPending(script) }])
+                        { label: t("编辑脚本"), onClick: () => setEditing(script) },
+                        { label: t("复制为新脚本"), onClick: () => setCopying(script) },
+                        ...(script.builtin ? [] : [{ label: t("删除脚本"), onClick: () => setPending(script) }])
                       ]}
                     />
                   </div>
@@ -220,45 +225,86 @@ export function ScriptsPage({
 
       {detail ? (
         <Drawer title={detail.name} onClose={() => setDetail(null)} className="drawer--detail" wide>
-          <div className="meta meta--grid">
-            <div className="meta-row"><span className="meta-key">模式</span><span className="meta-value"><ModeBadge mode={detail.mode} /></span></div>
-            <div className="meta-row"><span className="meta-key">来源</span><span className="meta-value">{detail.source ?? (detail.builtin ? "内置" : "自定义")}</span></div>
-            <div className="meta-row"><span className="meta-key">使用次数</span><span className="meta-value tabular">{usage(detail)}</span></div>
-            <div className="meta-row meta-row--wide"><span className="meta-key">描述</span><span className="meta-value">{detail.description ?? detail.summary ?? "—"}</span></div>
-          </div>
-          <section className="form-section">
-            <h2 className="section-title">运行参数</h2>
-            <p className="section-note">新建任务时可以填写的字段；留空时使用脚本默认值。</p>
-            <FieldTable fields={scriptFields(detail)} empty="这个脚本没有可填写的参数。" />
-          </section>
-          <section className="form-section">
-            <h2 className="section-title">需要的登录信息</h2>
-            <p className="section-note">登录信息会加密保存，不会写进脚本或日志。</p>
-            <FieldTable fields={scriptCredentials(detail)} empty="这个脚本不需要登录信息。" secret />
-          </section>
-          <section className="form-section">
-            <h2 className="section-title">示例参数</h2>
-            <CodeBlock value={JSON.stringify(fieldsDefaults(scriptFields(detail)), null, 2)} />
-          </section>
-          <section className="form-section">
-            <h2 className="section-title">脚本源码</h2>
-            <p className="section-note">只读展示，修改脚本请用「编辑脚本」。</p>
-            <CodeBlock value={detail.code ?? "—"} />
-          </section>
+          <DetailTabs
+            tabs={[
+              { id: "overview", label: t("概览") },
+              { id: "fields", label: t("参数与凭证") },
+              { id: "code", label: t("脚本源码") }
+            ]}
+            value={detailTab}
+            onChange={setDetailTab}
+            label={t("脚本详情")}
+          />
+
+          {detailTab === "overview" ? (
+            <div className="detail-summary">
+              <p className="detail-summary-text">{detail.description ?? detail.summary ?? t("这个脚本还没有描述。")}</p>
+              <div className="detail-summary-grid">
+                <div className="detail-summary-cell">
+                  <span className="detail-summary-key">{t("模式")}</span>
+                  <span className="detail-summary-value"><ModeBadge mode={detail.mode} /></span>
+                </div>
+                <div className="detail-summary-cell">
+                  <span className="detail-summary-key">{t("来源")}</span>
+                  <span className="detail-summary-value">{detail.source ?? (detail.builtin ? t("内置") : t("自定义"))}</span>
+                </div>
+                <div className="detail-summary-cell">
+                  <span className="detail-summary-key">{t("运行参数")}</span>
+                  <span className="detail-summary-value tabular">{scriptFields(detail).length}</span>
+                </div>
+                <div className="detail-summary-cell">
+                  <span className="detail-summary-key">{t("登录字段")}</span>
+                  <span className="detail-summary-value tabular">{scriptCredentials(detail).length}</span>
+                </div>
+                <div className="detail-summary-cell">
+                  <span className="detail-summary-key">{t("使用次数")}</span>
+                  <span className="detail-summary-value tabular">{usage(detail)}</span>
+                </div>
+                <div className="detail-summary-cell">
+                  <span className="detail-summary-key">{t("脚本编号")}</span>
+                  <span className="detail-summary-value mono">{detail.id}</span>
+                </div>
+              </div>
+            </div>
+          ) : detailTab === "fields" ? (
+            <>
+              <section className="form-section">
+                <h2 className="section-title">{t("运行参数")}</h2>
+                <p className="section-note">{t("新建任务时可以填写的字段；留空时使用脚本默认值。")}</p>
+                <FieldTable fields={scriptFields(detail)} empty={t("这个脚本没有可填写的参数。")} />
+              </section>
+              <section className="form-section">
+                <h2 className="section-title">{t("需要的登录信息")}</h2>
+                <p className="section-note">{t("登录信息会加密保存，不会写进脚本或日志。")}</p>
+                <FieldTable fields={scriptCredentials(detail)} empty={t("这个脚本不需要登录信息。")} secret />
+              </section>
+              <section className="form-section">
+                <h2 className="section-title">{t("示例参数")}</h2>
+                <CodeBlock value={JSON.stringify(fieldsDefaults(scriptFields(detail)), null, 2)} />
+              </section>
+            </>
+          ) : (
+            <section className="form-section">
+              <h2 className="section-title">{t("脚本源码")}</h2>
+              <p className="section-note">{t("只读展示，修改脚本请用「编辑脚本」。")}</p>
+              <CodeBlock value={detail.code ?? "—"} />
+            </section>
+          )}
+
           <div className="drawer-sticky-actions">
-            <button className="btn btn-text" type="button" onClick={() => void trial(detail)}><PlayIcon />试运行</button>
-            <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); onOpenWizard({ initialScriptId: detail.id, initialStep: 2 }) }}>用此脚本新建任务</button>
+            <button className="btn btn-text" type="button" onClick={() => void trial(detail)}><PlayIcon />{t("试运行")}</button>
+            <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); onOpenWizard({ initialScriptId: detail.id, initialStep: 2 }) }}>{t("用此脚本新建任务")}</button>
           </div>
         </Drawer>
       ) : null}
 
       {pending ? (
         <ConfirmDialog
-          title="删除脚本"
+          title={t("删除脚本")}
           description={affected(pending).length > 0
-            ? "以下任务将受影响：" + affected(pending).map((task) => task.name).join("、") + "。删除后这些任务将无法运行，请确认继续。"
-            : "删除后无法恢复，请确认继续。"}
-          confirmLabel="删除"
+            ? t("以下任务将受影响：{tasks}。删除后这些任务将无法运行，请确认继续。", { tasks: listText(affected(pending).map((task) => task.name)) })
+            : t("删除后无法恢复，请确认继续。")}
+          confirmLabel={t("删除")}
           onConfirm={() => void remove()}
           onCancel={() => setPending(null)}
         />

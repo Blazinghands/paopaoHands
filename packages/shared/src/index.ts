@@ -6,6 +6,8 @@
 export type TaskMode = "http" | "browser"
 export type RunStatus = "success" | "already" | "failed"
 export type TaskStatus = "idle" | "running" | "success" | "failed"
+/** 周期任务按 cron 重复；一次性任务在 runAt 执行一次后自动停用。 */
+export type ScheduleType = "cron" | "once"
 
 export interface Task {
   id: string
@@ -13,6 +15,9 @@ export interface Task {
   scriptId: string
   mode: TaskMode
   cron: string
+  scheduleType?: ScheduleType
+  /** 一次性任务的执行时间（ISO 字符串）。 */
+  runAt?: string | null
   timezone: string
   enabled: boolean
   secretId: string | null
@@ -40,6 +45,8 @@ export interface CreateTaskInput {
   scriptId: string
   mode?: TaskMode
   cron: string
+  scheduleType?: ScheduleType
+  runAt?: string | null
   timezone?: string
   enabled?: boolean
   secretId?: string | null

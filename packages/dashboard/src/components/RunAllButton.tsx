@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useEffect, useRef, useState } from "react"
 import { ChevronDownIcon, PlayIcon, SpinnerIcon } from "../icons"
 import type { BatchFilter } from "../types"
@@ -27,9 +28,9 @@ export function RunAllButton({
   }, [open])
 
   const options: Array<{ value: BatchFilter; label: string }> = [
-    { value: "all", label: "全部任务" },
-    { value: "enabled", label: "已启用的任务" },
-    { value: "failed", label: "上次失败的任务" }
+    { value: "all", label: t("全部任务") },
+    { value: "enabled", label: t("已启用的任务") },
+    { value: "failed", label: t("上次失败的任务") }
   ]
 
   return (
@@ -43,8 +44,7 @@ export function RunAllButton({
         onClick={() => setOpen((current) => !current)}
       >
         {busy ? <SpinnerIcon /> : <PlayIcon />}
-        一键运行
-        <ChevronDownIcon className="caret" />
+        {t("一键运行")}<ChevronDownIcon className="caret" />
       </button>
       {open ? (
         <div className="menu menu--right" role="menu">

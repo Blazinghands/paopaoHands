@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { StatusLabel } from "../components/Fields"
@@ -10,16 +11,18 @@ import type { WizardRequest } from "../components/TaskWizard"
 import { PageHeader } from "../components/TopBar"
 import { PencilIcon, PlayIcon, PlusIcon, SpinnerIcon } from "../icons"
 import type { BatchFilter, Navigate, Notify, RunRecord, ScriptDescriptor, SecretMeta, Task } from "../types"
-import { describeCron, formatShortTime, plainResult } from "../utils"
+import { describeSchedule, formatShortTime, plainResult } from "../utils"
 
 type Filter = "all" | "enabled" | "disabled" | "failed"
 
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: "all", label: "全部" },
-  { value: "enabled", label: "正在使用" },
-  { value: "disabled", label: "已暂停" },
-  { value: "failed", label: "上次失败" }
-]
+function filters(): Array<{ value: Filter; label: string }> {
+  return [
+    { value: "all", label: t("全部") },
+    { value: "enabled", label: t("正在使用") },
+    { value: "disabled", label: t("已暂停") },
+    { value: "failed", label: t("上次失败") }
+  ]
+}
 
 export function TasksPage({
   version,
@@ -79,7 +82,7 @@ export function TasksPage({
     try {
       const result = await api.runTask(task.id)
       if (result.runId) onOpenLog({ runId: result.runId, title: task.name })
-      else notify("已加入运行队列")
+      else notify(t("已加入运行队列"))
       onRefresh()
     } catch (cause) {
       notify(errorMessage(cause))
@@ -92,7 +95,7 @@ export function TasksPage({
     setBusyId(task.id)
     try {
       await api.toggleTask(task.id)
-      notify(task.enabled ? "已暂停" : "已启用")
+      notify(task.enabled ? t("已暂停") : t("已启用"))
       onRefresh()
     } catch (cause) {
       notify(errorMessage(cause))
@@ -104,10 +107,12 @@ export function TasksPage({
   const duplicate = async (task: Task) => {
     try {
       await api.createTask({
-        name: task.name + " 副本",
+        name: t("{name} 副本", { name: task.name }),
         scriptId: task.scriptId,
         mode: task.mode,
         cron: task.cron,
+        scheduleType: task.scheduleType ?? "cron",
+        runAt: task.runAt ?? null,
         timezone: task.timezone,
         enabled: false,
         secretId: task.secretId,
@@ -119,7 +124,7 @@ export function TasksPage({
         retryDelayMs: task.retryDelayMs,
         notify: task.notify
       })
-      notify("已复制为新任务（暂停状态）")
+      notify(t("已复制为新任务（暂停状态）"))
       onRefresh()
     } catch (cause) {
       notify(errorMessage(cause))
@@ -129,7 +134,7 @@ export function TasksPage({
   const remove = async (task: Task) => {
     try {
       await api.deleteTask(task.id)
-      notify("已删除任务")
+      notify(t("已删除任务"))
       onRefresh()
     } catch (cause) {
       notify(errorMessage(cause))
@@ -154,19 +159,19 @@ export function TasksPage({
   return (
     <main className="page">
       <PageHeader
-        title="自动任务"
-        subtitle={tasks.length > 0 ? `${tasks.length} 个任务 · ${enabledCount} 个已启用` : "按计划自动运行的任务"}
-        search={{ value: search, onChange: setSearch, placeholder: "搜索任务、脚本或登录信息" }}
+        title={t("自动任务")}
+        subtitle={tasks.length > 0 ? t("{total} 个任务 · {enabled} 个已启用", { total: tasks.length, enabled: enabledCount }) : t("按计划自动运行的任务")}
+        search={{ value: search, onChange: setSearch, placeholder: t("搜索任务、脚本或登录信息") }}
         actions={
           <>
             <RunAllButton onRun={onBatch} busy={batchBusy} />
-            <button className="btn btn-primary" type="button" onClick={() => onOpenWizard({})}><PlusIcon />新建任务</button>
+            <button className="btn btn-primary" type="button" onClick={() => onOpenWizard({})}><PlusIcon />{t("新建任务")}</button>
           </>
         }
       />
 
-      <div className="filter-tabs" role="group" aria-label="按状态筛选">
-        {FILTERS.map((item) => (
+      <div className="filter-tabs" role="group" aria-label={t("按状态筛选")}>
+        {filters().map((item) => (
           <button className="filter-tab" type="button" key={item.value} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
             {item.label}
           </button>
@@ -177,8 +182,8 @@ export function TasksPage({
         <ErrorState text={error} onRetry={onRefresh} />
       ) : visible.length === 0 ? (
         <EmptyState
-          text={tasks.length === 0 ? "还没有任务，先用一个脚本创建任务" : "没有匹配的任务"}
-          actionLabel={tasks.length === 0 ? "新建任务" : "清除筛选"}
+          text={tasks.length === 0 ? t("还没有任务，先用一个脚本创建任务") : t("没有匹配的任务")}
+          actionLabel={tasks.length === 0 ? t("新建任务") : t("清除筛选")}
           onAction={() => (tasks.length === 0 ? onOpenWizard({}) : (setSearch(""), setFilter("all")))}
         />
       ) : (
@@ -186,10 +191,10 @@ export function TasksPage({
           <table className="data-table data-table--tasks">
             <thead>
               <tr>
-                <th scope="col">任务</th>
-                <th scope="col">上次结果</th>
-                <th scope="col">运行计划</th>
-                <th scope="col">操作</th>
+                <th scope="col">{t("任务")}</th>
+                <th scope="col">{t("上次结果")}</th>
+                <th scope="col">{t("运行计划")}</th>
+                <th scope="col">{t("操作")}</th>
               </tr>
             </thead>
             <tbody>
@@ -197,7 +202,7 @@ export function TasksPage({
                 const previous = lastRun(task.id)
                 const resultText = previous || task.lastMessage
                   ? plainResult(previous?.message ?? task.lastMessage)
-                  : "还没有运行过"
+                  : t("还没有运行过")
                 const failed = (previous?.status ?? task.status) === "failed"
                 return (
                   <tr key={task.id}>
@@ -205,7 +210,7 @@ export function TasksPage({
                       <button className="row-link" type="button" onClick={() => setDetailId(task.id)}>{task.name}</button>
                       <span className="cell-sub">
                         <span className={"mini-dot" + (task.enabled ? " is-on" : "")} aria-hidden="true" />
-                        {task.enabled ? "使用中" : "已暂停"} · {scriptName(task.scriptId)}
+                        {task.enabled ? t("使用中") : t("已暂停")} · {scriptName(task.scriptId)}
                       </span>
                     </td>
                     <td>
@@ -215,8 +220,8 @@ export function TasksPage({
                       </div>
                     </td>
                     <td className="cell-schedule">
-                      <span className="cell-main">{describeCron(task.cron)}</span>
-                      <span className="cell-sub">下次 {formatShortTime(task.nextRunAt)}</span>
+                      <span className="cell-main">{describeSchedule(task)}</span>
+                      <span className="cell-sub">{t("下次 {time}", { time: formatShortTime(task.nextRunAt) })}</span>
                     </td>
                     <td>
                       <div className="cell-actions">
@@ -226,25 +231,25 @@ export function TasksPage({
                           disabled={busyId === task.id}
                           onClick={() => void run(task)}
                         >
-                          {busyId === task.id ? <><SpinnerIcon />排队中</> : <><PlayIcon />运行</>}
+                          {busyId === task.id ? <><SpinnerIcon />{t("排队中")}</> : <><PlayIcon />{t("运行")}</>}
                         </button>
-                        <button className="btn btn-sm btn-secondary" type="button" onClick={() => setDetailId(task.id)}>详情</button>
+                        <button className="btn btn-sm btn-secondary" type="button" onClick={() => setDetailId(task.id)}>{t("详情")}</button>
                         <button
                           className="btn btn-icon row-action"
                           type="button"
-                          aria-label="编辑"
-                          title="编辑"
+                          aria-label={t("编辑")}
+                          title={t("编辑")}
                           onClick={() => onOpenWizard({ id: task.id, initialStep: 2 })}
                         >
                           <PencilIcon />
                         </button>
                         <RowMenu
                           items={[
-                            { label: "编辑任务", onClick: () => onOpenWizard({ id: task.id, initialStep: 2 }) },
-                            { label: "复制任务", onClick: () => void duplicate(task) },
-                            { label: task.enabled ? "暂停任务" : "启用任务", onClick: () => void toggle(task) },
-                            { label: "查看运行记录", onClick: () => navigate({ name: "runs", taskId: task.id }) },
-                            { label: "删除任务", onClick: () => void remove(task) }
+                            { label: t("编辑任务"), onClick: () => onOpenWizard({ id: task.id, initialStep: 2 }) },
+                            { label: t("复制任务"), onClick: () => void duplicate(task) },
+                            { label: task.enabled ? t("暂停任务") : t("启用任务"), onClick: () => void toggle(task) },
+                            { label: t("查看运行记录"), onClick: () => navigate({ name: "runs", taskId: task.id }) },
+                            { label: t("删除任务"), onClick: () => void remove(task) }
                           ]}
                         />
                       </div>
