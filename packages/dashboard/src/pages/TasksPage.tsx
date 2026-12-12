@@ -1,6 +1,7 @@
 import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
+import { ConfirmDialog } from "../components/Dialog"
 import { StatusLabel } from "../components/Fields"
 import type { LogSource } from "../components/LogDrawer"
 import { RowMenu } from "../components/RowMenu"
@@ -53,6 +54,7 @@ export function TasksPage({
   const [detailId, setDetailId] = useState("")
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
+  const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
 
   useEffect(() => {
     let active = true
@@ -132,6 +134,7 @@ export function TasksPage({
   }
 
   const remove = async (task: Task) => {
+    setPendingDelete(null)
     try {
       await api.deleteTask(task.id)
       notify(t("已删除任务"))
@@ -249,7 +252,7 @@ export function TasksPage({
                             { label: t("复制任务"), onClick: () => void duplicate(task) },
                             { label: task.enabled ? t("暂停任务") : t("启用任务"), onClick: () => void toggle(task) },
                             { label: t("查看运行记录"), onClick: () => navigate({ name: "runs", taskId: task.id }) },
-                            { label: t("删除任务"), onClick: () => void remove(task) }
+                            { label: t("删除任务"), onClick: () => setPendingDelete(task) }
                           ]}
                         />
                       </div>
@@ -279,6 +282,16 @@ export function TasksPage({
           />
         )
       })()}
+
+      {pendingDelete ? (
+        <ConfirmDialog
+          title={t("删除任务")}
+          description={t("删除「{name}」后无法恢复，已有的运行记录会保留。", { name: pendingDelete.name })}
+          confirmLabel={t("删除")}
+          onConfirm={() => void remove(pendingDelete)}
+          onCancel={() => setPendingDelete(null)}
+        />
+      ) : null}
     </main>
   )
 }
