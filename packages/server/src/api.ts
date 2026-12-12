@@ -77,6 +77,23 @@ function readSettings(store: Store): Settings {
   }
 }
 
+const HIDDEN_SCRIPTS_KEY = "hiddenBuiltinScripts"
+
+function hiddenScriptIds(store: Store): Set<string> {
+  const raw = store.getState(HIDDEN_SCRIPTS_KEY)
+  if (!raw) return new Set()
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function saveHiddenScriptIds(store: Store, ids: Set<string>): void {
+  store.setState(HIDDEN_SCRIPTS_KEY, JSON.stringify([...ids]))
+}
+
 function settingsPatch(body: Record<string, unknown>): SettingsPatch {
   const patch: SettingsPatch = {}
   if (body.notifyPolicy !== undefined) {
@@ -253,7 +270,21 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     queued: runner.pendingCount
   }))
 
-  app.get(API.scripts, async () => registry.list())
+  app.get(API.scripts, async () => {
+    const hidden = hiddenScriptIds(store)
+    return registry.list().filter((script) => !hidden.has(script.id))
+  })
+
+  app.get(API.scriptsHidden, async () => {
+    const hidden = hiddenScriptIds(store)
+    return registry.list().filter((script) => hidden.has(script.id))
+  })
+
+  app.post(API.scriptsRestore, async () => {
+    const hidden = hiddenScriptIds(store)
+    saveHiddenScriptIds(store, new Set())
+    return { restored: hidden.size }
+  })
 
   app.post(API.scripts, async (request, reply) => {
     try {
@@ -306,7 +337,13 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     try {
       const id = (request.params as { id: string }).id
       if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id)) return fail(reply, 400, "无效的脚本 id")
-      if (registry.isBuiltin(id)) return fail(reply, 400, `内置脚本不可删除：${id}`)
+      if (registry.isBuiltin(id)) {
+        if (!registry.has(id)) return fail(reply, 404, "脚本不存在")
+        const hidden = hiddenScriptIds(store)
+        hidden.add(id)
+        saveHiddenScriptIds(store, hidden)
+        return reply.code(204).send()
+      }
       const scriptsDir = resolve(config.dataDir, "scripts")
       let removed = false
       for (const name of [`${id}.mjs`, `${id}.js`]) {

@@ -48,6 +48,8 @@ function withBase(path: string): string {
 const API = {
   health: "/api/health",
   scripts: "/api/scripts",
+  scriptsHidden: "/api/scripts/hidden",
+  scriptsRestore: "/api/scripts/restore-hidden",
   script: (id: string) => "/api/scripts/" + encodeURIComponent(id),
   trial: (id: string) => "/api/scripts/" + encodeURIComponent(id) + "/trial",
   aiGenerate: "/api/ai/generate",
@@ -417,6 +419,12 @@ export const api = {
       .then(normalizeTrial),
 
   deleteScript: (id: string) => request<void>(API.script(id), { method: "DELETE" }),
+
+  hiddenScripts: () => request<unknown>(API.scriptsHidden).then((raw) => normalizeArray(raw, normalizeScript)),
+
+  restoreHiddenScripts: () =>
+    request<{ restored?: number }>(API.scriptsRestore, { method: "POST", body: jsonBody({}) })
+      .then((result) => result.restored ?? 0),
 
   generateScript: (description: string, mode?: "http" | "browser") =>
     request<unknown>(API.aiGenerate, {
