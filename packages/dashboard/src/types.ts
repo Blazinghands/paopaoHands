@@ -15,6 +15,7 @@ export type ThemePreference = "system" | "light" | "dark"
 export type TaskMode = "http" | "browser"
 export type RunStatus = "success" | "already" | "failed"
 export type TaskStatus = "idle" | "running" | "success" | "failed"
+export type ScheduleType = "cron" | "once"
 export type FieldType = "text" | "password" | "number" | "boolean" | "select"
 export type NotifyPolicy = "always" | "failure"
 export type BatchFilter = "all" | "enabled" | "failed"
@@ -25,6 +26,8 @@ export interface Task {
   scriptId: string
   mode: TaskMode
   cron: string
+  scheduleType?: ScheduleType
+  runAt?: string | null
   timezone: string
   enabled: boolean
   secretId: string | null
@@ -50,6 +53,8 @@ export interface CreateTaskInput {
   scriptId: string
   mode?: TaskMode
   cron: string
+  scheduleType?: ScheduleType
+  runAt?: string | null
   timezone?: string
   enabled?: boolean
   secretId?: string | null

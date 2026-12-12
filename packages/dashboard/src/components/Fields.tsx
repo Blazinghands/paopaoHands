@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import type { ReactNode } from "react"
 import type { FieldDescriptor, TaskMode } from "../types"
 import { asString } from "../utils"
@@ -94,14 +95,14 @@ export function DescriptorField({
       {isSecret && secretOptions && secretOptions.length > 0 && onSecretChange ? (
         <select
           className="select"
-          aria-label={"从登录信息填充 " + field.label}
+          aria-label={t("从登录信息填充 {label}", { label: field.label })}
           defaultValue=""
           onChange={(event) => {
             if (event.target.value) onSecretChange(event.target.value)
             event.target.value = ""
           }}
         >
-          <option value="">从登录信息填充…</option>
+          <option value="">{t("从登录信息填充…")}</option>
           {secretOptions.map((secret) => (
             <option key={secret.id} value={secret.id}>{secret.name}</option>
           ))}
@@ -111,13 +112,15 @@ export function DescriptorField({
   )
 }
 
-const STATUS_LABEL: Record<StatusKind, string> = {
-  idle: "未开始",
-  running: "运行中",
-  queued: "排队中",
-  success: "成功",
-  failed: "失败",
-  already: "已签到"
+function statusLabel(status: StatusKind): string {
+  return {
+    idle: t("未开始"),
+    running: t("运行中"),
+    queued: t("排队中"),
+    success: t("成功"),
+    failed: t("失败"),
+    already: t("已签到")
+  }[status]
 }
 
 export function StatusLabel({
@@ -143,13 +146,13 @@ export function StatusLabel({
   return (
     <span className={"status " + tone + (emphasis ? " is-emphasis" : "")}>
       {icon}
-      <span>{STATUS_LABEL[status]}</span>
+      <span>{statusLabel(status)}</span>
     </span>
   )
 }
 
 export function ModeBadge({ mode }: { mode: TaskMode }) {
-  return <span className="mode-text">{mode === "browser" ? "浏览器" : "HTTP"}</span>
+  return <span className="mode-text">{mode === "browser" ? t("浏览器") : "HTTP"}</span>
 }
 
 export function SearchField({

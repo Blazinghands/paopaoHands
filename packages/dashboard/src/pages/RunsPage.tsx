@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { StatusLabel } from "../components/Fields"
@@ -70,7 +71,7 @@ export function RunsPage({
     try {
       const result = await api.runTask(run.taskId)
       if (result.runId) onOpenLog({ runId: result.runId, title: run.taskName })
-      else notify("已加入运行队列")
+      else notify(t("已加入运行队列"))
       onRefresh()
     } catch (cause) {
       notify(errorMessage(cause))
@@ -89,43 +90,42 @@ export function RunsPage({
   return (
     <main className="page">
       <PageHeader
-        title="执行记录"
-        subtitle={visible.length > 0 ? `共 ${visible.length} 条记录 · 点任意一行查看完整过程` : "每一次运行的结果与证据"}
+        title={t("执行记录")}
+        subtitle={visible.length > 0 ? t("共 {count} 条记录 · 点任意一行查看完整过程", { count: visible.length }) : t("每一次运行的结果与证据")}
         actions={
           <button className="btn btn-secondary" type="button" disabled={batchBusy} onClick={() => onBatch("failed")}>
-            <RefreshIcon />重跑失败的
-          </button>
+            <RefreshIcon />{t("重跑失败的")}</button>
         }
       />
 
       {batch ? (
         <div className="batch-summary" role="status">
-          <span>这次运行了 {batch.ids.length} 个任务：</span>
+          <span>{t("这次运行了 {count} 个任务：", { count: batch.ids.length })}</span>
           {batchRuns.length === 0 ? (
-            <span className="cell-muted">已排队，还在等结果…</span>
+            <span className="cell-muted">{t("已排队，还在等结果…")}</span>
           ) : (
             <span className="summary-pills">
-              <span className="summary-pill"><CheckIcon />成功 {summary.success}</span>
-              <span className="summary-pill"><MinusIcon />已签到 {summary.already}</span>
-              <span className="summary-pill"><CrossIcon />失败 {summary.failed}</span>
+              <span className="summary-pill"><CheckIcon />{t("成功 {count}", { count: summary.success })}</span>
+              <span className="summary-pill"><MinusIcon />{t("已签到 {count}", { count: summary.already })}</span>
+              <span className="summary-pill"><CrossIcon />{t("失败 {count}", { count: summary.failed })}</span>
             </span>
           )}
         </div>
       ) : null}
 
       <div className="filters">
-        <select className="select filter-select" aria-label="按任务筛选" value={taskFilter} onChange={(event) => setTaskFilter(event.target.value)}>
-          <option value="">全部任务</option>
+        <select className="select filter-select" aria-label={t("按任务筛选")} value={taskFilter} onChange={(event) => setTaskFilter(event.target.value)}>
+          <option value="">{t("全部任务")}</option>
           {tasks.map((task) => <option key={task.id} value={task.id}>{task.name}</option>)}
         </select>
-        <select className="select filter-select" aria-label="按状态筛选" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
-          <option value="all">全部状态</option>
-          <option value="success">成功</option>
-          <option value="already">已签到</option>
-          <option value="failed">失败</option>
+        <select className="select filter-select" aria-label={t("按状态筛选")} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
+          <option value="all">{t("全部状态")}</option>
+          <option value="success">{t("成功")}</option>
+          <option value="already">{t("已签到")}</option>
+          <option value="failed">{t("失败")}</option>
         </select>
         {taskFilter || statusFilter !== "all" ? (
-          <button className="btn btn-text" type="button" onClick={clear}>清除筛选</button>
+          <button className="btn btn-text" type="button" onClick={clear}>{t("清除筛选")}</button>
         ) : null}
       </div>
 
@@ -133,8 +133,8 @@ export function RunsPage({
         <ErrorState text={error} onRetry={onRefresh} />
       ) : visible.length === 0 ? (
         <EmptyState
-          text={runs.length === 0 ? "还没有执行记录" : "没有匹配的记录"}
-          actionLabel={runs.length === 0 ? "查看任务" : "清除筛选"}
+          text={runs.length === 0 ? t("还没有执行记录") : t("没有匹配的记录")}
+          actionLabel={runs.length === 0 ? t("查看任务") : t("清除筛选")}
           onAction={() => (runs.length === 0 ? navigate({ name: "tasks" }) : clear())}
         />
       ) : (
@@ -142,10 +142,10 @@ export function RunsPage({
           <table className="data-table data-table--runs">
             <thead>
               <tr>
-                <th scope="col">任务</th>
-                <th scope="col">结果</th>
-                <th scope="col">时间</th>
-                <th scope="col">操作</th>
+                <th scope="col">{t("任务")}</th>
+                <th scope="col">{t("结果")}</th>
+                <th scope="col">{t("时间")}</th>
+                <th scope="col">{t("操作")}</th>
               </tr>
             </thead>
             <tbody>
@@ -155,7 +155,7 @@ export function RunsPage({
                   <tr key={run.id} className="row-click" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>
                     <td className="cell-name">
                       <span className="cell-main">{run.taskName}</span>
-                      {run.targetValue ? <span className="cell-sub">期望 {plainGoalValue(run.targetValue)}</span> : null}
+                      {run.targetValue ? <span className="cell-sub">{t("期望 {value}", { value: plainGoalValue(run.targetValue) })}</span> : null}
                     </td>
                     <td>
                       <div className="result-cell">
@@ -168,12 +168,12 @@ export function RunsPage({
                     </td>
                     <td className="cell-time">
                       <span className="cell-main tabular">{formatTime(run.startedAt)}</span>
-                      <span className="cell-sub">{durationValue(run.durationMs)}<span className="unit">{durationUnit(run.durationMs)}</span> · 查看详情</span>
+                      <span className="cell-sub">{durationValue(run.durationMs)}<span className="unit">{durationUnit(run.durationMs)}</span> {t("· 查看详情")}</span>
                     </td>
                     <td onClick={(event) => event.stopPropagation()}>
                       <div className="cell-actions">
-                        <button className="btn btn-text" type="button" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>查看结果</button>
-                        <button className="btn btn-text" type="button" onClick={() => void rerun(run)}><PlayIcon />重跑</button>
+                        <button className="btn btn-text" type="button" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>{t("查看结果")}</button>
+                        <button className="btn btn-text" type="button" onClick={() => void rerun(run)}><PlayIcon />{t("重跑")}</button>
                       </div>
                     </td>
                   </tr>

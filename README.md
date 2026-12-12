@@ -4,6 +4,16 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/blazinghands/paopaohands)](https://m8ven.ai/mcp/blazinghands/paopaohands?s=readme)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-147A69?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522.5-4E63C8?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Docker](https://img.shields.io/badge/docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](deploy/)
+[![MCP](https://img.shields.io/badge/MCP-22_tools-B87B32?style=flat-square)](packages/mcp/README.md)
+[![dsh plugin](https://img.shields.io/badge/DeepSeek_Harness-plugin-4D6BFE?style=flat-square)](packages/dsh-plugin/README.md)
+[![GitHub stars](https://img.shields.io/github/stars/Blazinghands/paopaoHands?style=flat-square&color=147A69)](https://github.com/Blazinghands/paopaoHands/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/Blazinghands/paopaoHands?style=flat-square&color=4E63C8)](https://github.com/Blazinghands/paopaoHands/commits/main)
+[![Issues](https://img.shields.io/github/issues/Blazinghands/paopaoHands?style=flat-square&color=B87B32)](https://github.com/Blazinghands/paopaoHands/issues)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-B87B32?style=flat-square)](https://github.com/Blazinghands/paopaoHands/pulls)
+
 PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按计划或手动执行 HTTP / 浏览器脚本，记录每次运行的目标、实际结果和证据，并提供 Web 面板、MCP Server 和 OpenCode 插件三种入口。
 
 - **数据在自己的服务器上**：任务、运行记录和登录信息只存在本地 SQLite，不经过第三方服务。
@@ -12,12 +22,13 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 
 ## 功能
 
-- 任务：定时 / 手动运行、启停、复制、批量运行、失败重试、通知策略
+- 任务：定时 / 一次性 / 手动运行、启停、复制、批量运行、失败重试、通知策略
 - 脚本：内置 HTTP / 浏览器脚本，自定义 ESM 脚本，试运行，源码查看
 - 登录信息：AES-256-GCM 加密保存，日志和 MCP 均不返回值
 - 记录：每次运行的状态、耗时、实际结果、证据和日志
 - 统计：完成率、每日趋势、各脚本表现，按配置时区归日
-- 入口：Web 面板、MCP Server（Stdio）、OpenCode 插件
+- 界面：中文 / English 切换、浅色 / 深色主题、滚筒式运行计划、按场景生成脚本
+- 入口：Web 面板、MCP Server（Stdio）、OpenCode 插件、DeepSeek Harness 插件
 
 ## 组成
 
@@ -27,10 +38,11 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 | `packages/dashboard` | Web 面板：React 19 + Vite 7，构建到 `packages/server/dist/public` |
 | `packages/mcp` | MCP Server：22 个工具，Stdio 传输，供 Agent 管理任务与脚本 |
 | `packages/plugin` | OpenCode 插件：对话式工具与命令 |
+| `packages/dsh-plugin` | DeepSeek Harness 插件：把任务、脚本、记录与统计注册为原生工具 |
 | `packages/shared` | 共享类型与 API 路径常量 |
 
 ```
-浏览器 / MCP 客户端 / OpenCode
+浏览器 / MCP 客户端 / OpenCode / DeepSeek Harness
               │
               ▼
        Fastify API（Bearer Token）
@@ -52,6 +64,10 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 | 新建任务 | 执行统计 |
 |---|---|
 | ![新建任务](docs/screenshots/task-wizard-2026-12.png) | ![执行统计](docs/screenshots/execution-stats-2026-12.png) |
+
+| 滚筒式运行计划 | 登录信息 |
+|---|---|
+| ![运行计划](docs/screenshots/task-schedule-2026-12.png) | ![登录信息](docs/screenshots/credentials-2026-12.png) |
 
 ## 环境要求
 
@@ -188,11 +204,12 @@ location /paopao/ {
 3. **执行记录**：按任务 / 结果筛选，打开详情查看实际结果、预期目标、达成情况和关键过程。
 4. **脚本库**：按场景生成、手写脚本、试运行、查看源码。
 5. **登录信息**：集中管理 Cookie、账号密码、令牌；字段值默认遮挡。
-6. **设置**：浅色 / 深色 / 跟随系统主题，面板地址与令牌状态。
+6. **设置**：中文 / English 切换，浅色 / 深色 / 跟随系统主题，面板地址与令牌状态。
 
 ### 定时与重试
 
-- 定时用「每天 / 每周 / 每月 / 按小时 / 按分钟 / 自定义」选择，不需要手写 cron；高级用户仍可输入原始表达式。
+- 运行计划用滚筒选择：一次、每天、每周、每月、按小时、按分钟或自定义，不需要手写 cron；高级用户仍可输入原始表达式。
+- 「一次」按指定日期和时间执行，完成后任务自动停用，不会重复触发。
 - 重试次数可选 0/1/2/3/5 次，间隔可选 30 秒到 10 分钟；失败信息会写明「共尝试 N 次」。
 - 通知策略：每次运行后通知，或仅失败时通知。
 
@@ -281,6 +298,32 @@ claude mcp add paopao-hands \
 npm run build -w paopao-hands-mcp
 node packages/mcp/dist/index.js
 ```
+
+## 使用 DeepSeek Harness 插件
+
+`packages/dsh-plugin` 把同一套能力注册为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）的原生工具，共 14 个：状态、任务增删改查与启停、脚本与试运行、登录信息、运行记录、统计和使用引导。
+
+```bash
+npm run build -w paopao-hands-dsh-plugin
+```
+
+新建 `paopao.cordis.yml`，把插件插入 dsh：
+
+```yaml
+- insert:
+    - id: paopao-hands
+      name: '/absolute/path/to/paopaoHands/packages/dsh-plugin/dist/index.js'
+      config:
+        serverUrl: 'https://paopao666.art/paopao'
+        token: '你的令牌'
+        timeoutMs: 20000
+```
+
+```bash
+npx @deepseek-ai/dsh web --patch ./paopao.cordis.yml
+```
+
+插件只返回登录信息的字段名，不返回值；详细参数、工具表和示例见 [packages/dsh-plugin/README.md](packages/dsh-plugin/README.md)。DeepSeek Harness 仍处于 developer preview，插件 API 可能随版本变化。
 
 ## MCP 工具
 
@@ -445,11 +488,13 @@ Authorization: Bearer <OAC_AUTH_TOKEN>
 | GET | `/api/events` | SSE 实时事件（支持 `?token=`） |
 | GET/PATCH | `/api/settings` | 面板设置 |
 
+创建或修改任务时：周期任务传 `cron`；一次性任务传 `scheduleType: "once"` 和 `runAt`（ISO 时间），执行后任务自动停用。
+
 ## 开发
 
 ```bash
 npm install
-npm run build        # shared → dashboard → server → plugin → mcp
+npm run build        # shared → dashboard → server → plugin → mcp → dsh
 npm run typecheck    # 逐包 tsc --noEmit
 npm run dev:server   # 引擎（tsx watch，端口 8787）
 npm run dev:dashboard # 面板（Vite，端口 5173）
@@ -458,6 +503,7 @@ npm run dev:dashboard # 面板（Vite，端口 5173）
 - 面板开发服务器把 `/paopao/api` 代理到 `http://127.0.0.1:8787`。
 - 构建产物写入 `packages/server/dist/public`，由引擎静态托管。
 - `npm run build -w paopao-hands-mcp` 单独构建 MCP。
+- `npm run build:dsh` 单独构建 DeepSeek Harness 插件。
 
 ## 部署更新与备份
 
@@ -502,6 +548,7 @@ packages/
   server/      引擎、调度、执行、REST API、SQLite
   dashboard/   Web 面板
   plugin/      OpenCode 插件
+  dsh-plugin/  DeepSeek Harness 插件
   mcp/         MCP Server
 deploy/
   Dockerfile

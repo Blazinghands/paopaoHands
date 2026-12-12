@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { useState } from "react"
 import { api, errorMessage } from "../api"
 import { CodeEditor, Modal } from "./Dialog"
@@ -48,7 +49,7 @@ export function NewScriptDialog({
   notify: Notify
 }) {
   const initial = script ?? source
-  const [name, setName] = useState(script?.name ?? (source ? source.name + " 副本" : ""))
+  const [name, setName] = useState(script?.name ?? (source ? t("{name} 副本", { name: source.name }) : ""))
   const [mode, setMode] = useState<TaskMode>(initial?.mode ?? "http")
   const [description, setDescription] = useState(script?.description ?? source?.description ?? script?.summary ?? source?.summary ?? "")
   const [code, setCode] = useState(script?.code ?? source?.code ?? "")
@@ -63,11 +64,11 @@ export function NewScriptDialog({
 
   const save = async () => {
     if (!name.trim()) {
-      setError("请填写脚本名称")
+      setError(t("请填写脚本名称"))
       return
     }
     if (!code.trim()) {
-      setError("脚本代码不能为空")
+      setError(t("脚本代码不能为空"))
       return
     }
     setBusy(true)
@@ -84,7 +85,7 @@ export function NewScriptDialog({
       }
       if (script) await api.updateScript(script.id, input)
       else await api.createScript(input)
-      notify(script ? "脚本已更新" : "脚本已保存")
+      notify(script ? t("脚本已更新") : t("脚本已保存"))
       onSaved()
       onClose()
     } catch (cause) {
@@ -98,61 +99,61 @@ export function NewScriptDialog({
     <div className="descriptor-rows">
       {rows.map((row, index) => (
         <div className="descriptor-row" key={index}>
-          <input className="input" aria-label={label + "键"} placeholder="key" value={row.key} onChange={(event) => updateRow(setter, rows, index, { key: event.target.value })} />
-          <input className="input" aria-label={label + "名称"} placeholder="显示名称" value={row.label} onChange={(event) => updateRow(setter, rows, index, { label: event.target.value })} />
-          <select className="select" aria-label={label + "类型"} value={row.type} onChange={(event) => updateRow(setter, rows, index, { type: event.target.value as FieldDescriptor["type"] })}>
-            <option value="text">文本</option>
-            <option value="password">密码</option>
-            <option value="number">数字</option>
-            <option value="boolean">布尔</option>
-            <option value="select">选择</option>
+          <input className="input" aria-label={t("{label}键", { label })} placeholder="key" value={row.key} onChange={(event) => updateRow(setter, rows, index, { key: event.target.value })} />
+          <input className="input" aria-label={t("{label}名称", { label })} placeholder={t("显示名称")} value={row.label} onChange={(event) => updateRow(setter, rows, index, { label: event.target.value })} />
+          <select className="select" aria-label={t("{label}类型", { label })} value={row.type} onChange={(event) => updateRow(setter, rows, index, { type: event.target.value as FieldDescriptor["type"] })}>
+            <option value="text">{t("文本")}</option>
+            <option value="password">{t("密码")}</option>
+            <option value="number">{t("数字")}</option>
+            <option value="boolean">{t("布尔")}</option>
+            <option value="select">{t("选择")}</option>
           </select>
           <label className="check-field">
             <input type="checkbox" checked={row.required} onChange={(event) => updateRow(setter, rows, index, { required: event.target.checked })} />
-            <span>必填</span>
+            <span>{t("必填")}</span>
           </label>
-          <button className="btn btn-icon" type="button" aria-label="移除" onClick={() => setter(rows.filter((_, i) => i !== index))}><CloseIcon /></button>
+          <button className="btn btn-icon" type="button" aria-label={t("移除")} onClick={() => setter(rows.filter((_, i) => i !== index))}><CloseIcon /></button>
         </div>
       ))}
-      <button className="btn btn-text" type="button" onClick={() => setter([...rows, { key: "", label: "", type: "text", required: false }])}><PlusIcon />添加{label}</button>
+      <button className="btn btn-text" type="button" onClick={() => setter([...rows, { key: "", label: "", type: "text", required: false }])}><PlusIcon />{t("添加 {label}", { label })}</button>
     </div>
   )
 
   return (
-    <Modal title={script ? "编辑脚本" : source ? "复制为新脚本" : "新建脚本"} onClose={onClose} wide>
+    <Modal title={script ? t("编辑脚本") : source ? t("复制为新脚本") : t("新建脚本")} onClose={onClose} wide>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-grid">
-        <Field label="名称" required>
+        <Field label={t("名称")} required>
           <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <Field label="脚本 ID" help={script ? "已有脚本 ID 不可修改。" : "由名称自动生成，无需手动填写。"}>
+        <Field label={t("脚本 ID")} help={script ? t("已有脚本 ID 不可修改。") : t("由名称自动生成，无需手动填写。")}>
           <input className="input mono" value={script?.id ?? (name.trim() ? safeScriptId(name.trim()) : "—")} readOnly />
         </Field>
-        <Field label="运行模式">
+        <Field label={t("运行模式")}>
           <select className="select" value={mode} onChange={(event) => setMode(event.target.value as TaskMode)}>
             <option value="http">HTTP</option>
-            <option value="browser">浏览器</option>
+            <option value="browser">{t("浏览器")}</option>
           </select>
         </Field>
-        <Field label="描述">
+        <Field label={t("描述")}>
           <input className="input" value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
       </div>
       <section className="form-section">
-        <h2 className="section-title">参数字段</h2>
-        {renderRows(params, setParams, "参数")}
+        <h2 className="section-title">{t("参数字段")}</h2>
+        {renderRows(params, setParams, t("参数"))}
       </section>
       <section className="form-section">
-        <h2 className="section-title">凭证字段</h2>
-        {renderRows(credentials, setCredentials, "凭证")}
+        <h2 className="section-title">{t("凭证字段")}</h2>
+        {renderRows(credentials, setCredentials, t("凭证"))}
       </section>
       <section className="form-section">
-        <h2 className="section-title">代码</h2>
+        <h2 className="section-title">{t("代码")}</h2>
         <CodeEditor value={code} onChange={setCode} />
       </section>
       <div className="dialog-actions">
-        <button className="btn btn-text" type="button" onClick={onClose}>取消</button>
-        <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save()}>{script ? "保存修改" : "保存脚本"}</button>
+        <button className="btn btn-text" type="button" onClick={onClose}>{t("取消")}</button>
+        <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save()}>{script ? t("保存修改") : t("保存脚本")}</button>
       </div>
     </Modal>
   )

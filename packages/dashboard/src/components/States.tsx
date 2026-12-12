@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 export function LoadingRows({
   count = 4,
   columns = [3, 2, 2, 1]
@@ -60,11 +61,10 @@ export function EmptyState({
 export function ErrorState({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <div className="state-error" role="alert">
-      <span>数据未能加载</span>
+      <span>{t("数据未能加载")}</span>
       <span className="state-hint">{text}</span>
       <button className="btn btn-text" type="button" onClick={onRetry}>
-        重试
-      </button>
+        {t("重试")}</button>
     </div>
   )
 }

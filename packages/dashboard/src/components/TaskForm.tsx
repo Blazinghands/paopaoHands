@@ -1,14 +1,15 @@
+import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { ConfirmDialog } from "./Dialog"
 import { DescriptorField, Field, Switch } from "./Fields"
 import { LoadingRows } from "./States"
+import { SchedulePicker, defaultTimezone } from "./SchedulePicker"
 import { CloseIcon, PlusIcon } from "../icons"
-import type { CreateTaskInput, FieldDescriptor, ScriptDescriptor, SecretMeta, Task, Notify } from "../types"
+import type { CreateTaskInput, FieldDescriptor, ScheduleType, ScriptDescriptor, SecretMeta, Task, Notify } from "../types"
 import {
   asString,
   fieldsDefaults,
-  formatTime,
   normalizeParams,
   parseParamsJson,
   scriptCredentials,
@@ -21,6 +22,8 @@ interface FormState {
   targetValue: string
   targetKeyword: string
   cron: string
+  scheduleType: ScheduleType
+  runAt: string | null
   timezone: string
   timeoutMs: string
   retries: string
@@ -35,21 +38,6 @@ interface Pair {
 
 const NEW_SECRET = "__new__"
 
-const PRESETS = [
-  { label: "每天 9 点", value: "0 9 * * *" },
-  { label: "每 6 小时", value: "0 */6 * * *" }
-]
-
-const TIMEZONES = ["Asia/Shanghai", "UTC", "Asia/Tokyo", "Europe/London", "America/New_York"]
-
-function defaultTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
-  } catch {
-    return "UTC"
-  }
-}
-
 function emptyForm(descriptor: ScriptDescriptor | undefined): FormState {
   return {
     name: "",
@@ -57,6 +45,8 @@ function emptyForm(descriptor: ScriptDescriptor | undefined): FormState {
     targetValue: "",
     targetKeyword: "",
     cron: "0 9 * * *",
+    scheduleType: "cron",
+    runAt: null,
     timezone: defaultTimezone(),
     timeoutMs: "60000",
     retries: "0",
@@ -72,6 +62,8 @@ function fromTask(task: Task): FormState {
     targetValue: task.targetValue ?? "",
     targetKeyword: task.targetKeyword ?? "",
     cron: task.cron,
+    scheduleType: task.scheduleType ?? "cron",
+    runAt: task.runAt ?? null,
     timezone: task.timezone,
     timeoutMs: String(task.timeoutMs),
     retries: String(task.retries),
@@ -164,7 +156,7 @@ export function TaskForm({
       setJsonMode(false)
       setError("")
     } catch {
-      setError("参数 JSON 格式无效，请修正后再返回表单")
+      setError(t("参数 JSON 格式无效，请修正后再返回表单"))
     }
   }
 
@@ -173,7 +165,7 @@ export function TaskForm({
       try {
         return parseParamsJson(jsonText)
       } catch {
-        setError("参数 JSON 格式无效，请修正后保存")
+        setError(t("参数 JSON 格式无效，请修正后保存"))
         return null
       }
     }
@@ -182,15 +174,15 @@ export function TaskForm({
 
   const save = async () => {
     if (!form.name.trim()) {
-      setError("请填写名称后保存")
+      setError(t("请填写名称后保存"))
       return
     }
-    if (!form.cron.trim()) {
-      setError("请填写 cron 后保存")
+    if (form.scheduleType === "once" ? !form.runAt : !form.cron.trim()) {
+      setError(form.scheduleType === "once" ? t("请选择执行时间后保存") : t("请填写运行时间后保存"))
       return
     }
     if (!form.scriptId) {
-      setError("请选择脚本后保存")
+      setError(t("请选择脚本后保存"))
       return
     }
     const normalized = currentParams()
@@ -206,11 +198,11 @@ export function TaskForm({
           if (key) values[key] = pair.value
         }
         if (Object.keys(values).length === 0) {
-          setError("请填写密钥字段名后保存")
+          setError(t("请填写密钥字段名后保存"))
           return
         }
         const created = await api.createSecret({
-          name: secretName.trim() || form.name.trim() + " 密钥",
+          name: secretName.trim() || t("{name} 密钥", { name: form.name.trim() }),
           values
         })
         secretId = created.id
@@ -223,7 +215,9 @@ export function TaskForm({
       const input: CreateTaskInput = {
         name: form.name.trim(),
         scriptId: form.scriptId,
-        cron: form.cron.trim(),
+        cron: form.scheduleType === "once" ? "" : form.cron.trim(),
+        scheduleType: form.scheduleType,
+        runAt: form.scheduleType === "once" ? form.runAt : null,
         timezone: form.timezone.trim() || defaultTimezone(),
         enabled: form.enabled,
         secretId,
@@ -237,7 +231,7 @@ export function TaskForm({
 
       if (id) await api.updateTask(id, input)
       else await api.createTask(input)
-      notify("已保存")
+      notify(t("已保存"))
       onDone()
     } catch (cause) {
       setError(errorMessage(cause))
@@ -250,7 +244,7 @@ export function TaskForm({
     if (!id) return
     try {
       await api.deleteTask(id)
-      notify("已删除")
+      notify(t("已删除"))
       onDone()
     } catch (cause) {
       setError(errorMessage(cause))
@@ -271,16 +265,16 @@ export function TaskForm({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
 
       <section className="form-section">
-        <h2 className="section-title">基本信息</h2>
+        <h2 className="section-title">{t("基本信息")}</h2>
         <div className="form-grid">
-          <Field label="名称">
+          <Field label={t("名称")}>
             <input
               className="input"
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
             />
           </Field>
-          <Field label="脚本">
+          <Field label={t("脚本")}>
             <select
               className="select"
               value={form.scriptId}
@@ -294,7 +288,7 @@ export function TaskForm({
               ))}
             </select>
           </Field>
-          <Field label="实现后的目标值" help="例如 $5 或 2500000 额度。">
+          <Field label={t("实现后的目标值")} help={t("例如 $5 或 2500000 额度。")}>
             <input
               className="input"
               value={form.targetValue}
@@ -302,7 +296,7 @@ export function TaskForm({
               onChange={(event) => setForm({ ...form, targetValue: event.target.value })}
             />
           </Field>
-          <Field label="证据关键词" help="实际结果包含该词时才算达成，例如 Check-in successful。">
+          <Field label={t("证据关键词")} help={t("实际结果包含该词时才算达成，例如 Check-in successful。")}>
             <input
               className="input"
               value={form.targetKeyword}
@@ -310,50 +304,20 @@ export function TaskForm({
               onChange={(event) => setForm({ ...form, targetKeyword: event.target.value })}
             />
           </Field>
-          <Field label="cron">
-            <input
-              className="input"
-              value={form.cron}
-              placeholder="0 9 * * *"
-              onChange={(event) => setForm({ ...form, cron: event.target.value })}
+          <div className="field field--wide">
+            <span className="field-label">{t("运行计划")}</span>
+            <SchedulePicker
+              cron={form.cron}
+              timezone={form.timezone}
+              scheduleType={form.scheduleType}
+              runAt={form.runAt}
+              onChange={(value) => setForm({ ...form, cron: value })}
+              onTimezoneChange={(value) => setForm({ ...form, timezone: value })}
+              onScheduleTypeChange={(value) => setForm({ ...form, scheduleType: value })}
+              onRunAtChange={(value) => setForm({ ...form, runAt: value })}
             />
-          </Field>
-          <Field label="时区">
-            <input
-              className="input"
-              list="oac-timezones"
-              value={form.timezone}
-              onChange={(event) => setForm({ ...form, timezone: event.target.value })}
-            />
-            <datalist id="oac-timezones">
-              {TIMEZONES.map((zone) => <option key={zone} value={zone} />)}
-            </datalist>
-          </Field>
-          <div className="field">
-            <span className="field-label">快捷 schedule</span>
-            <div className="presets">
-              {PRESETS.map((preset) => (
-                <button
-                  className="preset"
-                  type="button"
-                  key={preset.value}
-                  aria-pressed={form.cron === preset.value}
-                  onClick={() => setForm({ ...form, cron: preset.value })}
-                >
-                  {preset.label}
-                </button>
-              ))}
-              <button
-                className="preset"
-                type="button"
-                aria-pressed={!PRESETS.some((preset) => preset.value === form.cron)}
-                onClick={() => setForm({ ...form, cron: "" })}
-              >
-                自定义
-              </button>
-            </div>
           </div>
-          <Field label="超时 ms">
+          <Field label={t("超时 ms")}>
             <input
               className="input"
               type="number"
@@ -362,7 +326,7 @@ export function TaskForm({
               onChange={(event) => setForm({ ...form, timeoutMs: event.target.value })}
             />
           </Field>
-          <Field label="重试">
+          <Field label={t("重试")}>
             <input
               className="input"
               type="number"
@@ -371,7 +335,7 @@ export function TaskForm({
               onChange={(event) => setForm({ ...form, retries: event.target.value })}
             />
           </Field>
-          <Field label="关联密钥">
+          <Field label={t("关联密钥")}>
             <select
               className="select"
               value={form.secretId}
@@ -381,30 +345,30 @@ export function TaskForm({
                 if (secretId === NEW_SECRET) setPairs(defaultPairs(descriptor))
               }}
             >
-              <option value="">不关联</option>
+              <option value="">{t("不关联")}</option>
               {secrets.map((secret) => (
                 <option key={secret.id} value={secret.id}>
                   {secret.name}
                 </option>
               ))}
-              <option value={NEW_SECRET}>新建密钥</option>
+              <option value={NEW_SECRET}>{t("新建密钥")}</option>
             </select>
           </Field>
-          <Switch label="启用" checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} />
+          <Switch label={t("启用")} checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} />
         </div>
       </section>
 
       {paramFields.length > 0 || jsonMode ? (
         <section className="form-section">
           <div className="section-head">
-            <h2 className="section-title">参数</h2>
+            <h2 className="section-title">{t("参数")}</h2>
             <button className="btn btn-text" type="button" onClick={() => toggleJson(!jsonMode)}>
-              {jsonMode ? "使用表单" : "高级 JSON"}
+              {jsonMode ? t("使用表单") : t("高级 JSON")}
             </button>
           </div>
           {jsonMode ? (
             <label className="field">
-              <span className="field-label">参数 JSON</span>
+              <span className="field-label">{t("参数 JSON")}</span>
               <textarea
                 className="textarea mono"
                 value={jsonText}
@@ -430,8 +394,8 @@ export function TaskForm({
 
       {form.secretId === NEW_SECRET ? (
         <section className="form-section">
-          <h2 className="section-title">新建密钥</h2>
-          <Field label="密钥名称">
+          <h2 className="section-title">{t("新建密钥")}</h2>
+          <Field label={t("密钥名称")}>
             <input
               className="input"
               value={secretName}
@@ -443,7 +407,7 @@ export function TaskForm({
               <div className="pair" key={index}>
                 <input
                   className="input"
-                  aria-label="字段名"
+                  aria-label={t("字段名")}
                   value={pair.key}
                   onChange={(event) =>
                     setPairs(pairs.map((item, i) => (i === index ? { ...item, key: event.target.value } : item)))
@@ -452,7 +416,7 @@ export function TaskForm({
                 <input
                   className="input"
                   type="password"
-                  aria-label="值"
+                  aria-label={t("值")}
                   autoComplete="off"
                   value={pair.value}
                   onChange={(event) =>
@@ -462,7 +426,7 @@ export function TaskForm({
                 <button
                   className="btn btn-icon"
                   type="button"
-                  aria-label="移除字段"
+                  aria-label={t("移除字段")}
                   onClick={() => setPairs(pairs.filter((_, i) => i !== index))}
                 >
                   <CloseIcon />
@@ -476,34 +440,30 @@ export function TaskForm({
             onClick={() => setPairs([...pairs, { key: "", value: "" }])}
           >
             <PlusIcon />
-            添加字段
-          </button>
+            {t("添加字段")}</button>
         </section>
       ) : null}
 
       <div className="form-actions">
         <button className="btn btn-primary" type="submit" disabled={saving}>
-          保存
-        </button>
+          {t("保存")}</button>
         <button className="btn btn-text" type="button" onClick={onCancel}>
-          取消
-        </button>
+          {t("取消")}</button>
         {id ? (
           <button
             className="btn btn-text btn-danger push-right"
             type="button"
             onClick={() => setConfirmOpen(true)}
           >
-            删除
-          </button>
+            {t("删除")}</button>
         ) : null}
       </div>
 
       {confirmOpen ? (
         <ConfirmDialog
-          title="删除任务"
-          description="删除后无法恢复，请确认继续。"
-          confirmLabel="删除"
+          title={t("删除任务")}
+          description={t("删除后无法恢复，请确认继续。")}
+          confirmLabel={t("删除")}
           onConfirm={() => void remove()}
           onCancel={() => setConfirmOpen(false)}
         />

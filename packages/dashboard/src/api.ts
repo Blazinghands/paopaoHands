@@ -1,3 +1,4 @@
+import { t } from "./i18n"
 import { asString, safeScriptId } from "./utils"
 import type {
   AppSettings,
@@ -106,14 +107,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     response = await fetch(withBase(path), { ...init, headers })
   } catch {
-    throw new ApiError("无法连接到服务，请检查服务地址和连接设置后重试")
+    throw new ApiError(t("无法连接到服务，请检查服务地址和连接设置后重试"))
   }
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      throw new ApiError("连接未授权，请在连接设置中更新令牌后重试", response.status)
+      throw new ApiError(t("连接未授权，请在连接设置中更新令牌后重试"), response.status)
     }
-    throw new ApiError("操作未完成，请重试；若持续失败请检查连接设置", response.status)
+    throw new ApiError(t("操作未完成，请重试；若持续失败请检查连接设置"), response.status)
   }
 
   if (response.status === 204) return undefined as T
@@ -121,7 +122,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     return (await response.json()) as T
   } catch {
-    throw new ApiError("服务返回异常，请稍后重试")
+    throw new ApiError(t("服务返回异常，请稍后重试"))
   }
 }
 
@@ -195,7 +196,7 @@ function normalizeScript(raw: unknown): ScriptDescriptor {
     : undefined
   return {
     id: asString(record.id),
-    name: asString(record.name ?? record.title) || "未命名脚本",
+    name: asString(record.name ?? record.title) || t("未命名脚本"),
     mode: record.mode === "browser" ? "browser" : "http",
     summary: asString(record.summary ?? record.description),
     credentials: fieldArray(record.credentials) ?? [],
@@ -281,7 +282,7 @@ function normalizeScriptStat(raw: unknown): ScriptStat[] {
     const record = asRecord(item)
     return {
       scriptId: asString(record.scriptId ?? record.id),
-      scriptName: asString(record.scriptName ?? record.name) || "未命名脚本",
+      scriptName: asString(record.scriptName ?? record.name) || t("未命名脚本"),
       total: finiteNumber(record.total),
       success: finiteNumber(record.success),
       failed: finiteNumber(record.failed),
@@ -333,12 +334,15 @@ function normalizeSettings(raw: unknown): AppSettings {
 function normalizeTask(raw: unknown): Task {
   const record = asRecord(raw)
   const params = asRecord(record.params)
+  const scheduleType = record.scheduleType === "once" ? "once" : "cron"
   return {
     id: asString(record.id),
-    name: asString(record.name) || "未命名任务",
+    name: asString(record.name) || t("未命名任务"),
     scriptId: asString(record.scriptId),
     mode: record.mode === "browser" ? "browser" : "http",
-    cron: asString(record.cron) || "0 9 * * *",
+    cron: asString(record.cron) || (scheduleType === "cron" ? "0 9 * * *" : ""),
+    scheduleType,
+    runAt: optionalString(record.runAt) ?? null,
     timezone: asString(record.timezone) || "UTC",
     enabled: record.enabled === true,
     secretId: optionalString(record.secretId) ?? null,
@@ -542,7 +546,7 @@ export function subscribeEvents(
 }
 
 export function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : "操作未完成，请重试"
+  return error instanceof ApiError ? error.message : t("操作未完成，请重试")
 }
 
 /** 独立导出的脚本相关助手，便于按需引用。 */

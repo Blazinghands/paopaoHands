@@ -1,3 +1,4 @@
+import { t } from "../i18n"
 import { createPortal } from "react-dom"
 import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
@@ -29,7 +30,7 @@ export function Modal({
       >
         <div className="dialog-head">
           <h2 className="dialog-title">{title}</h2>
-          <button className="btn btn-icon" type="button" aria-label="关闭" onClick={onClose}>
+          <button className="btn btn-icon" type="button" aria-label={t("关闭")} onClick={onClose}>
             <CloseIcon />
           </button>
         </div>
@@ -67,7 +68,7 @@ export function Drawer({
       >
         <div className="drawer-head">
           <h2 className="drawer-title">{title}</h2>
-          <button className="btn btn-icon" type="button" aria-label="关闭" onClick={onClose}>
+          <button className="btn btn-icon" type="button" aria-label={t("关闭")} onClick={onClose}>
             <CloseIcon />
           </button>
         </div>
@@ -91,7 +92,7 @@ export function CodeEditor({ value, onChange }: { value: string; onChange: (valu
         ref={ref}
         contentEditable
         role="textbox"
-        aria-label="脚本代码"
+        aria-label={t("脚本代码")}
         aria-multiline="true"
         spellCheck={false}
         suppressContentEditableWarning
@@ -123,8 +124,7 @@ export function ConfirmDialog({
       <p className="dialog-body">{description}</p>
       <div className="dialog-actions">
         <button className="btn btn-text" type="button" onClick={onCancel}>
-          取消
-        </button>
+          {t("取消")}</button>
         <button className="btn btn-primary" type="button" onClick={onConfirm}>
           {confirmLabel}
         </button>
@@ -147,9 +147,9 @@ export function ConnectionDialog({
   const save = () => onSave(value)
 
   return (
-    <Modal title="连接设置" onClose={onClose}>
+    <Modal title={t("连接设置")} onClose={onClose}>
       <label className="field">
-        <span className="field-label">令牌</span>
+        <span className="field-label">{t("令牌")}</span>
         <input
           className="input"
           type="password"
@@ -163,11 +163,9 @@ export function ConnectionDialog({
       </label>
       <div className="dialog-actions">
         <button className="btn btn-text" type="button" onClick={onClose}>
-          取消
-        </button>
+          {t("取消")}</button>
         <button className="btn btn-primary" type="button" onClick={save}>
-          保存
-        </button>
+          {t("保存")}</button>
       </div>
     </Modal>
   )

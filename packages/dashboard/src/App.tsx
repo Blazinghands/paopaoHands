@@ -1,5 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { t } from "./i18n"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { api, errorMessage, readToken, subscribeEvents, writeToken } from "./api"
+import { getLang, subscribeLang } from "./i18n"
 import { ConnectionDialog } from "./components/Dialog"
 import { Sidebar } from "./components/Sidebar"
 import { TableSkeleton } from "./components/States"
@@ -38,6 +40,7 @@ function systemIsDark(): boolean {
 }
 
 export function App() {
+  const lang = useSyncExternalStore(subscribeLang, getLang, getLang)
   const [view, setView] = useState<View>({ name: "overview" })
   const [version, setVersion] = useState(0)
   const [token, setToken] = useState(readToken)
@@ -62,6 +65,11 @@ export function App() {
     media.addEventListener("change", onChange)
     return () => media.removeEventListener("change", onChange)
   }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = lang === "en" ? "en" : "zh-CN"
+    document.title = lang === "en" ? "PaopaoHands" : "泡泡之手"
+  }, [lang])
 
   useEffect(() => {
     const dark = preference === "dark" || (preference === "system" && systemDark)
@@ -107,7 +115,7 @@ export function App() {
     writeToken(trimmed)
     setToken(trimmed)
     setConnectionOpen(false)
-    notify("连接设置已保存")
+    notify(t("连接设置已保存"))
     refresh()
   }
 
@@ -123,7 +131,7 @@ export function App() {
     try {
       const result = await api.batchRun({ filter })
       setBatch({ ids: result.queued, at: Date.now() })
-      notify("已加入运行队列：" + result.queued.length + " 个任务")
+      notify(t("已加入运行队列：{count} 个任务", { count: result.queued.length }))
       navigate({ name: "runs" })
       refresh()
     } catch (cause) {

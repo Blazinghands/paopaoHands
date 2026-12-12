@@ -20,7 +20,10 @@
   width: var(--sidebar-w);
   padding: var(--space-20) var(--space-12) var(--space-16);
   border-right: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background:
+    radial-gradient(120% 60% at 0% 0%, var(--ambient-1), transparent 58%),
+    radial-gradient(120% 50% at 100% 18%, var(--ambient-2), transparent 60%),
+    linear-gradient(180deg, var(--surface), var(--bg-subtle));
 }
 
 .brand {
@@ -32,28 +35,54 @@
   border-radius: var(--radius-md);
   color: var(--ink);
   text-align: left;
-  transition: background-color var(--duration-fast) var(--ease);
+  transition: background-color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
 
 .brand:hover {
   background: var(--hover);
 }
 
+.brand:active {
+  transform: scale(0.985);
+}
+
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--accent);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--gradient-brand);
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
 .brand-mark svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
+}
+
+.btn-lang {
+  width: auto;
+  min-width: 38px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.btn-lang:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .brand-name {
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -61,7 +90,7 @@
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin-top: var(--space-24);
 }
 
@@ -69,34 +98,52 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-10);
-  height: 36px;
-  padding: 0 var(--space-10);
+  gap: var(--space-12);
+  height: 40px;
+  padding: 0 var(--space-12);
   border-radius: var(--radius-sm);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: 15px;
   font-weight: 500;
   text-align: left;
-  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
+}
+
+.nav-item:active {
+  transform: scale(0.985);
 }
 
 .nav-item svg {
-  width: 17px;
-  height: 17px;
-  opacity: 0.85;
+  width: 19px;
+  height: 19px;
+  opacity: 0.9;
+  transition: color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
+
+.sidebar-nav .nav-item:nth-child(1) svg { color: color-mix(in srgb, var(--accent) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(2) svg { color: color-mix(in srgb, var(--accent-2) 72%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(3) svg { color: color-mix(in srgb, var(--accent-3) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(4) svg { color: color-mix(in srgb, var(--accent-4) 72%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(5) svg { color: color-mix(in srgb, var(--accent) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(6) svg { color: color-mix(in srgb, var(--accent-2) 72%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(7) svg { color: color-mix(in srgb, var(--accent-3) 78%, var(--muted)); }
 
 .nav-item:hover {
   background: var(--hover);
   color: var(--ink);
 }
 
+.nav-item:hover svg {
+  transform: translateX(1px);
+}
+
 .nav-item[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent-2-soft));
+  color: var(--ink);
 }
 
 .nav-item[aria-current="page"] svg {
+  color: var(--accent);
   opacity: 1;
 }
 
@@ -107,7 +154,7 @@
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background: var(--accent);
+  background: var(--gradient-brand);
 }
 
 .nav-sub {
@@ -417,9 +464,9 @@
   }
 
   .mobile-menu .nav-item {
-    height: 40px;
+    height: 44px;
     padding: 0 var(--space-12);
-    font-size: var(--text-sm);
+    font-size: 15px;
   }
 
   .mobile-menu .nav-item[aria-current="page"]::before {

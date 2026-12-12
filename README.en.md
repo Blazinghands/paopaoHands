@@ -4,6 +4,16 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/blazinghands/paopaohands)](https://m8ven.ai/mcp/blazinghands/paopaohands?s=readme)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-147A69?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522.5-4E63C8?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Docker](https://img.shields.io/badge/docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](deploy/)
+[![MCP](https://img.shields.io/badge/MCP-22_tools-B87B32?style=flat-square)](packages/mcp/README.md)
+[![dsh plugin](https://img.shields.io/badge/DeepSeek_Harness-plugin-4D6BFE?style=flat-square)](packages/dsh-plugin/README.md)
+[![GitHub stars](https://img.shields.io/github/stars/Blazinghands/paopaoHands?style=flat-square&color=147A69)](https://github.com/Blazinghands/paopaoHands/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/Blazinghands/paopaoHands?style=flat-square&color=4E63C8)](https://github.com/Blazinghands/paopaoHands/commits/main)
+[![Issues](https://img.shields.io/github/issues/Blazinghands/paopaoHands?style=flat-square&color=B87B32)](https://github.com/Blazinghands/paopaoHands/issues)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-B87B32?style=flat-square)](https://github.com/Blazinghands/paopaoHands/pulls)
+
 PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or browser scripts on a schedule (or on demand), records each run's goal, actual result and evidence, and exposes three entry points: a web dashboard, an MCP server, and an OpenCode plugin.
 
 - **Your data stays on your server.** Tasks, runs and credentials live in a local SQLite database.
@@ -12,12 +22,13 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 
 ## Features
 
-- Tasks: schedules, manual runs, enable/disable, duplicate, batch run, retries, notification policy
+- Tasks: scheduled / one-time / manual runs, enable/disable, duplicate, batch run, retries, notification policy
 - Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view
 - Credentials: AES-256-GCM encrypted, never returned by logs or MCP
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
-- Interfaces: web dashboard, MCP server (stdio), OpenCode plugin
+- UI: Chinese / English, light / dark themes, scroll-wheel schedules, scenario-based prompts
+- Interfaces: web dashboard, MCP server (stdio), OpenCode plugin, DeepSeek Harness plugin
 
 ## Packages
 
@@ -27,6 +38,7 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 | `packages/dashboard` | React 19 + Vite 7 dashboard, built into `packages/server/dist/public` |
 | `packages/mcp` | MCP server with 22 tools over stdio |
 | `packages/plugin` | OpenCode plugin |
+| `packages/dsh-plugin` | DeepSeek Harness plugin: tasks, scripts, runs and stats as native tools |
 | `packages/shared` | Shared types and API path constants |
 
 ## Requirements
@@ -138,7 +150,35 @@ Never expose port `8787` directly to the internet.
 3. **Runs**: filter by task/result, open a run to see actual result, expected goal, goal status and evidence.
 4. **Scripts**: generate by scenario, write by hand, trial run, view source.
 5. **Credentials**: manage cookies, accounts and tokens; values are masked by default.
-6. **Settings**: light/dark/system theme, dashboard URL and token status.
+6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status.
+
+Schedules use a scroll wheel: once, daily, weekly, monthly, hourly, every N minutes, or a custom expression. A one-time task disables itself after it runs.
+
+## DeepSeek Harness plugin
+
+`packages/dsh-plugin` registers the same engine as native [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) tools: status, task CRUD and toggle, scripts and trial runs, credentials, runs, stats and a usage guide (14 tools).
+
+```bash
+npm run build -w paopao-hands-dsh-plugin
+```
+
+Create `paopao.cordis.yml`:
+
+```yaml
+- insert:
+    - id: paopao-hands
+      name: '/absolute/path/to/paopaoHands/packages/dsh-plugin/dist/index.js'
+      config:
+        serverUrl: 'https://paopao666.art/paopao'
+        token: 'your-token'
+        timeoutMs: 20000
+```
+
+```bash
+npx @deepseek-ai/dsh web --patch ./paopao.cordis.yml
+```
+
+The plugin only returns credential field names, never values. See [packages/dsh-plugin/README.md](packages/dsh-plugin/README.md) for the tool table and examples. DeepSeek Harness is in developer preview, so its plugin API may change.
 
 ## MCP server
 

@@ -49,7 +49,12 @@ export class Scheduler {
   }
 
   refresh(task: Task): void {
-    const next = computeNext(task.cron, task.timezone)
+    const next =
+      task.scheduleType === "once"
+        ? task.enabled
+          ? task.runAt ?? null
+          : null
+        : computeNext(task.cron, task.timezone)
     if (next !== task.nextRunAt) this.store.setTaskRuntime(task.id, { nextRunAt: next })
   }
 
@@ -67,7 +72,15 @@ export class Scheduler {
 
       // 服务停机期间积压的周期只补跑一次，随后把下次运行时间推进到未来。
       this.runner.trigger(task.id)
-      this.store.setTaskRuntime(task.id, { nextRunAt: computeNext(task.cron, task.timezone) })
+      if (task.scheduleType === "once") {
+        // 一次性任务执行后自动停用，避免重启或再次启用时重复触发。
+        this.store.updateTask(task.id, { enabled: false })
+        this.store.setTaskRuntime(task.id, { nextRunAt: null })
+        const updated = this.store.getTask(task.id)
+        if (updated) this.events.emit({ type: "task.updated", task: updated })
+      } else {
+        this.store.setTaskRuntime(task.id, { nextRunAt: computeNext(task.cron, task.timezone) })
+      }
     }
   }
 }

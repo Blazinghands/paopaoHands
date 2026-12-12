@@ -379,10 +379,15 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     try {
       const body = request.body
       if (!isObject(body)) throw new Error("请求体必须是对象")
+      const scheduleType = body.scheduleType === "once" ? "once" : "cron"
+      const runAt = scheduleType === "once" ? requiredString(body.runAt, "执行时间") : null
+      if (runAt !== null && !Number.isFinite(Date.parse(runAt))) throw new Error("执行时间格式无效")
       const input: CreateTaskInput = {
         name: requiredString(body.name, "任务名称"),
         scriptId: requiredString(body.scriptId, "脚本"),
-        cron: requiredString(body.cron, "cron 表达式"),
+        cron: scheduleType === "once" ? "" : requiredString(body.cron, "cron 表达式"),
+        scheduleType,
+        runAt,
         mode: body.mode === "browser" ? "browser" : "http",
         timezone: optionalString(body.timezone, config.timezone),
         enabled: body.enabled !== false,
@@ -425,7 +430,21 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
         patch.scriptId = requiredString(body.scriptId, "脚本")
         if (!registry.get(patch.scriptId)) throw new Error(`未知脚本：${patch.scriptId}`)
       }
-      if (body.cron !== undefined) patch.cron = requiredString(body.cron, "cron 表达式")
+      if (body.cron !== undefined) patch.cron = String(body.cron ?? "").trim()
+      if (body.scheduleType !== undefined) patch.scheduleType = body.scheduleType === "once" ? "once" : "cron"
+      if (body.runAt !== undefined) patch.runAt = body.runAt === null || body.runAt === "" ? null : String(body.runAt)
+      const current = store.getTask(id)
+      if (!current) return fail(reply, 404, "任务不存在")
+      const nextType = patch.scheduleType ?? current.scheduleType ?? "cron"
+      if (nextType === "once") {
+        const nextRunAt = patch.runAt !== undefined ? patch.runAt : current.runAt ?? null
+        if (!nextRunAt || !Number.isFinite(Date.parse(nextRunAt))) throw new Error("请选择有效的执行时间")
+        patch.cron = ""
+        patch.runAt = nextRunAt
+      } else if (patch.scheduleType !== undefined) {
+        if (!patch.cron && !current.cron) throw new Error("请填写 cron 表达式")
+        patch.runAt = null
+      }
       if (body.timezone !== undefined) patch.timezone = optionalString(body.timezone, config.timezone)
       if (body.mode !== undefined) patch.mode = body.mode === "browser" ? "browser" : "http"
       if (body.enabled !== undefined) patch.enabled = body.enabled !== false
