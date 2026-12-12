@@ -1,7 +1,8 @@
 import { t } from "../i18n"
-import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { ChevronDownIcon, PlayIcon, SpinnerIcon } from "../icons"
 import type { BatchFilter } from "../types"
+import { useAnchoredMenu } from "./useAnchoredMenu"
 
 export function RunAllButton({
   onRun,
@@ -10,28 +11,12 @@ export function RunAllButton({
   onRun: (filter: BatchFilter) => void
   busy?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false) }
-    document.addEventListener("mousedown", onPointer)
-    document.addEventListener("keydown", onKey)
-    return () => {
-      document.removeEventListener("mousedown", onPointer)
-      document.removeEventListener("keydown", onKey)
-    }
-  }, [open])
-
   const options: Array<{ value: BatchFilter; label: string }> = [
     { value: "all", label: t("全部任务") },
     { value: "enabled", label: t("已启用的任务") },
     { value: "failed", label: t("上次失败的任务") }
   ]
+  const { open, setOpen, toggle, position, wrapRef, menuRef } = useAnchoredMenu(options.length)
 
   return (
     <div className="btn-group" ref={wrapRef}>
@@ -41,26 +26,29 @@ export function RunAllButton({
         disabled={busy}
         aria-expanded={open}
         aria-haspopup="menu"
-        onClick={() => setOpen((current) => !current)}
+        onClick={toggle}
       >
         {busy ? <SpinnerIcon /> : <PlayIcon />}
         {t("一键运行")}<ChevronDownIcon className="caret" />
       </button>
-      {open ? (
-        <div className="menu menu--right" role="menu">
-          {options.map((option) => (
-            <button
-              className="menu-item"
-              role="menuitem"
-              key={option.value}
-              type="button"
-              onClick={() => { setOpen(false); onRun(option.value) }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      {open
+        ? createPortal(
+            <div className="menu menu--floating" role="menu" ref={menuRef} style={position}>
+              {options.map((option) => (
+                <button
+                  className="menu-item"
+                  role="menuitem"
+                  key={option.value}
+                  type="button"
+                  onClick={() => { setOpen(false); onRun(option.value) }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
+import { ConfirmDialog } from "../components/Dialog"
 import { ResultDonut } from "../components/ResultDonut"
 import { TableSkeleton } from "../components/States"
 import { PageHeader } from "../components/TopBar"
@@ -37,6 +38,7 @@ export function StatsPage({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [cleaning, setCleaning] = useState(false)
+  const [confirmCleanup, setConfirmCleanup] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -50,6 +52,7 @@ export function StatsPage({
   }, [version])
 
   const cleanup = async () => {
+    setConfirmCleanup(false)
     setCleaning(true)
     try {
       const result = await api.cleanupRuns()
@@ -271,13 +274,23 @@ export function StatsPage({
                   <span className="retention-value">{fullDate(stats.oldestRunAt)}</span>
                 </span>
               </div>
-              <button className="btn btn-secondary" type="button" disabled={cleaning} onClick={() => void cleanup()}>
+              <button className="btn btn-secondary" type="button" disabled={cleaning} onClick={() => setConfirmCleanup(true)}>
                 {cleaning ? t("清理中…") : t("清理旧记录")}
               </button>
             </div>
           </section>
         </>
       )}
+
+      {confirmCleanup ? (
+        <ConfirmDialog
+          title={t("清理旧记录")}
+          description={t("只会删除超过 {days} 天保留期的运行记录，删除后无法恢复。", { days: stats?.retentionDays ?? 0 })}
+          confirmLabel={t("清理")}
+          onConfirm={() => void cleanup()}
+          onCancel={() => setConfirmCleanup(false)}
+        />
+      ) : null}
     </main>
   )
 }
