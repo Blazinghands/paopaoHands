@@ -11,7 +11,9 @@ services:
     environment:
       OAC_AUTH_TOKEN: ${OAC_AUTH_TOKEN:?请在 .env 中设置 OAC_AUTH_TOKEN}
       OAC_TIMEZONE: ${OAC_TIMEZONE:-Asia/Shanghai}
-      OAC_CONCURRENCY: ${OAC_CONCURRENCY:-4}
+      OAC_CONCURRENCY: ${OAC_CONCURRENCY:-2}
+      OAC_BROWSER_CONCURRENCY: ${OAC_BROWSER_CONCURRENCY:-1}
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=256}
       OAC_WEBHOOK_URL: ${OAC_WEBHOOK_URL:-}
       OAC_LLM_BASE_URL: ${OAC_LLM_BASE_URL:-}
       OAC_LLM_API_KEY: ${OAC_LLM_API_KEY:-}
@@ -20,8 +22,16 @@ services:
     volumes:
       - ./data:/app/data
       - ./scripts:/app/data/scripts:rw
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health?token='+encodeURIComponent(process.env.OAC_AUTH_TOKEN||'')).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:8787/api/health',{headers:{Authorization:'Bearer '+process.env.OAC_AUTH_TOKEN}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3

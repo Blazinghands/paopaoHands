@@ -95,7 +95,8 @@ npm start
 | `OAC_PORT` | `8787` | no | Listen port |
 | `OAC_DATA_DIR` | `./data` | no | Database, custom scripts and key directory |
 | `OAC_TIMEZONE` | `Asia/Shanghai` | no | IANA timezone for schedules and daily stats |
-| `OAC_CONCURRENCY` | `4` | no | Maximum concurrent runs |
+| `OAC_CONCURRENCY` | `2` | no | Maximum concurrent runs |
+| `OAC_BROWSER_CONCURRENCY` | `1` | no | Browser-run limit; Chromium is memory-heavy, so browser runs are serialized by default |
 | `OAC_RUN_RETENTION_DAYS` | `7` | no | Run retention in days (1–365), cleaned hourly |
 | `OAC_WEBHOOK_URL` | empty | no | Optional run-completion webhook |
 | `CHROMIUM_PATH` | empty | no | Chromium executable for browser scripts |
@@ -104,12 +105,15 @@ npm start
 | `OAC_LLM_MODEL` | empty | no | LLM model name |
 | `OAC_LLM_SESSION_ID` | empty | no | Session routing header for gateways such as OpenCode Zen |
 
+Run lists return summaries only; full logs are fetched when a single record is opened. Docker Compose also caps the Node heap at 256MB and rotates container logs (10MB × 3).
+
 ### `deploy/.env` example
 
 ```dotenv
 OAC_AUTH_TOKEN=replace-with-a-random-token
 OAC_TIMEZONE=Asia/Shanghai
-OAC_CONCURRENCY=4
+OAC_CONCURRENCY=2
+OAC_BROWSER_CONCURRENCY=1
 OAC_RUN_RETENTION_DAYS=7
 OAC_WEBHOOK_URL=
 

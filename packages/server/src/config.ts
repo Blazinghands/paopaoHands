@@ -11,6 +11,7 @@ export interface Config {
   encryptionKey: Buffer
   timezone: string
   concurrency: number
+  browserConcurrency: number
   webhookUrl: string
   chromiumPath: string
   llmBaseUrl: string
@@ -60,6 +61,7 @@ export function loadConfig(): Config {
   } else {
     console.warn("[config] 未设置 OAC_AUTH_TOKEN，API 将无鉴权开放（仅建议本机调试使用）")
   }
+  const concurrency = Math.max(1, intEnv("OAC_CONCURRENCY", 2))
   return {
     host: process.env.OAC_HOST ?? "0.0.0.0",
     port: intEnv("OAC_PORT", 8787),
@@ -68,7 +70,8 @@ export function loadConfig(): Config {
     authToken,
     encryptionKey: loadKey(dataDir),
     timezone: process.env.OAC_TIMEZONE ?? "Asia/Shanghai",
-    concurrency: Math.max(1, intEnv("OAC_CONCURRENCY", 4)),
+    concurrency,
+    browserConcurrency: Math.min(concurrency, Math.max(1, intEnv("OAC_BROWSER_CONCURRENCY", 1))),
     webhookUrl: process.env.OAC_WEBHOOK_URL ?? "",
     chromiumPath: process.env.CHROMIUM_PATH ?? "",
     llmBaseUrl: process.env.OAC_LLM_BASE_URL ?? "",

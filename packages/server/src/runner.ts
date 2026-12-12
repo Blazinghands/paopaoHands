@@ -63,6 +63,7 @@ function delay(ms: number): Promise<void> {
 export class Runner {
   private readonly queue: QueueItem[] = []
   private running = 0
+  private browserRunning = 0
 
   constructor(
     private readonly config: Config,
@@ -104,12 +105,25 @@ export class Runner {
     }
   }
 
+  private pickNext(): QueueItem | undefined {
+    if (this.browserRunning < this.config.browserConcurrency) {
+      return this.queue.shift()
+    }
+    const index = this.queue.findIndex((item) => item.task.mode !== "browser")
+    if (index < 0) return undefined
+    return this.queue.splice(index, 1)[0]
+  }
+
   private pump(): void {
     while (this.running < this.config.concurrency && this.queue.length > 0) {
-      const item = this.queue.shift()!
+      const item = this.pickNext()
+      if (!item) return
+      const isBrowser = item.task.mode === "browser"
       this.running += 1
+      if (isBrowser) this.browserRunning += 1
       void this.execute(item).finally(() => {
         this.running -= 1
+        if (isBrowser) this.browserRunning -= 1
         this.pump()
       })
     }

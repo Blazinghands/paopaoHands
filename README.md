@@ -138,7 +138,8 @@ npm start
 | `OAC_PORT` | `8787` | 否 | 监听端口 |
 | `OAC_DATA_DIR` | `./data` | 否 | 数据库、自定义脚本、加密密钥目录 |
 | `OAC_TIMEZONE` | `Asia/Shanghai` | 否 | 定时任务与统计归日使用的 IANA 时区 |
-| `OAC_CONCURRENCY` | `4` | 否 | 同时执行的任务数 |
+| `OAC_CONCURRENCY` | `2` | 否 | 同时执行的任务总数 |
+| `OAC_BROWSER_CONCURRENCY` | `1` | 否 | 浏览器任务并发上限；Chromium 内存占用较高，默认串行 |
 | `OAC_RUN_RETENTION_DAYS` | `7` | 否 | 运行记录保留天数，范围 1–365；每小时清理一次 |
 | `OAC_WEBHOOK_URL` | 空 | 否 | 运行完成后的通知地址（可选） |
 | `CHROMIUM_PATH` | 空 | 否 | 浏览器模式使用的 Chromium 可执行文件 |
@@ -149,6 +150,8 @@ npm start
 
 > `OAC_LLM_*` 四项用于面板的「AI 生成脚本」；不配置时使用内置启发式生成器。不要把真实密钥提交到 Git。
 
+运行列表接口默认只返回摘要，不返回完整日志；打开单条记录时再读取日志。Docker Compose 还会把 Node 堆限制在 256MB，并轮转容器日志（10MB × 3）。
+
 ### Docker 配置示例
 
 `deploy/.env`：
@@ -156,7 +159,8 @@ npm start
 ```dotenv
 OAC_AUTH_TOKEN=请替换为随机生成的令牌
 OAC_TIMEZONE=Asia/Shanghai
-OAC_CONCURRENCY=4
+OAC_CONCURRENCY=2
+OAC_BROWSER_CONCURRENCY=1
 OAC_RUN_RETENTION_DAYS=7
 OAC_WEBHOOK_URL=
 

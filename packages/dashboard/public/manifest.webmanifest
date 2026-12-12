@@ -1,0 +1,14 @@
+{
+  "name": "泡泡之手",
+  "short_name": "泡泡之手",
+  "description": "自托管的网页签到与自动化任务面板",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F7F8F4",
+  "theme_color": "#147A69",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -312,11 +312,14 @@ export class Store {
     return row ? toRun(row) : undefined
   }
 
-  listRuns(taskId?: string, limit = 50): RunRecord[] {
+  listRuns(taskId?: string, limit = 50, includeLogs = false): RunRecord[] {
     const capped = Math.min(Math.max(1, limit), 500)
+    const columns = includeLogs
+      ? "*"
+      : "id, task_id, task_name, status, message, started_at, finished_at, duration_ms, target_value, achieved_value, goal_achieved"
     const rows = taskId
-      ? this.db.prepare("SELECT * FROM runs WHERE task_id = ? ORDER BY started_at DESC LIMIT ?").all(taskId, capped)
-      : this.db.prepare("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?").all(capped)
+      ? this.db.prepare(`SELECT ${columns} FROM runs WHERE task_id = ? ORDER BY started_at DESC LIMIT ?`).all(taskId, capped)
+      : this.db.prepare(`SELECT ${columns} FROM runs ORDER BY started_at DESC LIMIT ?`).all(capped)
     return (rows as unknown as Row[]).map(toRun)
   }
 

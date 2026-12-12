@@ -24,11 +24,20 @@ function Icon({ children, ...rest }: PropsWithChildren<IconProps>) {
   )
 }
 
-/** 产品标记：时钟弧内的对勾，描边 currentColor，置于 24×24 透明框。 */
+/** 产品标记：渐变底上的对话气泡与对勾，对应站点 favicon。 */
 export const BrandMarkIcon = (props: IconProps) => (
   <Icon {...props}>
-    <path d="M12 3a9 9 0 1 0 8.6 11.8" />
-    <path d="M8.2 12.2 11 15l4.8-5.2" />
+    <path
+      d="M12 2.7C6.6 2.7 2.3 6.3 2.3 10.8c0 2.6 1.5 4.9 3.8 6.4L6 21.3l5-1.6c.3.1.7.1 1 .1 5.4 0 9.7-3.6 9.7-8.1S17.4 2.7 12 2.7Z"
+      fill="currentColor"
+      stroke="none"
+    />
+    <path
+      d="m8.1 10.9 2.5 2.5 5.1-5"
+      fill="none"
+      stroke="#147A69"
+      strokeWidth={2.2}
+    />
   </Icon>
 )
 

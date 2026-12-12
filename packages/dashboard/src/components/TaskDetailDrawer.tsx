@@ -51,7 +51,17 @@ export function TaskDetailDrawer({
     setLoading(true)
     setError("")
     api.runs(task.id, 30)
-      .then((list) => { if (active) setRuns(list) })
+      .then(async (list) => {
+        const latestRun = list[0]
+        if (latestRun) {
+          try {
+            list[0] = await api.run(latestRun.id)
+          } catch {
+            // 列表本身已够展示；完整日志读取失败时保留摘要。
+          }
+        }
+        if (active) setRuns(list)
+      })
       .catch((cause: unknown) => { if (active) setError(errorMessage(cause)) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
