@@ -11,7 +11,7 @@ import { NewScriptDialog } from "../components/ScriptDialogs"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import type { WizardRequest } from "../components/TaskWizard"
 import { PageHeader } from "../components/TopBar"
-import { PlayIcon, PlusIcon, SparkIcon } from "../icons"
+import { PlayIcon, PlusIcon, RefreshIcon, SparkIcon, TrashIcon } from "../icons"
 import type { FieldDescriptor, Notify, ScriptDescriptor, Task } from "../types"
 import { fieldsDefaults, scriptCredentials, scriptFields } from "../utils"
 
@@ -64,6 +64,7 @@ export function ScriptsPage({
   onOpenLog: (source: LogSource) => void
 }) {
   const [scripts, setScripts] = useState<ScriptDescriptor[]>([])
+  const [hidden, setHidden] = useState<ScriptDescriptor[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -84,11 +85,12 @@ export function ScriptsPage({
     let active = true
     setLoading(true)
     setError("")
-    Promise.all([api.listScripts(), api.tasks()])
-      .then(([scriptList, taskList]) => {
+    Promise.all([api.listScripts(), api.tasks(), api.hiddenScripts()])
+      .then(([scriptList, taskList, hiddenList]) => {
         if (!active) return
         setScripts(scriptList)
         setTasks(taskList)
+        setHidden(hiddenList)
       })
       .catch((cause: unknown) => { if (active) setError(errorMessage(cause)) })
       .finally(() => { if (active) setLoading(false) })
@@ -111,6 +113,16 @@ export function ScriptsPage({
       setPending(null)
     } finally {
       setBusyId("")
+    }
+  }
+
+  const restoreHidden = async () => {
+    try {
+      const count = await api.restoreHiddenScripts()
+      notify(t("已恢复 {count} 个内置脚本", { count }))
+      onRefresh()
+    } catch (cause) {
+      notify(errorMessage(cause))
     }
   }
 
@@ -164,6 +176,11 @@ export function ScriptsPage({
           <option value="http">HTTP</option>
           <option value="browser">{t("浏览器")}</option>
         </select>
+        {hidden.length > 0 ? (
+          <button className="btn btn-text btn-sm" type="button" onClick={() => void restoreHidden()}>
+            <RefreshIcon />{t("恢复 {count} 个已隐藏的内置脚本", { count: hidden.length })}
+          </button>
+        ) : null}
       </div>
 
       {loading ? <TableSkeleton columns={[3, 1, 2, 2, 1, 3]} rows={5} /> : error ? (
@@ -204,11 +221,13 @@ export function ScriptsPage({
                       {t("用此脚本")}</button>
                     <button className="btn btn-secondary btn-sm" type="button" onClick={() => setDetail(script)}>{t("详情")}</button>
                     <RowMenu
-                      items={[
-                        { label: t("编辑脚本"), onClick: () => setEditing(script) },
-                        { label: t("复制为新脚本"), onClick: () => setCopying(script) },
-                        ...(script.builtin ? [] : [{ label: t("删除脚本"), onClick: () => setPending(script) }])
-                      ]}
+                      items={script.builtin
+                        ? [{ label: t("删除脚本"), onClick: () => setPending(script) }]
+                        : [
+                            { label: t("编辑脚本"), onClick: () => setEditing(script) },
+                            { label: t("复制为新脚本"), onClick: () => setCopying(script) },
+                            { label: t("删除脚本"), onClick: () => setPending(script) }
+                          ]}
                     />
                   </div>
                 </div>
@@ -292,6 +311,7 @@ export function ScriptsPage({
           )}
 
           <div className="drawer-sticky-actions">
+            <button className="btn btn-text btn-danger" type="button" onClick={() => { setDetail(null); setPending(detail) }}><TrashIcon />{t("删除脚本")}</button>
             <button className="btn btn-text" type="button" onClick={() => void trial(detail)}><PlayIcon />{t("试运行")}</button>
             <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); onOpenWizard({ initialScriptId: detail.id, initialStep: 2 }) }}>{t("用此脚本新建任务")}</button>
           </div>
@@ -301,9 +321,11 @@ export function ScriptsPage({
       {pending ? (
         <ConfirmDialog
           title={t("删除脚本")}
-          description={affected(pending).length > 0
-            ? t("以下任务将受影响：{tasks}。删除后这些任务将无法运行，请确认继续。", { tasks: listText(affected(pending).map((task) => task.name)) })
-            : t("删除后无法恢复，请确认继续。")}
+          description={pending.builtin
+            ? t("这是内置脚本。删除后会从脚本库隐藏，已有任务不受影响，之后可一键恢复。")
+            : affected(pending).length > 0
+              ? t("以下任务将受影响：{tasks}。删除后这些任务将无法运行，请确认继续。", { tasks: listText(affected(pending).map((task) => task.name)) })
+              : t("删除后无法恢复，请确认继续。")}
           confirmLabel={t("删除")}
           onConfirm={() => void remove()}
           onCancel={() => setPending(null)}

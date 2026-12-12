@@ -254,6 +254,8 @@ export interface StatsSummary {
 export const API = {
   health: "/api/health",
   scripts: "/api/scripts",
+  scriptsHidden: "/api/scripts/hidden",
+  scriptsRestore: "/api/scripts/restore-hidden",
   script: (id: string) => `/api/scripts/${encodeURIComponent(id)}`,
   aiGenerate: "/api/ai/generate",
   tasks: "/api/tasks",

@@ -231,6 +231,11 @@
   right: 0;
 }
 
+.menu--floating {
+  position: fixed;
+  right: auto;
+}
+
 .menu-item {
   display: flex;
   align-items: center;
