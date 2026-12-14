@@ -64,6 +64,8 @@ openssl rand -hex 32   # generate a token
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
+Image builds install Chromium from Debian. On mainland China servers set `OAC_APT_MIRROR=mirrors.cloud.tencent.com` in `deploy/.env` to speed up the download; the default is `deb.debian.org`.
+
 Open `http://localhost:8787/paopao/?token=YOUR_TOKEN`. The dashboard removes the token from the address bar immediately and keeps it locally; later requests use the `Authorization` header.
 
 The container binds to `127.0.0.1:8787`; put Nginx or Caddy in front for HTTPS.
