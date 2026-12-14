@@ -17,7 +17,7 @@
     "dev:server": "npm run dev -w @oac/server",
     "dev:dashboard": "npm run dev -w @oac/dashboard",
     "start": "npm run start -w @oac/server",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "npm run build -w @oac/shared && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
