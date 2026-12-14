@@ -101,6 +101,8 @@ docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps
 ```
 
+镜像构建会从 Debian 源安装 Chromium。中国大陆服务器可在 `deploy/.env` 设置 `OAC_APT_MIRROR=mirrors.cloud.tencent.com` 加速下载，默认使用 `deb.debian.org`。
+
 打开：
 
 ```
@@ -225,7 +227,7 @@ location /paopao/ {
 
 ## 使用 MCP Server
 
-MCP Server 通过 Stdio 启动，每个使用者连接自己的引擎。
+MCP Server 通过 Stdio 启动，每个使用者连接自己的引擎。包尚未发布到 npm registry，下面的示例直接用 GitHub Release 的打包文件运行，无需预装；也可以先 `npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz`，再把命令换成 `paopao-hands-mcp`。
 
 ### 环境变量
 
@@ -241,7 +243,7 @@ MCP Server 通过 Stdio 启动，每个使用者连接自己的引擎。
 claude mcp add paopao-hands \
   --env PAOPAO_HANDS_SERVER_URL=http://localhost:8787 \
   --env PAOPAO_HANDS_TOKEN=你的令牌 \
-  -- npx -y paopao-hands-mcp
+  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
 ```
 
 ### Claude Desktop
@@ -253,7 +255,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "paopao-hands-mcp"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -273,7 +275,7 @@ claude mcp add paopao-hands \
   "mcp": {
     "paopao-hands": {
       "type": "local",
-      "command": ["npx", "-y", "paopao-hands-mcp"],
+      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "environment": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -292,7 +294,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "paopao-hands-mcp"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"

@@ -64,6 +64,8 @@ openssl rand -hex 32   # generate a token
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
+Image builds install Chromium from Debian. On mainland China servers set `OAC_APT_MIRROR=mirrors.cloud.tencent.com` in `deploy/.env` to speed up the download; the default is `deb.debian.org`.
+
 Open `http://localhost:8787/paopao/?token=YOUR_TOKEN`. The dashboard removes the token from the address bar immediately and keeps it locally; later requests use the `Authorization` header.
 
 The container binds to `127.0.0.1:8787`; put Nginx or Caddy in front for HTTPS.
@@ -189,6 +191,8 @@ The plugin only returns credential field names, never values. See [packages/dsh-
 
 ## MCP server
 
+The package is not published to the npm registry yet. The examples below run the tarball attached to the GitHub release, so nothing needs to be preinstalled; alternatively run `npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz` and use `paopao-hands-mcp` as the command.
+
 ### Environment variables
 
 | Variable | Default | Required | Description |
@@ -203,7 +207,7 @@ The plugin only returns credential field names, never values. See [packages/dsh-
 claude mcp add paopao-hands \
   --env PAOPAO_HANDS_SERVER_URL=http://localhost:8787 \
   --env PAOPAO_HANDS_TOKEN=your-token \
-  -- npx -y paopao-hands-mcp
+  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
 ```
 
 ### Claude Desktop / Cursor
@@ -213,7 +217,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "paopao-hands-mcp"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "your-token"
@@ -231,7 +235,7 @@ claude mcp add paopao-hands \
   "mcp": {
     "paopao-hands": {
       "type": "local",
-      "command": ["npx", "-y", "paopao-hands-mcp"],
+      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "environment": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "your-token"

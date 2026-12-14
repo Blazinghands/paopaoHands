@@ -16,9 +16,19 @@ PaopaoHands（泡泡之手）的 Model Context Protocol 服务端。它把自托
 
 ## 安装
 
+推荐直接用 GitHub Release 的打包文件，无需克隆仓库：
+
 ```bash
-npm install -g paopao-hands-mcp
+npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
 ```
+
+安装后命令为 `paopao-hands-mcp`。也可以不安装，让 MCP 客户端通过 `npx` 直接运行同一个文件：
+
+```bash
+npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
+```
+
+> 该包尚未发布到 npm registry，`npm install -g paopao-hands-mcp` 目前会返回 404，请使用上面的 Release 或源码方式。
 
 或从源码构建：
 
@@ -27,6 +37,7 @@ git clone https://github.com/Blazinghands/paopaoHands.git
 cd paopaoHands
 npm install
 npm run build -w paopao-hands-mcp
+node packages/mcp/dist/index.js
 ```
 
 ## 环境变量
@@ -47,7 +58,7 @@ npm run build -w paopao-hands-mcp
 claude mcp add paopao-hands \
   --env PAOPAO_HANDS_SERVER_URL=http://localhost:8787 \
   --env PAOPAO_HANDS_TOKEN=你的令牌 \
-  -- npx -y paopao-hands-mcp
+  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
 ```
 
 ### Claude Desktop
@@ -59,7 +70,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "paopao-hands-mcp"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -79,7 +90,7 @@ claude mcp add paopao-hands \
   "mcp": {
     "paopao-hands": {
       "type": "local",
-      "command": ["npx", "-y", "paopao-hands-mcp"],
+      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "environment": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -98,7 +109,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "paopao-hands-mcp"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"

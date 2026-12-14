@@ -5,8 +5,7 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    ".": "./dist/index.js",
-    "./src": "./src/index.ts"
+    ".": "./dist/index.js"
   },
   "files": [
     "dist",
