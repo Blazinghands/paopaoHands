@@ -100,6 +100,7 @@ export interface PromptInput {
   success: string
   extra: string
   scenario?: string
+  noBrowser?: boolean
 }
 
 const orHint = (value: string, hint: string): string => value.trim() || hint
@@ -159,6 +160,15 @@ export function buildGenerationPrompt(input: PromptInput): string {
     "4. 成功与「今天已经签到」要分开返回 success 和 already；失败时 message 写清发生了什么、用户该怎么修。",
     "5. 不要编造页面文案、接口地址或选择器；不确定的地方在注释里说明，并让失败信息可排查。",
     "6. 脚本只负责站点动作；定时、重试、通知由引擎处理，不要在代码里写定时器。",
+    "",
+    "## 无法访问网站时（重要兜底）",
+    "1. 不要编造接口地址、页面文案或选择器；只使用用户明确给出的信息。",
+    "2. 优先输出 http 模式脚本；需要登录但你看不到登录流程时，在 credentials 中声明字段，并在 notes 里写清需要用户补充什么。",
+    "3. 选择器不确定时使用语义定位（getByRole / getByText / 输入框 name），并让失败信息提示用户把页面 HTML、接口响应或运行日志发回来。",
+    "4. 在 meta.notes 里列出所有未验证的假设，不要假装已经看过页面。",
+    ...(input.noBrowser
+      ? ["5. 用户已说明你无法访问目标网站。请严格按以上限制输出，必要时先给一个可试运行的最小脚本，而不是猜测完整流程。"]
+      : []),
     "",
     OUTPUT_CONTRACT,
     "",

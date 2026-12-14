@@ -1806,6 +1806,83 @@
   margin-top: var(--space-16);
 }
 
+.prompt-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+  padding: var(--space-12);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.prompt-toggle input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.prompt-toggle span {
+  display: grid;
+  gap: 2px;
+}
+
+.prompt-toggle strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.prompt-toggle small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.prompt-export {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: var(--space-16);
+  padding: var(--space-12) 0 var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.prompt-export-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+}
+
+.prompt-export-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.prompt-export-copy strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.prompt-export-copy span {
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.prompt-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.prompt-preview-block {
+  margin-top: var(--space-8);
+}
+
 .prompt-output {
   min-height: 160px;
 }
@@ -1976,22 +2053,115 @@
   min-width: 0;
 }
 
-.scenario-grid {
+.scenario-groups {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-20);
+}
+
+.scenario-group {
+  display: grid;
   gap: var(--space-8);
 }
 
+.scenario-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+
+.scenario-group-head h4 {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.scenario-group-head p {
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.scenario-grid--1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.scenario-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.scenario-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .scenario-card {
-  min-height: 96px;
+  position: relative;
+  min-height: 88px;
   align-content: start;
+  padding-right: calc(var(--space-14, 14px) + 18px);
+}
+
+.scenario-check {
+  position: absolute;
+  top: var(--space-12);
+  right: var(--space-12);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease);
+}
+
+.scenario-card.is-active .scenario-check {
+  opacity: 1;
+}
+
+.scenario-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.wizard-source {
+  display: grid;
+  gap: var(--space-12);
+  margin-top: var(--space-4);
+}
+
+.wizard-source-head {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.wizard-source-head h4 {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.wizard-source-head p {
+  color: var(--faint);
+  font-size: var(--text-xs);
 }
 
 .wizard-source-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
-  margin-top: var(--space-4);
+}
+
+.source-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
 }
 
 .source-card {
@@ -2029,14 +2199,12 @@
 }
 
 .source-tag {
-  position: absolute;
-  top: var(--space-12);
-  right: var(--space-12);
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .wizard-paste-link {
@@ -2136,8 +2304,14 @@
 }
 
 @media (max-width: 900px) {
-  .scenario-grid {
+  .scenario-grid,
+  .scenario-grid--2,
+  .scenario-grid--3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scenario-grid--1 {
+    grid-template-columns: 1fr;
   }
 
   .wizard-source-grid {
@@ -2146,7 +2320,10 @@
 }
 
 @media (max-width: 560px) {
-  .scenario-grid {
+  .scenario-grid,
+  .scenario-grid--1,
+  .scenario-grid--2,
+  .scenario-grid--3 {
     grid-template-columns: 1fr;
   }
 
