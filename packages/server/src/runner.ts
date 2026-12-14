@@ -132,6 +132,9 @@ export class Runner {
       headless: true,
       executablePath: this.config.chromiumPath || undefined,
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"]
+    }).catch((error: unknown) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      throw new Error(`浏览器模式无法启动：${detail}。请确认服务器已安装 Chromium（或设置 CHROMIUM_PATH），或在任务里改用 HTTP 模式。`)
     })
     // 用常规桌面 Chrome 指纹，避免站点把 HeadlessChrome 识别为爬虫。
     const context = await browser.newContext({

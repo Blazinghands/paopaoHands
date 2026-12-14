@@ -7,13 +7,14 @@ import { DescriptorField, Field, SearchField, Switch } from "./Fields"
 import { PromptDialog } from "./PromptDialog"
 import type { PromptSuggestion } from "./PromptDialog"
 import { RetryPolicy } from "./RetryPolicy"
+import { ScenarioPicker } from "./ScenarioPicker"
 import { SchedulePicker } from "./SchedulePicker"
 import { LoadingRows } from "./States"
 import { SecretForm } from "./SecretForm"
 import { ChevronRightIcon, CloseIcon, PlusIcon, SparkIcon, TrashIcon } from "../icons"
 import { parseGenerationOutput } from "../scriptSpec"
 import type { ParsedScript } from "../scriptSpec"
-import { SCENARIOS, scenarioByValue } from "../scenarios"
+import { scenarioByValue } from "../scenarios"
 import type {
   FieldDescriptor,
   Notify,
@@ -32,6 +33,7 @@ import {
   scriptFields
 } from "../utils"
 import type { LogSource } from "./LogDrawer"
+import { useDraggable } from "./useDraggable"
 import { useOverlay } from "./useOverlay"
 
 type Step = 1 | 2
@@ -379,6 +381,7 @@ export function TaskWizard({
   }
 
   const { surfaceRef, onOverlayClick, onSurfaceKeyDown } = useOverlay<HTMLDivElement>(onClose)
+  const drag = useDraggable(surfaceRef)
 
   const library = scripts.filter((script) => {
     const query = scriptSearch.trim().toLowerCase()
@@ -399,16 +402,22 @@ export function TaskWizard({
   const stepLabel = [t("选择场景"), t("任务设置")]
 
   return createPortal(
-    <div className="wizard-overlay" onClick={onOverlayClick}>
+    <div
+      className="wizard-overlay"
+      onClick={(event) => {
+        if (!drag.suppressClick.current) onOverlayClick(event)
+      }}
+    >
       <div
         className="wizard-surface"
         role="dialog"
         aria-modal="true"
         aria-label={request.id ? t("编辑任务") : t("新建任务")}
         ref={surfaceRef}
+        style={drag.style}
         onKeyDown={onSurfaceKeyDown}
       >
-      <div className="wizard-head">
+      <div className={"wizard-head is-draggable" + (drag.dragging ? " is-dragging" : "")} {...drag.headProps}>
         <div className="wizard-heading">
           <h2 className="dialog-title">{request.id ? t("编辑任务") : t("新建任务")}</h2>
           <p className="field-help">{t("先选要完成的场景，再确认任务内容和运行时间。两步完成。")}</p>
@@ -442,43 +451,43 @@ export function TaskWizard({
             <>
               <div className="wizard-intro">
                 <h3 className="section-title">{t("这个任务要做什么？")}</h3>
-                <p className="section-note">{t("先选一个最接近的场景，后面只需要回答几个简单问题，不用懂脚本。")}</p>
+                <p className="section-note">{t("按「做动作」还是「只查看」来选，后面只需要回答几个简单问题。")}</p>
               </div>
-              <div className="scenario-grid">
-                {SCENARIOS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    className={"choice-card scenario-card" + (scenario === item.value ? " is-active" : "")}
-                    aria-pressed={scenario === item.value}
-                    onClick={() => { setScenario(item.value); setError("") }}
-                  >
-                    <strong>{t(item.label)}</strong>
-                    <span>{t(item.description)}</span>
-                  </button>
-                ))}
-              </div>
+              <ScenarioPicker
+                value={scenario}
+                onChange={(value) => { setScenario(value); setError("") }}
+              />
 
-              <div className="wizard-source-grid">
-                <div className="source-card">
-                  <strong>{t("用现成的脚本")}</strong>
-                  <p>
-                    {matchingScripts.length > 0
-                      ? t("脚本库里有 {count} 个和这个场景相关的脚本，可以直接使用。", { count: matchingScripts.length })
-                      : t("脚本库里暂时没有匹配的脚本，也可以浏览全部脚本。")}
-                  </p>
-                  <button className="btn btn-secondary" type="button" onClick={() => setView("library")}>{t("从脚本库选择")}</button>
+              <div className="wizard-source">
+                <div className="wizard-source-head">
+                  <h4>{t("选好场景后，用哪种方式生成脚本？")}</h4>
+                  <p>{t("已有脚本就复用；没有就让 AI 按上面的场景生成。")}</p>
                 </div>
-                <div className="source-card is-recommended">
-                  <span className="source-tag">{t("推荐")}</span>
-                  <strong>{t("让 AI 按这个场景生成")}</strong>
-                  <p>{t("回答 4 个简单问题，复制提示词发给 AI，再把 AI 的回复粘贴回来即可。")}</p>
-                  <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />{t("生成提示词")}</button>
+                <div className="wizard-source-grid">
+                  <div className="source-card">
+                    <div className="source-card-title">
+                      <strong>{t("用现成的脚本")}</strong>
+                    </div>
+                    <p>
+                      {matchingScripts.length > 0
+                        ? t("脚本库里有 {count} 个和这个场景相关的脚本，可以直接使用。", { count: matchingScripts.length })
+                        : t("脚本库里暂时没有匹配的脚本，也可以浏览全部脚本。")}
+                    </p>
+                    <button className="btn btn-secondary" type="button" onClick={() => setView("library")}>{t("从脚本库选择")}</button>
+                  </div>
+                  <div className="source-card is-recommended">
+                    <div className="source-card-title">
+                      <strong>{t("让 AI 按这个场景生成")}</strong>
+                      <span className="source-tag">{t("推荐")}</span>
+                    </div>
+                    <p>{t("回答 4 个简单问题，复制提示词发给 AI，再把 AI 的回复粘贴回来即可。")}</p>
+                    <button className="btn btn-primary" type="button" onClick={() => setPromptOpen(true)}><SparkIcon />{t("生成提示词")}</button>
+                  </div>
                 </div>
-              </div>
 
-              <button className="btn btn-text wizard-paste-link" type="button" onClick={() => setView("paste")}>
-                {t("已经有 AI 返回的内容？直接粘贴识别")}</button>
+                <button className="btn btn-text wizard-paste-link" type="button" onClick={() => setView("paste")}>
+                  {t("已经有 AI 返回的内容？直接粘贴识别")}</button>
+              </div>
             </>
           ) : null}
 

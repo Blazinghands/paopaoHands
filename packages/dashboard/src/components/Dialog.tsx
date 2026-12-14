@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { CloseIcon } from "../icons"
+import { useDraggable } from "./useDraggable"
 import { useOverlay } from "./useOverlay"
 
 export function Modal({
@@ -17,18 +18,25 @@ export function Modal({
   wide?: boolean
 }) {
   const { surfaceRef, onOverlayClick, onSurfaceKeyDown } = useOverlay<HTMLDivElement>(onClose)
+  const drag = useDraggable(surfaceRef)
 
   return createPortal(
-    <div className="overlay" onClick={onOverlayClick}>
+    <div
+      className="overlay"
+      onClick={(event) => {
+        if (!drag.suppressClick.current) onOverlayClick(event)
+      }}
+    >
       <div
         className={"dialog" + (wide ? " dialog--wide" : "")}
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
         ref={surfaceRef}
+        style={drag.style}
         onKeyDown={onSurfaceKeyDown}
       >
-        <div className="dialog-head">
+        <div className={"dialog-head is-draggable" + (drag.dragging ? " is-dragging" : "")} {...drag.headProps}>
           <h2 className="dialog-title">{title}</h2>
           <button className="btn btn-icon" type="button" aria-label={t("关闭")} onClick={onClose}>
             <CloseIcon />

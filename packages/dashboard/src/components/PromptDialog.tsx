@@ -1,11 +1,12 @@
 import { t } from "../i18n"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Modal } from "./Dialog"
 import { Field } from "./Fields"
 import { SchedulePicker } from "./SchedulePicker"
 import { buildGenerationPrompt } from "../scriptSpec"
-import { SCENARIOS, scenarioByValue } from "../scenarios"
-import { CheckIcon, ChevronRightIcon, CopyIcon, SparkIcon } from "../icons"
+import { scenarioByValue } from "../scenarios"
+import { ScenarioPicker } from "./ScenarioPicker"
+import { CheckIcon, ChevronRightIcon, CopyIcon, DownloadIcon, SparkIcon } from "../icons"
 import type { Notify } from "../types"
 import { describeCron } from "../utils"
 
@@ -78,6 +79,9 @@ export function PromptDialog({
   const [success, setSuccess] = useState(start.success)
   const [targetValue, setTargetValue] = useState("")
   const [extra, setExtra] = useState("")
+  const [noBrowser, setNoBrowser] = useState(false)
+  const outputRef = useRef<HTMLTextAreaElement>(null)
+  const previewRef = useRef<HTMLDetailsElement>(null)
   const [cron, setCron] = useState("0 9 * * *")
   const [timezone, setTimezone] = useState(defaultTimezone)
   const [retries, setRetries] = useState(2)
@@ -108,9 +112,10 @@ export function PromptDialog({
       goal: parts.join("\n"),
       auth: credentialLine(),
       success,
-      extra: `${extra.trim()}${extra.trim() ? "\n" : ""}运行计划：${describeCron(cron)}（时区 ${timezone}），失败自动重试 ${retries} 次。脚本只需完成站点动作并把结果写清楚，定时与重试由引擎负责。`
+      extra: `${extra.trim()}${extra.trim() ? "\n" : ""}运行计划：${describeCron(cron)}（时区 ${timezone}），失败自动重试 ${retries} 次。脚本只需完成站点动作并把结果写清楚，定时与重试由引擎负责。`,
+      noBrowser
     })
-  }, [scenarioLabel, goal, site, login, successKind, success, targetValue, extra, cron, timezone, retries])
+  }, [scenarioLabel, goal, site, login, successKind, success, targetValue, extra, cron, timezone, retries, noBrowser])
 
   const canNext = () => {
     if (step === 0) return goal.trim().length > 0 || scenario !== "custom"
@@ -129,10 +134,6 @@ export function PromptDialog({
   }
 
   const copy = async () => {
-    if (!site.trim() || !goal.trim()) {
-      setError(t("请先填写目标网站和任务目标"))
-      return
-    }
     if (!navigator.clipboard) {
       notify(t("当前环境不支持复制，请手动选择提示词"))
       return
@@ -142,7 +143,34 @@ export function PromptDialog({
       setCopied(true)
       notify(t("提示词已复制，发给 AI 后把返回内容粘贴回来"))
     } catch {
-      notify(t("复制失败，请手动选择提示词"))
+      // 浏览器拒绝剪贴板权限时，展开并选中提示词，至少能手动复制。
+      if (previewRef.current) previewRef.current.open = true
+      const area = outputRef.current
+      if (area) {
+        area.focus()
+        area.select()
+      }
+      notify(t("无法自动复制，已选中提示词，请按 Ctrl+C"))
+    }
+  }
+
+  const exportPrompt = () => {
+    const host = siteName(site) || "paopao"
+    const stamp = new Date().toISOString().slice(0, 10)
+    const filename = `${host}-prompt-${stamp}.md`.replace(/[\\/:*?"<>|]+/g, "-")
+    try {
+      const blob = new Blob([prompt], { type: "text/markdown;charset=utf-8" })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = filename
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      notify(t("提示词已导出"))
+    } catch {
+      notify(t("导出失败，请手动复制提示词"))
     }
   }
 
@@ -178,26 +206,17 @@ export function PromptDialog({
             <section className="prompt-question">
               <h3>{t("这个任务要做什么？")}</h3>
               <p className="section-note">{t("选一个最接近的，提示词会按这个场景补全；选好后可以再改文字。")}</p>
-              <div className="choice-grid">
-                {SCENARIOS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    className={"choice-card" + (scenario === item.value ? " is-active" : "")}
-                    aria-pressed={scenario === item.value}
-                    onClick={() => {
-                      setScenario(item.value)
-                      setGoal(t(item.goal))
-                      setSuccess(t(item.success))
-                      setError("")
-                      setCopied(false)
-                    }}
-                  >
-                    <strong>{t(item.label)}</strong>
-                    <span>{t(item.description)}</span>
-                  </button>
-                ))}
-              </div>
+              <ScenarioPicker
+                value={scenario}
+                onChange={(value) => {
+                  setScenario(value)
+                  const item = scenarioByValue(value)
+                  setGoal(t(item.goal))
+                  setSuccess(t(item.success))
+                  setError("")
+                  setCopied(false)
+                }}
+              />
               <Field label={t("具体目标")} required help={t("一句话说明每天要完成什么，越具体越好。")}>
                 <textarea
                   className="textarea"
@@ -235,6 +254,17 @@ export function PromptDialog({
                   </button>
                 ))}
               </div>
+              <label className="prompt-toggle">
+                <input
+                  type="checkbox"
+                  checked={noBrowser}
+                  onChange={(event) => { setNoBrowser(event.target.checked); setCopied(false) }}
+                />
+                <span>
+                  <strong>{t("我的 AI 不能访问网页")}</strong>
+                  <small>{t("勾选后，提示词会要求 AI 不要编造页面结构，并列出需要你补充的信息。")}</small>
+                </span>
+              </label>
             </section>
           ) : null}
 
@@ -323,21 +353,35 @@ export function PromptDialog({
             {step > 0 ? <button className="btn btn-text" type="button" onClick={() => { setStep(step - 1); setError("") }}>{t("上一步")}</button> : <button className="btn btn-text" type="button" onClick={onClose}>{t("取消")}</button>}
             {step < steps.length - 1 ? <button className="btn btn-primary" type="button" onClick={next}>{t("下一步")}</button> : null}
           </div>
-          {step === steps.length - 1 ? (
+          {step === steps.length - 1 && onApply ? (
             <div className="prompt-wizard-actions">
-              <button className="btn btn-secondary" type="button" onClick={() => void copy()}>
-                {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t("已复制") : t("复制提示词")}
-              </button>
-              {onApply ? <button className="btn btn-primary" type="button" onClick={proceed}><SparkIcon />{t("去粘贴结果")}</button> : null}
+              <button className="btn btn-primary" type="button" onClick={proceed}><SparkIcon />{t("去粘贴结果")}</button>
             </div>
           ) : null}
         </div>
       </div>
 
-      <details className="advanced prompt-preview-block">
+      <div className="prompt-export">
+        <div className="prompt-export-head">
+          <div className="prompt-export-copy">
+            <strong>{t("生成的提示词")}</strong>
+            <span>{t("可直接发给 AI；复制或导出都行。")}</span>
+          </div>
+          <div className="prompt-export-actions">
+            <button className="btn btn-secondary" type="button" onClick={() => void copy()}>
+              {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t("已复制") : t("复制提示词")}
+            </button>
+            <button className="btn btn-secondary" type="button" onClick={exportPrompt}>
+              <DownloadIcon />{t("导出 .md")}
+            </button>
+          </div>
+        </div>
+      </div>
+      <details className="advanced prompt-preview-block" ref={previewRef}>
         <summary>{t("预览生成的提示词")}</summary>
         <textarea
           className="textarea mono prompt-output"
+          ref={outputRef}
           value={prompt}
           readOnly
           aria-label={t("生成脚本提示词")}
