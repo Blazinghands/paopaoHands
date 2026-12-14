@@ -589,7 +589,7 @@ export default {
 /* 工具                                                                */
 /* ------------------------------------------------------------------ */
 
-const server = new McpServer({ name: "paopao-hands", version: "0.3.0" });
+const server = new McpServer({ name: "paopao-hands", version: "0.3.1" });
 
 server.registerTool(
   "paopao_system_status",
@@ -598,7 +598,7 @@ server.registerTool(
     description: "查看泡泡之手引擎是否在线、任务总数、启用数、失败任务和下次运行时间。排查问题前先调用。",
     inputSchema: z.object({}),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async () =>
     wrapped(async () => {
@@ -858,7 +858,7 @@ server.registerTool(
       replace: z.boolean().optional().describe("更新时保留原 ID 覆盖，默认 true")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   },
   async ({ name, code, id, mode, summary, description, replace }) =>
     wrapped(async () => {
@@ -895,7 +895,7 @@ server.registerTool(
       script: z.string().min(1).describe("脚本名称或 ID")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   },
   async ({ script }) =>
     wrapped(async () => {
@@ -1013,7 +1013,7 @@ server.registerTool(
       secret: z.string().min(1).describe("登录信息名称或 ID")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   },
   async ({ secret }) =>
     wrapped(async () => {
@@ -1232,7 +1232,7 @@ server.registerTool(
       enabled: z.boolean().optional().describe("创建后是否启用，默认 true")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   async ({ name, script, cron, scheduleType, runAt, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, retryDelayMs, notify, enabled }) =>
     wrapped(async () => {
@@ -1307,7 +1307,7 @@ server.registerTool(
       enabled: z.boolean().optional().describe("启用或停用")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   async ({ task: taskRef, name, script, cron, scheduleType, runAt, timezone, secret, params, targetValue, targetKeyword, timeoutMs, retries, retryDelayMs, notify, enabled }) =>
     wrapped(async () => {
@@ -1460,7 +1460,7 @@ server.registerTool(
       task: z.string().min(1).describe("任务名称或 ID")
     }),
     outputSchema: OUTPUT,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   },
   async ({ task: taskRef }) =>
     wrapped(async () => {

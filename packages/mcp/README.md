@@ -224,6 +224,10 @@ node packages/mcp/dist/index.js
 - “把这个脚本的 Cookie 更新一下，然后跑一次看看。”
 - “给我一份写签到脚本的规范。”
 
+## 0.3.1
+
+- 为全部 22 个工具补齐 MCP 注解：`readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint`，并按实际行为校正幂等与开放世界标记。
+
 ## 从 0.2.x 升级
 
 0.3.0 统一了工具命名，旧名称不再注册：
