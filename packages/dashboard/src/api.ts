@@ -67,7 +67,8 @@ const API = {
   secret: (id: string) => "/api/secrets/" + encodeURIComponent(id),
   secretValues: (id: string) => "/api/secrets/" + encodeURIComponent(id) + "/values",
   settings: "/api/settings",
-  events: "/api/events"
+  events: "/api/events",
+  eventsTicket: "/api/events/ticket"
 } as const
 
 export function readToken(): string {
@@ -89,8 +90,12 @@ export function writeToken(token: string): void {
 
 export function captureTokenFromUrl(): void {
   try {
-    const value = new URLSearchParams(window.location.search).get("token")
-    if (value) writeToken(value)
+    const url = new URL(window.location.href)
+    const value = url.searchParams.get("token")
+    if (!value) return
+    writeToken(value)
+    url.searchParams.delete("token")
+    window.history.replaceState({}, "", url.pathname + url.search + url.hash)
   } catch {
     /* 忽略异常 URL */
   }
@@ -525,31 +530,55 @@ export function subscribeEvents(
   onKind: (kind: EventKind) => void,
   onLive?: (live: boolean) => void
 ): () => void {
-  const token = readToken()
-  const url = withBase(token ? API.events + "?token=" + encodeURIComponent(token) : API.events)
-  let source: EventSource
-  try {
-    source = new EventSource(url)
-  } catch {
-    onLive?.(false)
-    return () => {}
+  let active: { source: EventSource; listeners: Array<[string, () => void]> } | null = null
+  let timer: number | undefined
+  let closed = false
+
+  const cleanup = () => {
+    if (!active) return
+    for (const [kind, listener] of active.listeners) {
+      active.source.removeEventListener(kind, listener)
+    }
+    active.source.close()
+    active = null
   }
 
-  const listeners: Array<() => void> = EVENT_KINDS.map(() => () => {})
-  EVENT_KINDS.forEach((kind, index) => {
-    const listener = () => onKind(kind)
-    listeners[index] = listener
-    source.addEventListener(kind, listener)
-  })
-  source.onopen = () => onLive?.(true)
-  source.onerror = () => onLive?.(false)
+  const connect = async () => {
+    if (closed) return
+    cleanup()
+    try {
+      const result = await request<{ ticket?: string }>(API.eventsTicket, {
+        method: "POST",
+        body: jsonBody({})
+      })
+      if (closed || !result.ticket) return
+      const source = new EventSource(withBase(API.events + "?ticket=" + encodeURIComponent(result.ticket)))
+      const listeners: Array<[string, () => void]> = []
+      for (const kind of EVENT_KINDS) {
+        const listener = () => onKind(kind)
+        listeners.push([kind, listener])
+        source.addEventListener(kind, listener)
+      }
+      active = { source, listeners }
+      source.onopen = () => onLive?.(true)
+      source.onerror = () => {
+        onLive?.(false)
+        if (closed) return
+        cleanup()
+        timer = window.setTimeout(() => void connect(), 3000)
+      }
+    } catch {
+      onLive?.(false)
+      if (!closed) timer = window.setTimeout(() => void connect(), 5000)
+    }
+  }
+
+  void connect()
 
   return () => {
-    EVENT_KINDS.forEach((kind, index) => {
-      const listener = listeners[index]
-      if (listener) source.removeEventListener(kind, listener)
-    })
-    source.close()
+    closed = true
+    if (timer !== undefined) window.clearTimeout(timer)
+    cleanup()
   }
 }
 

@@ -64,7 +64,7 @@ openssl rand -hex 32   # generate a token
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-Open `http://localhost:8787/paopao/?token=YOUR_TOKEN`.
+Open `http://localhost:8787/paopao/?token=YOUR_TOKEN`. The dashboard removes the token from the address bar immediately and keeps it locally; later requests use the `Authorization` header.
 
 The container binds to `127.0.0.1:8787`; put Nginx or Caddy in front for HTTPS.
 
@@ -83,13 +83,16 @@ $env:OAC_AUTH_TOKEN = "your-token"
 npm start
 ```
 
+Startup fails when `OAC_AUTH_TOKEN` is unset. For local debugging only, run `OAC_ALLOW_NO_AUTH=1 npm start`.
+
 ## Configuration
 
 ### Engine environment variables
 
 | Variable | Default | Required | Description |
 |---|---|---|---|
-| `OAC_AUTH_TOKEN` | empty | yes in production | Bearer token for dashboard and API; empty disables auth (local debugging only) |
+| `OAC_AUTH_TOKEN` | empty | yes | Bearer token for dashboard and API; startup fails when unset |
+| `OAC_ALLOW_NO_AUTH` | empty | no | Local debugging only; set to `1` to allow startup without a token |
 | `OAC_ENCRYPTION_KEY` | generated | no | 64-char hex (32 bytes) for encrypting credentials; stored in `<data>/.key` when omitted |
 | `OAC_HOST` | `0.0.0.0` | no | Listen address |
 | `OAC_PORT` | `8787` | no | Listen port |

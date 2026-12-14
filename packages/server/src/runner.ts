@@ -43,12 +43,10 @@ function resolveGoal(
   const value = targetValue.trim()
   const keyword = targetKeyword.trim()
   if (achieved) {
-    const goalAchieved =
-      !value ||
-      achieved.includes(value) ||
-      !keyword ||
-      [achieved, message, logs].join("\n").includes(keyword)
-    return { achievedValue: achieved, goalAchieved }
+    const haystack = [achieved, message, logs].join("\n")
+    const valueMatched = value ? achieved.includes(value) : true
+    const keywordMatched = keyword ? haystack.includes(keyword) : true
+    return { achievedValue: achieved, goalAchieved: valueMatched && keywordMatched }
   }
   if (keyword && [message, logs].join("\n").includes(keyword)) {
     return { achievedValue: value || keyword, goalAchieved: true }

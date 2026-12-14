@@ -272,5 +272,6 @@ export const API = {
   stats: "/api/stats",
   secrets: "/api/secrets",
   secret: (id: string) => `/api/secrets/${encodeURIComponent(id)}`,
-  events: "/api/events"
+  events: "/api/events",
+  eventsTicket: "/api/events/ticket",
 } as const

@@ -56,10 +56,14 @@ export function loadConfig(): Config {
   const dataDir = resolve(process.env.OAC_DATA_DIR ?? resolve(process.cwd(), "data"))
   mkdirSync(dataDir, { recursive: true })
   const authToken = process.env.OAC_AUTH_TOKEN ?? ""
+  const allowNoAuth = process.env.OAC_ALLOW_NO_AUTH === "1"
+  if (!authToken && !allowNoAuth) {
+    throw new Error("[config] 未设置 OAC_AUTH_TOKEN。生产环境必须配置令牌；仅本机调试可显式设置 OAC_ALLOW_NO_AUTH=1")
+  }
   if (authToken) {
     console.log("[config] 已启用 Bearer Token 鉴权")
   } else {
-    console.warn("[config] 未设置 OAC_AUTH_TOKEN，API 将无鉴权开放（仅建议本机调试使用）")
+    console.warn("[config] OAC_ALLOW_NO_AUTH=1：API 无鉴权开放，仅限本机调试使用")
   }
   const concurrency = Math.max(1, intEnv("OAC_CONCURRENCY", 2))
   return {

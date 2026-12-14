@@ -107,6 +107,8 @@ docker compose -f deploy/docker-compose.yml ps
 http://localhost:8787/paopao/?token=你的OAC_AUTH_TOKEN
 ```
 
+面板会立即把令牌从地址栏移除并保存在本机，后续请求统一走 `Authorization` 头。
+
 容器只监听 `127.0.0.1:8787`，请通过 Nginx / Caddy 反向代理对外提供 HTTPS。
 
 ### 方式二：本机 Node.js
@@ -115,6 +117,9 @@ http://localhost:8787/paopao/?token=你的OAC_AUTH_TOKEN
 npm install
 npm run build
 OAC_AUTH_TOKEN=你的令牌 npm start
+```
+
+未设置 `OAC_AUTH_TOKEN` 时服务会拒绝启动；仅本机调试可显式使用 `OAC_ALLOW_NO_AUTH=1 npm start`。
 ```
 
 PowerShell：
@@ -132,7 +137,8 @@ npm start
 
 | 变量 | 默认值 | 必填 | 说明 |
 |---|---|---|---|
-| `OAC_AUTH_TOKEN` | 空 | 生产必填 | 面板与 API 的 Bearer Token；为空时 API 无鉴权，仅限本机调试 |
+| `OAC_AUTH_TOKEN` | 空 | 是 | 面板与 API 的 Bearer Token；未设置时服务拒绝启动 |
+| `OAC_ALLOW_NO_AUTH` | 空 | 否 | 仅本机调试使用；设为 `1` 才允许无令牌启动 |
 | `OAC_ENCRYPTION_KEY` | 自动生成 | 否 | 64 位十六进制（32 字节），加密登录信息；不填会写入 `<data>/.key` |
 | `OAC_HOST` | `0.0.0.0` | 否 | 监听地址 |
 | `OAC_PORT` | `8787` | 否 | 监听端口 |
@@ -465,11 +471,13 @@ export default {
 
 ## REST API
 
-所有接口位于 `/api`，除 `/api/health` 外都接受：
+所有 `/api` 接口都需要：
 
 ```
 Authorization: Bearer <OAC_AUTH_TOKEN>
 ```
+
+SSE 例外：先 `POST /api/events/ticket` 获取一次性票据，再用 `/api/events?ticket=...` 建立连接。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -489,7 +497,8 @@ Authorization: Bearer <OAC_AUTH_TOKEN>
 | GET/PATCH/DELETE | `/api/secrets/:id` | 详情 / 更新 / 删除 |
 | GET | `/api/secrets/:id/values` | 读取字段值 |
 | POST | `/api/cron/preview` | 预览 cron |
-| GET | `/api/events` | SSE 实时事件（支持 `?token=`） |
+| POST | `/api/events/ticket` | 获取一次性 SSE 票据（需 Bearer Token） |
+| GET | `/api/events` | SSE 实时事件（`?ticket=`，票据 60 秒内单次有效） |
 | GET/PATCH | `/api/settings` | 面板设置 |
 
 创建或修改任务时：周期任务传 `cron`；一次性任务传 `scheduleType: "once"` 和 `runAt`（ISO 时间），执行后任务自动停用。

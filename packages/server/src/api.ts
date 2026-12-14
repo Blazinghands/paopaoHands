@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs"
+import { randomBytes, timingSafeEqual } from "node:crypto"
 import { resolve } from "node:path"
 import { Cron } from "croner"
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify"
@@ -94,6 +95,12 @@ function saveHiddenScriptIds(store: Store, ids: Set<string>): void {
   store.setState(HIDDEN_SCRIPTS_KEY, JSON.stringify([...ids]))
 }
 
+function tokenMatches(actual: string, expected: string): boolean {
+  const left = Buffer.from(actual)
+  const right = Buffer.from(expected)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
 function settingsPatch(body: Record<string, unknown>): SettingsPatch {
   const patch: SettingsPatch = {}
   if (body.notifyPolicy !== undefined) {
@@ -141,6 +148,34 @@ function safeScriptId(value: unknown, mode: TaskMode): string {
 
 function textValue(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback
+}
+
+function assertTimezone(timezone: string): void {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format()
+  } catch {
+    throw new Error(`时区无效：${timezone}`)
+  }
+}
+
+function assertCron(cron: string, timezone: string): void {
+  assertTimezone(timezone)
+  let job: Cron | undefined
+  try {
+    job = new Cron(cron, { timezone })
+  } catch (error) {
+    throw new Error(`cron 表达式无效：${errorMessage(error)}`)
+  } finally {
+    job?.stop()
+  }
+}
+
+function boundedNumber(value: unknown, fallback: number, min: number, max: number, label: string): number {
+  if (value === undefined || value === null || value === "") return fallback
+  const parsed = typeof value === "number" ? value : Number(value)
+  if (!Number.isFinite(parsed)) throw new Error(`${label}必须是数字`)
+  if (parsed < min || parsed > max) throw new Error(`${label}需在 ${min} 到 ${max} 之间`)
+  return Math.round(parsed)
 }
 
 function fieldType(value: unknown): FieldType {
@@ -247,18 +282,43 @@ function requestSignal(request: FastifyRequest): AbortSignal | undefined {
 export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<void> {
   const { config, store, registry, runner, scheduler, events } = deps
 
+  const eventTickets = new Map<string, number>()
+  const EVENT_TICKET_TTL_MS = 60_000
+  const MAX_EVENT_TICKETS = 256
+
+  const issueEventTicket = (): string => {
+    const now = Date.now()
+    for (const [ticket, expiresAt] of eventTickets) {
+      if (expiresAt <= now) eventTickets.delete(ticket)
+    }
+    while (eventTickets.size >= MAX_EVENT_TICKETS) {
+      const oldest = eventTickets.keys().next().value
+      if (oldest === undefined) break
+      eventTickets.delete(oldest)
+    }
+    const ticket = randomBytes(24).toString("base64url")
+    eventTickets.set(ticket, now + EVENT_TICKET_TTL_MS)
+    return ticket
+  }
+
+  const consumeEventTicket = (ticket: string): boolean => {
+    const expiresAt = eventTickets.get(ticket)
+    if (expiresAt === undefined) return false
+    eventTickets.delete(ticket)
+    return expiresAt > Date.now()
+  }
+
   app.addHook("onRequest", async (request, reply) => {
     if (!request.url.startsWith("/api/")) return undefined
     if (!config.authToken) return undefined
-    // 浏览器 EventSource 不能自定义请求头，因此 SSE 允许用 ?token= 传递同一令牌。
-    const queryToken = (request.query as { token?: unknown } | undefined)?.token
-    const authorized =
-      request.headers.authorization === `Bearer ${config.authToken}` ||
-      (typeof queryToken === "string" && queryToken === config.authToken)
-    if (!authorized) {
-      return fail(reply, 401, "未授权：请提供 Bearer Token 或 token 查询参数")
+    const url = new URL(request.url, "http://127.0.0.1")
+    // 浏览器 EventSource 不能设置请求头；SSE 使用一次性短时票据，避免长期令牌进入 URL 和日志。
+    if (request.method === "GET" && url.pathname === API.events) {
+      const ticket = (request.query as { ticket?: unknown } | undefined)?.ticket
+      if (typeof ticket === "string" && consumeEventTicket(ticket)) return undefined
     }
-    return undefined
+    if (tokenMatches(request.headers.authorization ?? "", `Bearer ${config.authToken}`)) return undefined
+    return fail(reply, 401, "未授权：请提供 Bearer Token")
   })
 
   app.get(API.health, async () => ({
@@ -430,13 +490,15 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
         enabled: body.enabled !== false,
         secretId: typeof body.secretId === "string" && body.secretId ? body.secretId : null,
         params: isObject(body.params) ? body.params : {},
-        timeoutMs: typeof body.timeoutMs === "number" && body.timeoutMs > 0 ? body.timeoutMs : 60_000,
-        retries: typeof body.retries === "number" && body.retries >= 0 ? body.retries : 2,
-        retryDelayMs: typeof body.retryDelayMs === "number" && body.retryDelayMs >= 0 ? body.retryDelayMs : 60_000,
+        timeoutMs: boundedNumber(body.timeoutMs, 60_000, 5_000, 600_000, "单次运行超时"),
+        retries: boundedNumber(body.retries, 2, 0, 10, "重试次数"),
+        retryDelayMs: boundedNumber(body.retryDelayMs, 60_000, 0, 3_600_000, "重试间隔"),
         notify: body.notify === "failure" ? "failure" : "always",
         targetValue: textValue(body.targetValue, ""),
         targetKeyword: textValue(body.targetKeyword, "")
       }
+      assertTimezone(input.timezone ?? config.timezone)
+      if (input.scheduleType === "cron") assertCron(input.cron ?? "", input.timezone ?? config.timezone)
       if (!registry.get(input.scriptId)) throw new Error(`未知脚本：${input.scriptId}`)
       if (input.secretId && !store.listSecrets().some((secret) => secret.id === input.secretId)) {
         throw new Error("关联的密钥不存在")
@@ -489,12 +551,19 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
         patch.secretId = typeof body.secretId === "string" && body.secretId ? body.secretId : null
       }
       if (body.params !== undefined) patch.params = isObject(body.params) ? body.params : {}
-      if (body.timeoutMs !== undefined) patch.timeoutMs = Number(body.timeoutMs) > 0 ? Number(body.timeoutMs) : 60_000
-      if (body.retries !== undefined) patch.retries = Number(body.retries) >= 0 ? Number(body.retries) : 2
-      if (body.retryDelayMs !== undefined) patch.retryDelayMs = Number(body.retryDelayMs) >= 0 ? Number(body.retryDelayMs) : 60_000
+      if (body.timeoutMs !== undefined) patch.timeoutMs = boundedNumber(body.timeoutMs, current.timeoutMs, 5_000, 600_000, "单次运行超时")
+      if (body.retries !== undefined) patch.retries = boundedNumber(body.retries, current.retries, 0, 10, "重试次数")
+      if (body.retryDelayMs !== undefined) patch.retryDelayMs = boundedNumber(body.retryDelayMs, current.retryDelayMs ?? 60_000, 0, 3_600_000, "重试间隔")
       if (body.notify !== undefined) patch.notify = body.notify === "failure" ? "failure" : "always"
       if (body.targetValue !== undefined) patch.targetValue = textValue(body.targetValue, "")
       if (body.targetKeyword !== undefined) patch.targetKeyword = textValue(body.targetKeyword, "")
+      const nextTimezone = patch.timezone ?? current.timezone
+      assertTimezone(nextTimezone)
+      if (nextType === "cron") {
+        const nextCron = patch.cron !== undefined ? patch.cron : current.cron
+        if (!nextCron) throw new Error("请填写 cron 表达式")
+        assertCron(nextCron, nextTimezone)
+      }
       const updated = store.updateTask(id, patch)
       if (!updated) return fail(reply, 404, "任务不存在")
       scheduler.refresh(updated)
@@ -675,6 +744,8 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     if (!store.deleteSecret(id)) return fail(reply, 404, "密钥不存在")
     return { ok: true }
   })
+
+  app.post(API.eventsTicket, async () => ({ ticket: issueEventTicket() }))
 
   app.get(API.events, (_request, reply) => {
     reply.hijack()
