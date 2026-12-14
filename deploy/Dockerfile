@@ -14,8 +14,8 @@ RUN find packages -name '*.tsbuildinfo' -delete && rm -rf packages/*/dist && npm
 FROM node:24-bookworm-slim
 WORKDIR /app
 # 浏览器模式需要 Chromium（站点反爬必须由真实浏览器执行 JS 挑战）
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends chromium fonts-liberation ca-certificates gosu \
+RUN apt-get -o Acquire::ForceIPv4=true update \
+    && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends chromium fonts-liberation ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app \
