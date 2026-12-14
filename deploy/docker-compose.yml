@@ -3,6 +3,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        APT_MIRROR: ${OAC_APT_MIRROR:-deb.debian.org}
     image: opencode-auto-checkin:local
     container_name: opencode-auto-checkin
     restart: unless-stopped

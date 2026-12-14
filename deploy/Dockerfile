@@ -13,8 +13,11 @@ RUN find packages -name '*.tsbuildinfo' -delete && rm -rf packages/*/dist && npm
 
 FROM node:24-bookworm-slim
 WORKDIR /app
-# 浏览器模式需要 Chromium（站点反爬必须由真实浏览器执行 JS 挑战）
-RUN apt-get -o Acquire::ForceIPv4=true update \
+# 浏览器模式需要 Chromium（站点反爬必须由真实浏览器执行 JS 挑战）。
+# 中国大陆服务器可传 --build-arg APT_MIRROR=mirrors.cloud.tencent.com 加速构建。
+ARG APT_MIRROR=deb.debian.org
+RUN sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::ForceIPv4=true update \
     && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends chromium fonts-liberation ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \

@@ -101,6 +101,8 @@ docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps
 ```
 
+镜像构建会从 Debian 源安装 Chromium。中国大陆服务器可在 `deploy/.env` 设置 `OAC_APT_MIRROR=mirrors.cloud.tencent.com` 加速下载，默认使用 `deb.debian.org`。
+
 打开：
 
 ```
