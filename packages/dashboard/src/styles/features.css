@@ -1051,6 +1051,11 @@
   background: var(--accent-soft);
 }
 
+.result-hero.is-warn {
+  border-color: color-mix(in srgb, var(--warning) 28%, transparent);
+  background: var(--warning-soft);
+}
+
 .result-hero-icon {
   display: grid;
   place-items: center;
@@ -1075,6 +1080,10 @@
 
 .is-running .result-hero-icon {
   color: var(--accent);
+}
+
+.is-warn .result-hero-icon {
+  color: var(--warning);
 }
 
 .result-hero-icon svg {
@@ -1131,6 +1140,10 @@
 
 .result-fact dd.is-no {
   color: var(--danger);
+}
+
+.result-fact dd.is-warn {
+  color: var(--warning);
 }
 
 .result-evidence {
@@ -1218,6 +1231,20 @@
   color: var(--danger);
   font-size: 10px;
   font-weight: 600;
+}
+
+.goal-note {
+  border-left-color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.goal-note .failure-note-kicker {
+  color: var(--warning);
+}
+
+.goal-note .failure-steps li span {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
 }
 
 /* ---------- 时间线 ---------- */

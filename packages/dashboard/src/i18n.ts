@@ -887,4 +887,11 @@ const EN: Record<string, string> = {
   "运行中的记录不能删除": "Running records cannot be deleted",
   "开始于 {time}": "Started {time}",
   "脚本正在执行，完成后这里会自动更新。": "The script is running. This page updates when it finishes.",
+  "脚本已完成操作，但没有匹配到设定的目标或成功标志，请核对下面的目标设置。": "The script finished, but the result did not match the configured goal or success marker. Check the goal settings below.",
+  "目标未匹配": "Goal not matched",
+  "脚本执行成功，但没有核对上目标": "The script succeeded, but the goal check did not pass",
+  "预期目标和实际结果不一致，或结果中没有出现「成功标志」。这通常不是登录或脚本错误，而是目标设置写得和页面实际文案不同。": "The expected goal and actual result differ, or the success marker is missing from the result. This is usually a goal setting mismatch rather than a login or script error.",
+  "核对任务里的「预期目标」和「成功标志」是否与结果一致": "Check that the task's expected goal and success marker match the result",
+  "把「成功标志」改成结果里稳定出现的文字，例如「余额」": "Change the success marker to text that reliably appears in the result, such as \"balance\"",
+  "保存后点「重跑」即可；本次运行结果仍然有效": "Save and click \"Run again\"; this run's result is still valid",
 }

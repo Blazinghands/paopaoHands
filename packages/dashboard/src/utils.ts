@@ -282,7 +282,7 @@ export function diagnoseFailure(message: string | null | undefined, logs?: strin
   const text = [String(message ?? ""), String(logs ?? "")].join("\n")
   if (!text.trim()) return null
 
-  if (/401|403|unauthor|unauthorized|forbidden|token[_ ]?expired|invalid[_ ]?token|令牌|过期|未授权|登录失效|重新登录/i.test(text)) {
+  if (/(?:HTTP[^\n]{0,12}|\bstatus[^\n]{0,8}|\bcode[^\n]{0,8}|错误|返回|状态码?)\s*(?:401|403)\b|\b(?:401|403)\s*(?:unauthorized|forbidden)|unauthor|forbidden|token[_ ]?expired|invalid[_ ]?token|(?:令牌|token).{0,12}(?:过期|失效|无效|被拒|拒绝)|(?:过期|失效|无效).{0,8}(?:令牌|token)|未授权|登录(?:信息|状态)?(?:已)?(?:失效|过期)|请先登录|重新登录/i.test(text)) {
     return {
       title: t("登录信息已失效"),
       reason: t("对方站点拒绝了这次请求，通常是 Cookie 或访问令牌过期，也可能是在别处退出登录导致。"),

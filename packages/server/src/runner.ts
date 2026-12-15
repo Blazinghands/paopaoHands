@@ -45,9 +45,15 @@ function resolveGoal(
   const keyword = targetKeyword.trim()
   if (achieved) {
     const haystack = [achieved, message, logs].join("\n")
-    const valueMatched = value ? achieved.includes(value) : true
     const keywordMatched = keyword ? haystack.includes(keyword) : true
-    return { achievedValue: achieved, goalAchieved: valueMatched && keywordMatched }
+    if (!value) return { achievedValue: achieved, goalAchieved: keywordMatched }
+    if (!keyword) return { achievedValue: achieved, goalAchieved: achieved.includes(value) }
+    // 带数字的目标值（如 $5、12 积分）需要严格匹配；文字描述由成功标志决定。
+    const numericTarget = /\d/.test(value)
+    return {
+      achievedValue: achieved,
+      goalAchieved: keywordMatched && (achieved.includes(value) || !numericTarget)
+    }
   }
   if (keyword && [message, logs].join("\n").includes(keyword)) {
     return { achievedValue: value || keyword, goalAchieved: true }

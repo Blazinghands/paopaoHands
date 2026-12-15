@@ -1,5 +1,5 @@
 import { t } from "../i18n"
-import { CheckIcon, CrossIcon, MinusIcon, SpinnerIcon } from "../icons"
+import { AlertIcon, CheckIcon, CrossIcon, MinusIcon, SpinnerIcon } from "../icons"
 import { diagnoseFailure, evidenceLines, plainGoalValue, plainResult } from "../utils"
 
 /**
@@ -24,38 +24,46 @@ export function ResultRecord({
   status?: string | null
 }) {
   const running = status === "running"
+  const failed = status === "failed"
+  const goalMissed = status === "success" && goalAchieved === false
   const evidence = evidenceLines(logs, keyword, 3)
-  const diagnosis = !running && (status === "failed" || goalAchieved === false) ? diagnoseFailure(message, logs) : null
+  const diagnosis = failed ? diagnoseFailure(message, logs) : null
   const tone = running
     ? "is-running"
-    : status === "failed" || goalAchieved === false
+    : failed
       ? "is-failed"
       : status === "already"
         ? "is-already"
-        : goalAchieved === true || status === "success"
-          ? "is-success"
-          : ""
-  const headline = status === "failed"
+        : goalMissed
+          ? "is-warn"
+          : goalAchieved === true || status === "success"
+            ? "is-success"
+            : ""
+  const headline = failed
     ? t("运行失败")
     : status === "already"
       ? t("今日已完成")
-      : status === "running"
+      : running
         ? t("正在运行")
         : status === "success"
           ? t("运行成功")
           : t("运行结果")
   const heroText = running
     ? t("脚本正在执行，完成后这里会自动更新。")
-    : status === "success" && plainGoalValue(achievedValue)
-      ? t("脚本已完成操作，实际结果见下方记录。")
-      : plainResult(message) || t("这次运行没有留下文字说明，可以查看下面的关键过程。")
+    : goalMissed
+      ? t("脚本已完成操作，但没有匹配到设定的目标或成功标志，请核对下面的目标设置。")
+      : status === "success" && plainGoalValue(achievedValue)
+        ? t("脚本已完成操作，实际结果见下方记录。")
+        : plainResult(message) || t("这次运行没有留下文字说明，可以查看下面的关键过程。")
   const icon = running
     ? <SpinnerIcon />
-    : status === "failed"
+    : failed
       ? <CrossIcon />
       : status === "already"
         ? <MinusIcon />
-        : <CheckIcon />
+        : goalMissed
+          ? <AlertIcon />
+          : <CheckIcon />
 
   return (
     <section className="result-card" aria-label={t("结果记录")}>
@@ -82,6 +90,21 @@ export function ResultRecord({
         </div>
       ) : null}
 
+      {goalMissed ? (
+        <div className="failure-note goal-note">
+          <div className="failure-note-head">
+            <span className="failure-note-kicker">{t("目标未匹配")}</span>
+            <strong>{t("脚本执行成功，但没有核对上目标")}</strong>
+          </div>
+          <p>{t("预期目标和实际结果不一致，或结果中没有出现「成功标志」。这通常不是登录或脚本错误，而是目标设置写得和页面实际文案不同。")}</p>
+          <ol className="failure-steps">
+            <li><span>1</span>{t("核对任务里的「预期目标」和「成功标志」是否与结果一致")}</li>
+            <li><span>2</span>{t("把「成功标志」改成结果里稳定出现的文字，例如「余额」")}</li>
+            <li><span>3</span>{t("保存后点「重跑」即可；本次运行结果仍然有效")}</li>
+          </ol>
+        </div>
+      ) : null}
+
       <dl className="result-facts">
         <div className="result-fact">
           <dt>{t("实际结果")}</dt>
@@ -95,14 +118,16 @@ export function ResultRecord({
         ) : null}
         <div className="result-fact">
           <dt>{t("达成情况")}</dt>
-          <dd className={running ? "" : goalAchieved === true || status === "already" ? "is-yes" : goalAchieved === false || status === "failed" ? "is-no" : ""}>
+          <dd className={running ? "" : goalAchieved === true || status === "already" ? "is-yes" : goalAchieved === false ? (goalMissed ? "is-warn" : "is-no") : status === "failed" ? "is-no" : ""}>
             {running
               ? t("执行中")
               : goalAchieved === true || status === "already"
                 ? t("已达成")
-                : goalAchieved === false || status === "failed"
+                : goalAchieved === false
                   ? t("未达成")
-                  : t("未判定")}
+                  : status === "failed"
+                    ? t("未达成")
+                    : t("未判定")}
           </dd>
         </div>
       </dl>
