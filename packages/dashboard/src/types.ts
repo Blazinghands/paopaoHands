@@ -13,7 +13,7 @@ export type ThemePreference = "system" | "light" | "dark"
 
 /* 本地等价类型：避免与 @oac/shared 的演进产生构建耦合。 */
 export type TaskMode = "http" | "browser"
-export type RunStatus = "success" | "already" | "failed"
+export type RunStatus = "running" | "success" | "already" | "failed"
 export type TaskStatus = "idle" | "running" | "success" | "failed"
 export type ScheduleType = "cron" | "once"
 export type FieldType = "text" | "password" | "number" | "boolean" | "select"
@@ -84,6 +84,7 @@ export interface RunRecord {
   targetKeyword?: string
   achievedValue?: string
   goalAchieved?: boolean
+  timeoutMs?: number
 }
 
 export interface SecretMeta {

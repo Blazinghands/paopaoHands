@@ -3,9 +3,11 @@ import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { StatusLabel } from "../components/Fields"
 import type { LogSource } from "../components/LogDrawer"
+import { ConfirmDialog } from "../components/Dialog"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
+import { RunCountdown } from "../components/RunProgress"
 import { PageHeader } from "../components/TopBar"
-import { CheckIcon, CrossIcon, MinusIcon, PlayIcon, RefreshIcon } from "../icons"
+import { CheckIcon, CrossIcon, MinusIcon, PlayIcon, RefreshIcon, TrashIcon } from "../icons"
 import type { BatchFilter, BatchState, Navigate, Notify, RunRecord, RunStatus, Task } from "../types"
 import { diagnoseFailure, durationUnit, durationValue, formatTime, plainGoalValue, plainResult } from "../utils"
 
@@ -40,13 +42,16 @@ export function RunsPage({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(status ?? "all")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [pendingDelete, setPendingDelete] = useState<RunRecord | null>(null)
+  const [pendingClear, setPendingClear] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => { setTaskFilter(taskId ?? "") }, [taskId])
   useEffect(() => { setStatusFilter(status ?? "all") }, [status])
 
   useEffect(() => {
     let active = true
-    setLoading(true)
+    if (runs.length === 0) setLoading(true)
     setError("")
     Promise.all([api.runs(undefined, 200), api.tasks()])
       .then(([runList, taskList]) => {
@@ -78,6 +83,38 @@ export function RunsPage({
     }
   }
 
+  const runDelete = async (id: string) => {
+    setDeleting(true)
+    try {
+      await api.deleteRun(id)
+      setRuns((list) => list.filter((item) => item.id !== id))
+      setPendingDelete(null)
+      notify(t("已删除执行记录"))
+      onRefresh()
+    } catch (cause) {
+      notify(errorMessage(cause))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const runClear = async () => {
+    setDeleting(true)
+    try {
+      const result = await api.clearRuns()
+      setRuns((list) => list.filter((item) => item.status === "running"))
+      setPendingClear(false)
+      notify(t("已删除 {count} 条记录", { count: result.deleted }))
+      onRefresh()
+    } catch (cause) {
+      notify(errorMessage(cause))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const deletable = runs.filter((run) => run.status !== "running").length
+
   const batchRuns = batch
     ? runs.filter((run) => batch.ids.includes(run.taskId) && new Date(run.startedAt).getTime() >= batch.at)
     : []
@@ -93,8 +130,12 @@ export function RunsPage({
         title={t("执行记录")}
         subtitle={visible.length > 0 ? t("共 {count} 条记录 · 点任意一行查看完整过程", { count: visible.length }) : t("每一次运行的结果与证据")}
         actions={
-          <button className="btn btn-secondary" type="button" disabled={batchBusy} onClick={() => onBatch("failed")}>
-            <RefreshIcon />{t("重跑失败的")}</button>
+          <>
+            <button className="btn btn-secondary" type="button" disabled={batchBusy} onClick={() => onBatch("failed")}>
+              <RefreshIcon />{t("重跑失败的")}</button>
+            <button className="btn btn-secondary" type="button" disabled={deletable === 0 || deleting} onClick={() => setPendingClear(true)}>
+              <TrashIcon />{t("清空记录")}</button>
+          </>
         }
       />
 
@@ -120,6 +161,7 @@ export function RunsPage({
         </select>
         <select className="select filter-select" aria-label={t("按状态筛选")} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
           <option value="all">{t("全部状态")}</option>
+          <option value="running">{t("执行中")}</option>
           <option value="success">{t("成功")}</option>
           <option value="already">{t("已签到")}</option>
           <option value="failed">{t("失败")}</option>
@@ -163,7 +205,11 @@ export function RunsPage({
                           <StatusLabel status={run.status} />
                           {diagnosis ? <span className="failure-tag">{diagnosis.title}</span> : null}
                         </span>
-                        <span className="cell-sub result-text" title={plainResult(run.message)}>{plainResult(run.message)}</span>
+                        {run.status === "running" ? (
+                          <RunCountdown startedAt={run.startedAt} timeoutMs={run.timeoutMs} label={run.taskName} compact />
+                        ) : (
+                          <span className="cell-sub result-text" title={plainResult(run.message)}>{plainResult(run.message)}</span>
+                        )}
                       </div>
                     </td>
                     <td className="cell-time">
@@ -173,7 +219,18 @@ export function RunsPage({
                     <td onClick={(event) => event.stopPropagation()}>
                       <div className="cell-actions">
                         <button className="btn btn-text" type="button" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>{t("查看结果")}</button>
-                        <button className="btn btn-text" type="button" onClick={() => void rerun(run)}><PlayIcon />{t("重跑")}</button>
+                        {run.status === "running" ? null : (
+                          <button className="btn btn-text" type="button" onClick={() => void rerun(run)}><PlayIcon />{t("重跑")}</button>
+                        )}
+                        <button
+                          className="btn btn-text btn-danger"
+                          type="button"
+                          disabled={run.status === "running" || deleting}
+                          title={run.status === "running" ? t("运行中的记录不能删除") : t("删除记录")}
+                          onClick={() => setPendingDelete(run)}
+                        >
+                          <TrashIcon />{t("删除")}
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -183,6 +240,26 @@ export function RunsPage({
           </table>
         </div>
       )}
+
+      {pendingDelete ? (
+        <ConfirmDialog
+          title={t("删除这条日志")}
+          description={t("确认删除这条执行记录？删除后无法恢复，相关统计也会减少。")}
+          confirmLabel={deleting ? t("删除中…") : t("删除记录")}
+          onConfirm={() => { if (!deleting) void runDelete(pendingDelete.id) }}
+          onCancel={() => { if (!deleting) setPendingDelete(null) }}
+        />
+      ) : null}
+
+      {pendingClear ? (
+        <ConfirmDialog
+          title={t("清空记录")}
+          description={t("确认清空全部执行记录？运行中的记录会保留，删除后无法恢复。")}
+          confirmLabel={deleting ? t("删除中…") : t("清空记录")}
+          onConfirm={() => { if (!deleting) void runClear() }}
+          onCancel={() => { if (!deleting) setPendingClear(false) }}
+        />
+      ) : null}
     </main>
   )
 }

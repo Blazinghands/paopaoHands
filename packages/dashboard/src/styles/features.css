@@ -1046,6 +1046,11 @@
   background: var(--warning-soft);
 }
 
+.result-hero.is-running {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--accent-soft);
+}
+
 .result-hero-icon {
   display: grid;
   place-items: center;
@@ -1066,6 +1071,10 @@
 
 .is-already .result-hero-icon {
   color: var(--warning);
+}
+
+.is-running .result-hero-icon {
+  color: var(--accent);
 }
 
 .result-hero-icon svg {
@@ -2333,5 +2342,215 @@
 
   .drawer-close {
     margin-left: 0;
+  }
+}
+
+/* ---------- 执行倒计时进度 ---------- */
+
+.run-progress {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 180px;
+}
+
+.run-progress-head,
+.run-progress-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  font-size: var(--text-xs);
+}
+
+.run-progress-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.run-pulse {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.run-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: run-pulse 1.6s ease-out infinite;
+}
+
+@keyframes run-pulse {
+  from { opacity: 0.7; transform: scale(0.6); }
+  to { opacity: 0; transform: scale(1.8); }
+}
+
+.run-progress-time {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-progress-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+
+.run-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 72%, var(--accent-soft)), var(--accent));
+  transition: width 250ms linear;
+  overflow: hidden;
+}
+
+.run-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.28) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.28) 75%,
+    transparent 75%
+  );
+  background-size: 14px 14px;
+  animation: run-stripes 0.8s linear infinite;
+}
+
+@keyframes run-stripes {
+  from { background-position: 0 0; }
+  to { background-position: 14px 0; }
+}
+
+.run-progress-ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-evenly;
+  pointer-events: none;
+}
+
+.run-progress-ticks i {
+  width: 1px;
+  background: var(--bg);
+  opacity: 0.6;
+}
+
+.run-progress--compact {
+  min-width: 140px;
+  gap: 4px;
+}
+
+.run-progress--compact .run-progress-track {
+  height: 6px;
+}
+
+.run-progress-foot {
+  color: var(--faint);
+}
+
+.run-progress.is-expired .run-progress-live,
+.run-progress.is-expired .run-progress-time {
+  color: var(--warning);
+}
+
+.run-progress.is-expired .run-progress-fill {
+  background: var(--warning);
+}
+
+.run-progress.is-expired .run-pulse,
+.run-progress.is-expired .run-pulse::after {
+  background: var(--warning);
+  border-color: var(--warning);
+}
+
+.running-panel {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+}
+
+.running-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.running-panel-head .section-title {
+  font-size: var(--text-sm);
+}
+
+.running-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-10);
+}
+
+.running-item {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+
+.running-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.running-item-head strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.log-drawer-meta {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-bottom: var(--space-12);
+}
+
+.log-drawer-meta .run-progress {
+  flex: 1;
+}
+
+.log-drawer-meta .btn {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-progress-fill::after,
+  .run-pulse::after {
+    animation: none;
+  }
+
+  .run-progress-fill {
+    transition: none;
   }
 }

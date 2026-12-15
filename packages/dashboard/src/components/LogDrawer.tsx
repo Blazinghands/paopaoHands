@@ -2,12 +2,13 @@ import { t } from "../i18n"
 import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { api, errorMessage } from "../api"
-import { Drawer } from "./Dialog"
+import { ConfirmDialog, Drawer } from "./Dialog"
+import { RunCountdown } from "./RunProgress"
 import { DetailTabs } from "./DetailTabs"
 import { StatusLabel } from "./Fields"
 import { ResultRecord } from "./ResultRecord"
 import { ErrorState, LoadingRows } from "./States"
-import { CheckIcon, CopyIcon, DownloadIcon, RefreshIcon, SearchIcon, SpinnerIcon } from "../icons"
+import { CheckIcon, CopyIcon, DownloadIcon, RefreshIcon, SearchIcon, SpinnerIcon, TrashIcon } from "../icons"
 import type { Notify, RunRecord, TrialResult } from "../types"
 import { durationUnit, durationValue, formatTime } from "../utils"
 
@@ -23,7 +24,8 @@ export function LogDrawer({
   notify,
   version = 0,
   live = false,
-  onRerun
+  onRerun,
+  onDeleted
 }: {
   source: LogSource | null
   onClose: () => void
@@ -31,6 +33,7 @@ export function LogDrawer({
   version?: number
   live?: boolean
   onRerun?: () => void
+  onDeleted?: () => void
 }) {
   const [run, setRun] = useState<RunRecord | null>(null)
   const [error, setError] = useState("")
@@ -38,6 +41,8 @@ export function LogDrawer({
   const [tab, setTab] = useState<"result" | "info" | "logs">("result")
   const [query, setQuery] = useState("")
   const [autoScroll, setAutoScroll] = useState(true)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const logRef = useRef<HTMLPreElement>(null)
 
   const runId = source?.runId
@@ -48,6 +53,7 @@ export function LogDrawer({
     setError("")
     setRun(null)
     setTab("result")
+    setConfirmDelete(false)
   }, [runId, trial])
 
   useEffect(() => {
@@ -73,6 +79,22 @@ export function LogDrawer({
   useEffect(() => {
     if (autoScroll && tab === "logs" && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
   }, [displayLogs, autoScroll, tab])
+
+  const removeRun = async () => {
+    if (!run) return
+    setDeleting(true)
+    try {
+      await api.deleteRun(run.id)
+      setConfirmDelete(false)
+      notify(t("已删除执行记录"))
+      onDeleted?.()
+      onClose()
+    } catch (cause) {
+      notify(errorMessage(cause))
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const copyLogs = () => {
     if (!navigator.clipboard) {
@@ -101,6 +123,7 @@ export function LogDrawer({
     (run ? run.taskName : trial ? t("试运行结果") : t("运行日志"))
 
   return (
+    <>
     <Drawer
       title={<span className="drawer-title-row"><StatusLabel status={status} emphasis /><span>{title}</span></span>}
       className="drawer--log"
@@ -112,6 +135,20 @@ export function LogDrawer({
 
       {trial || run ? (
         <>
+          {run ? (
+            <div className="log-drawer-meta">
+              {run.status === "running" ? (
+                <RunCountdown startedAt={run.startedAt} timeoutMs={run.timeoutMs} label={run.taskName} />
+              ) : (
+                <span className="cell-muted">{t("开始于 {time}", { time: formatTime(run.startedAt) })}</span>
+              )}
+              {run.status === "running" ? null : (
+                <button className="btn btn-text btn-danger" type="button" disabled={deleting} onClick={() => setConfirmDelete(true)}>
+                  <TrashIcon />{t("删除记录")}
+                </button>
+              )}
+            </div>
+          ) : null}
           <DetailTabs
             tabs={[
               { id: "result", label: t("结果") },
@@ -166,6 +203,16 @@ export function LogDrawer({
         </>
       ) : null}
     </Drawer>
+    {confirmDelete && run ? (
+      <ConfirmDialog
+        title={t("删除这条日志")}
+        description={t("确认删除这条执行记录？删除后无法恢复，相关统计也会减少。")}
+        confirmLabel={deleting ? t("删除中…") : t("删除记录")}
+        onConfirm={() => { if (!deleting) void removeRun() }}
+        onCancel={() => { if (!deleting) setConfirmDelete(false) }}
+      />
+    ) : null}
+    </>
   )
 }
 

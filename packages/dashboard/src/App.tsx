@@ -200,7 +200,7 @@ export function App() {
       ) : null}
       {logSource ? (
         <Suspense fallback={null}>
-          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version} live={live} onRerun={rerunFromLog} />
+          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version} live={live} onRerun={rerunFromLog} onDeleted={refresh} />
         </Suspense>
       ) : null}
       {toast ? (
