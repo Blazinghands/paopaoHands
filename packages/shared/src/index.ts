@@ -4,7 +4,7 @@
  */
 
 export type TaskMode = "http" | "browser"
-export type RunStatus = "success" | "already" | "failed"
+export type RunStatus = "running" | "success" | "already" | "failed"
 export type TaskStatus = "idle" | "running" | "success" | "failed"
 /** 周期任务按 cron 重复；一次性任务在 runAt 执行一次后自动停用。 */
 export type ScheduleType = "cron" | "once"
@@ -74,6 +74,8 @@ export interface RunRecord {
   targetValue?: string
   achievedValue?: string
   goalAchieved?: boolean
+  /** 任务的单次运行超时（毫秒），用于前端展示执行倒计时。 */
+  timeoutMs?: number
 }
 
 export interface SecretMeta {
@@ -159,6 +161,7 @@ export type ServerEvent =
   | { type: "run.started"; run: RunRecord }
   | { type: "run.finished"; run: RunRecord }
   | { type: "log"; taskId: string; runId: string; line: string }
+  | { type: "run.deleted"; runId: string }
   | { type: "runs.cleaned"; deleted: number }
 
 export interface TrialInput {

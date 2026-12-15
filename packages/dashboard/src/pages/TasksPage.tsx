@@ -6,6 +6,7 @@ import { StatusLabel } from "../components/Fields"
 import type { LogSource } from "../components/LogDrawer"
 import { RowMenu } from "../components/RowMenu"
 import { RunAllButton } from "../components/RunAllButton"
+import { RunCountdown } from "../components/RunProgress"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import { TaskDetailDrawer } from "../components/TaskDetailDrawer"
 import type { WizardRequest } from "../components/TaskWizard"
@@ -58,7 +59,7 @@ export function TasksPage({
 
   useEffect(() => {
     let active = true
-    setLoading(true)
+    if (tasks.length === 0) setLoading(true)
     setError("")
     Promise.all([api.tasks(), api.listScripts(), api.secrets(), api.runs(undefined, 200)])
       .then(([taskList, scriptList, secretList, runList]) => {
@@ -206,7 +207,9 @@ export function TasksPage({
                 const resultText = previous || task.lastMessage
                   ? plainResult(previous?.message ?? task.lastMessage)
                   : t("还没有运行过")
-                const failed = (previous?.status ?? task.status) === "failed"
+                const status = previous?.status ?? task.status
+                const failed = status === "failed"
+                const runningNow = status === "running"
                 return (
                   <tr key={task.id}>
                     <td className="cell-name">
@@ -218,8 +221,17 @@ export function TasksPage({
                     </td>
                     <td>
                       <div className="result-cell">
-                        <StatusLabel status={previous?.status ?? task.status} />
-                        <span className={"cell-sub result-text" + (failed ? " is-danger" : "")} title={resultText}>{resultText}</span>
+                        <StatusLabel status={status} />
+                        {runningNow ? (
+                          <RunCountdown
+                            startedAt={previous?.startedAt ?? task.lastRunAt ?? new Date().toISOString()}
+                            timeoutMs={previous?.timeoutMs ?? task.timeoutMs}
+                            label={task.name}
+                            compact
+                          />
+                        ) : (
+                          <span className={"cell-sub result-text" + (failed ? " is-danger" : "")} title={resultText}>{resultText}</span>
+                        )}
                       </div>
                     </td>
                     <td className="cell-schedule">

@@ -340,6 +340,15 @@ export class Store {
     return Number(this.db.prepare("DELETE FROM runs WHERE started_at < ?").run(cutoffISO).changes)
   }
 
+  deleteRun(id: string): boolean {
+    return Number(this.db.prepare("DELETE FROM runs WHERE id = ?").run(id).changes) > 0
+  }
+
+  /** 删除所有已结束的运行记录，保留正在运行的记录。 */
+  deleteFinishedRuns(): number {
+    return Number(this.db.prepare("DELETE FROM runs WHERE status != 'running'").run().changes)
+  }
+
   /**
    * 运行历史汇总。days 为统计窗口天数（含今天），retentionDays 仅写入结果供面板展示。
    * runs 表本身没有 script_id：有对应任务时通过 task_id 联表取 script_id / 任务名，
@@ -384,7 +393,7 @@ export class Store {
         COALESCE(t.name, r.task_name) AS group_name
       FROM runs r
       LEFT JOIN tasks t ON t.id = r.task_id
-      WHERE r.started_at >= ?
+      WHERE r.started_at >= ? AND r.status != 'running'
     `).all(since) as unknown as Row[]
 
     let totalRuns = 0

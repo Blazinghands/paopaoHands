@@ -378,7 +378,7 @@ function normalizeRun(raw: unknown): RunRecord {
     id: asString(record.id),
     taskId: asString(record.taskId),
     taskName: asString(record.taskName ?? record.name),
-    status: status === "success" || status === "already" || status === "failed" ? status : "failed",
+    status: status === "success" || status === "already" || status === "failed" || status === "running" ? status : "failed",
     message: asString(record.message),
     startedAt: asString(record.startedAt),
     finishedAt: asString(record.finishedAt),
@@ -387,7 +387,8 @@ function normalizeRun(raw: unknown): RunRecord {
     ...(optionalString(record.targetValue) ? { targetValue: optionalString(record.targetValue) } : {}),
     ...(optionalString(record.targetKeyword) ? { targetKeyword: optionalString(record.targetKeyword) } : {}),
     ...(optionalString(record.achievedValue) ? { achievedValue: optionalString(record.achievedValue) } : {}),
-    ...(typeof record.goalAchieved === "boolean" ? { goalAchieved: record.goalAchieved } : {})
+    ...(typeof record.goalAchieved === "boolean" ? { goalAchieved: record.goalAchieved } : {}),
+    ...(typeof record.timeoutMs === "number" ? { timeoutMs: record.timeoutMs } : {})
   }
 }
 
@@ -484,6 +485,15 @@ export const api = {
 
   run: (id: string) => request<unknown>(API.run(id)).then(normalizeRun),
 
+  deleteRun: (id: string): Promise<{ ok: boolean }> =>
+    request<unknown>(API.run(id), { method: "DELETE" }).then((raw) => ({ ok: asRecord(raw).ok !== false })),
+
+  clearRuns: (): Promise<CleanupResult> =>
+    request<unknown>(API.runs, { method: "DELETE" }).then((raw) => {
+      const record = asRecord(raw)
+      return { deleted: finiteNumber(record.deleted ?? record.count) }
+    }),
+
   getStats: () => request<unknown>(API.stats).then(normalizeStats),
 
   cleanupRuns: (): Promise<CleanupResult> =>
@@ -521,9 +531,9 @@ export const api = {
   }
 }
 
-export type EventKind = "task.updated" | "run.started" | "run.finished" | "log"
+export type EventKind = "task.updated" | "run.started" | "run.finished" | "log" | "run.deleted" | "runs.cleaned"
 
-const EVENT_KINDS: readonly EventKind[] = ["task.updated", "run.started", "run.finished", "log"]
+const EVENT_KINDS: readonly EventKind[] = ["task.updated", "run.started", "run.finished", "log", "run.deleted", "runs.cleaned"]
 
 /** SSE 只作为刷新信号，事件体由后续 REST 请求重新获取；onLive 报告连接状态。 */
 export function subscribeEvents(

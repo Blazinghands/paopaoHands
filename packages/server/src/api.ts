@@ -684,12 +684,32 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     const query = request.query as { taskId?: string; limit?: string; includeLogs?: string }
     const limit = query.limit ? Number(query.limit) : 50
     const includeLogs = query.includeLogs === "1" || query.includeLogs === "true"
-    return store.listRuns(query.taskId, Number.isFinite(limit) ? limit : 50, includeLogs)
+    const timeouts = new Map(store.listTasks().map((task) => [task.id, task.timeoutMs]))
+    return store
+      .listRuns(query.taskId, Number.isFinite(limit) ? limit : 50, includeLogs)
+      .map((run) => ({ ...run, timeoutMs: timeouts.get(run.taskId) ?? 120_000 }))
   })
 
   app.get("/api/runs/:id", async (request, reply) => {
     const run = store.getRun((request.params as { id: string }).id)
-    return run ?? fail(reply, 404, "运行记录不存在")
+    if (!run) return fail(reply, 404, "运行记录不存在")
+    return { ...run, timeoutMs: store.getTask(run.taskId)?.timeoutMs ?? 120_000 }
+  })
+
+  app.delete("/api/runs/:id", async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const run = store.getRun(id)
+    if (!run) return fail(reply, 404, "运行记录不存在")
+    if (run.status === "running") return fail(reply, 400, "运行中的记录不能删除")
+    store.deleteRun(id)
+    events.emit({ type: "run.deleted", runId: id })
+    return { ok: true }
+  })
+
+  app.delete(API.runs, async () => {
+    const deleted = store.deleteFinishedRuns()
+    if (deleted > 0) events.emit({ type: "runs.cleaned", deleted })
+    return { deleted }
   })
 
   app.post(API.runsCleanup, async () => {

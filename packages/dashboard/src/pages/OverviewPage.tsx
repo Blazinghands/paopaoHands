@@ -4,6 +4,7 @@ import { api, errorMessage } from "../api"
 import { ActivityBars } from "../components/ActivityBars"
 import { StatusLabel } from "../components/Fields"
 import { RunAllButton } from "../components/RunAllButton"
+import { RunCountdown } from "../components/RunProgress"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import { PageHeader } from "../components/TopBar"
 import type { WizardRequest } from "../components/TaskWizard"
@@ -44,7 +45,7 @@ export function OverviewPage({
 
   useEffect(() => {
     let active = true
-    setLoading(true)
+    if (tasks.length === 0) setLoading(true)
     setError("")
     Promise.all([api.tasks(), api.runs(undefined, 100)])
       .then(([taskList, runList]) => {
@@ -64,7 +65,8 @@ export function OverviewPage({
   const succeeded = today.filter((run) => run.status === "success").length
   const already = today.filter((run) => run.status === "already").length
   const failedToday = today.filter((run) => run.status === "failed").length
-  const running = tasks.filter((task) => task.status === "running").length
+  const runningTasks = tasks.filter((task) => task.status === "running")
+  const running = runningTasks.length
   const enabled = tasks.filter((task) => task.enabled).length
   const upcoming = tasks
     .filter((task) => task.enabled && task.nextRunAt)
@@ -114,6 +116,33 @@ export function OverviewPage({
               <span className="kpi-note">{nextRun ? t("按运行计划自动触发") : t("还没有排定时间")}</span>
             </div>
           </section>
+
+          {runningTasks.length > 0 ? (
+            <section className="running-panel" aria-label={t("正在执行的任务")}>
+              <div className="running-panel-head">
+                <span className="run-progress-live"><span className="run-pulse" aria-hidden="true" />{t("实时执行")}</span>
+                <h2 className="section-title">{t("{count} 个任务正在执行", { count: runningTasks.length })}</h2>
+              </div>
+              <div className="running-list">
+                {runningTasks.map((task) => {
+                  const run = runs.find((item) => item.taskId === task.id && item.status === "running")
+                  return (
+                    <article key={task.id} className="running-item">
+                      <div className="running-item-head">
+                        <strong>{task.name}</strong>
+                        <span className="cell-sub">{t("正在执行的任务")}</span>
+                      </div>
+                      <RunCountdown
+                        startedAt={run?.startedAt ?? task.lastRunAt ?? new Date().toISOString()}
+                        timeoutMs={run?.timeoutMs ?? task.timeoutMs}
+                        label={task.name}
+                      />
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          ) : null}
 
           {failedTasks.length > 0 || failedToday > 0 ? (
             <div className="failure-banner" role="status">
@@ -171,7 +200,11 @@ export function OverviewPage({
                         </td>
                         <td>
                           <StatusLabel status={run.status} />
-                          <span className="cell-main cell-muted result-line" title={plainResult(run.message)}>{plainResult(run.message)}</span>
+                          {run.status === "running" ? (
+                            <RunCountdown startedAt={run.startedAt} timeoutMs={run.timeoutMs} label={run.taskName} compact />
+                          ) : (
+                            <span className="cell-main cell-muted result-line" title={plainResult(run.message)}>{plainResult(run.message)}</span>
+                          )}
                         </td>
                         <td className="cell-time">{formatTime(run.startedAt)}</td>
                         <td className="cell-end">
