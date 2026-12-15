@@ -21,7 +21,7 @@ RUN sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sou
     && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends chromium fonts-liberation ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
-    && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app \
+    && useradd --system --gid app --home-dir /tmp --shell /usr/sbin/nologin app \
     && mkdir -p /app/data \
     && chown app:app /app/data
 COPY deploy/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

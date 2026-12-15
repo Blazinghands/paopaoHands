@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core"
+import { browserLaunchEnv } from "./browserEnv.js"
 import type { RunRecord, Task, TaskMode, TrialResult } from "@oac/shared"
 import type { Config } from "./config.js"
 import type { Store } from "./db.js"
@@ -131,6 +132,7 @@ export class Runner {
     const browser = await chromium.launch({
       headless: true,
       executablePath: this.config.chromiumPath || undefined,
+      env: browserLaunchEnv(),
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"]
     }).catch((error: unknown) => {
       const detail = error instanceof Error ? error.message : String(error)
