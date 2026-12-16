@@ -542,6 +542,15 @@ export function TaskWizard({
       goToStep(2)
       return
     }
+    if (descriptor && credentialFields.length > 0 && !credentialDone) {
+      const labels = credentialFields.filter((field) => field.required).map((field) => field.label || field.key)
+      setTrialError("")
+      setTrialResult(null)
+      setAutoTrialNote(t("还差登录信息没填：{fields}。请先在左边第 3 步填好，再点「试运行」检查。", { fields: labels.join("、") }))
+      notify(t("请先填写登录信息，再试运行"))
+      goToStep(3)
+      return
+    }
     const values = collectParams()
     if (!values) return
     setError("")
@@ -591,7 +600,28 @@ export function TaskWizard({
         setSuccessKind("text")
         setSuccess(parsed.targetKeyword)
       }
-      const matched = matchSecret(result.descriptor, secrets)
+      const credFields = scriptCredentials(result.descriptor)
+      const requiredCreds = credFields.filter((field) => field.required)
+      const generated = parsed.generatedSecrets ?? {}
+      const generatedValues: Record<string, string> = {}
+      for (const field of credFields) {
+        const value = String(generated[field.key] ?? "").trim()
+        if (value) generatedValues[field.key] = value
+      }
+      let matched = matchSecret(result.descriptor, secrets)
+      let savedGenerated = false
+      let generatedSaveFailed = false
+      if (Object.keys(generatedValues).length > 0 && requiredCreds.every((field) => Boolean(generatedValues[field.key]))) {
+        try {
+          const secret = await api.createSecret({ name: t("{name} · 首次运行登录信息", { name: result.descriptor.name }), values: generatedValues })
+          setSecrets((current) => [...current.filter((item) => item.id !== secret.id), secret])
+          matched = secret.id
+          savedGenerated = true
+        } catch {
+          generatedSaveFailed = true
+          matched = ""
+        }
+      }
       setSecretId(matched)
       setCredentialMode(matched ? "existing" : "new")
       setCredentialValues({})
@@ -600,14 +630,23 @@ export function TaskWizard({
       setPasteOpen(false)
       setParsed(null)
       setStep(2)
-      const requiredCreds = scriptCredentials(result.descriptor).filter((field) => field.required)
+      setTrialResult(null)
+      setTrialError("")
+      setAutoTrialNote("")
+      const missingRequiredParams = scriptFields(result.descriptor)
+        .filter((field) => field.required && (defaults[field.key] === undefined || defaults[field.key] === null || String(defaults[field.key]).trim() === ""))
+        .map((field) => field.label || field.key)
       if (requiredCreds.length > 0 && !matched) {
-        setAutoTrialNote(t("脚本已经建好了。请在左边填写登录信息，填好后点右上角「试运行」检查一次。"))
+        setAutoTrialNote(generatedSaveFailed
+          ? t("脚本已经建好了，但首次运行获取到的登录信息没能自动保存。请先在左边第 3 步重新填写登录信息（{fields}），填好后点右上角「试运行」检查一次。", { fields: requiredCreds.map((field) => field.label || field.key).join("、") })
+          : t("脚本已经建好了，先不用试运行。请先在左边第 3 步填写登录信息（{fields}），填好后点右上角「试运行」检查一次。", { fields: requiredCreds.map((field) => field.label || field.key).join("、") }))
         setStep(3)
         notify(t("脚本已创建，请填写登录信息后试运行"))
+      } else if (missingRequiredParams.length > 0) {
+        setAutoTrialNote(t("脚本已经建好了，先不用试运行。请先在左边第 2 步填写：{fields}，填好后再点右上角「试运行」检查一次。", { fields: missingRequiredParams.join("、") }))
+        notify(t("脚本已创建，请补全信息后试运行"))
       } else {
-        setAutoTrialNote("")
-        notify(t("脚本已创建，正在自动试运行…"))
+        notify(savedGenerated ? t("脚本已创建，首次运行的登录信息已自动保存，正在自动试运行…") : t("脚本已创建，正在自动试运行…"))
         void runTrialWith(result.descriptor.id, defaults, matched, parsed.targetValue ?? "", parsed.targetKeyword ?? "")
       }
     } catch (cause) {
@@ -1452,7 +1491,7 @@ export function TaskWizard({
                 <>
                   {descriptor && !pasteOpen && !pasteText.trim() ? (
                     <div className="studio-script-ready">
-                      <p className="studio-ai-lead">{t("脚本已经准备好，并且已经自动试运行过了。想换脚本时，再粘贴新的 AI 回复。")}</p>
+                      <p className="studio-ai-lead">{autoTrialNote ? t("脚本已经准备好，但还差一些信息才能试运行，请看下面的提示。") : t("脚本已经准备好，并且已经自动试运行过了。想换脚本时，再粘贴新的 AI 回复。")}</p>
                       <button className="btn btn-secondary" type="button" onClick={() => { setPasteOpen(true); setParsed(null) }}>
                         {t("换一个脚本")}
                       </button>
