@@ -1,0 +1,406 @@
+/* 页面级设计规范：Aura Prism 瓷面卡片、彩色按钮与卡片式脚本库。 */
+
+.page-head {
+  align-items: flex-end;
+  margin-bottom: 26px;
+}
+
+.page-title {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.page-actions {
+  gap: 10px;
+}
+
+/* ---------- 筛选 ---------- */
+
+.filter-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 18px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.filter-tab {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+
+.filter-tab:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.filter-tab[aria-pressed="true"] {
+  border-color: var(--border-info);
+  background: var(--grad-tint-info);
+  color: var(--text-info);
+  box-shadow: inset 0 1px 0 var(--gloss-top);
+}
+
+.filters {
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.filters .filter-select,
+.filters .select {
+  min-width: 168px;
+  height: 36px;
+  padding-left: 14px;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 0 var(--gloss-top), 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+/* ---------- 瓷面表格卡片 ---------- */
+
+.table-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-porcelain);
+  overflow-x: auto;
+}
+
+.table-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--pearl-rainbow-border);
+}
+
+.table-card .data-table th {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--bg-subtle) 0%, color-mix(in srgb, var(--bg-subtle) 72%, var(--surface)) 100%);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.table-card .data-table td {
+  padding: 16px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
+}
+
+.table-card .data-table tbody tr:hover {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-soft) 62%, transparent) 0%, transparent 62%);
+}
+
+.table-card .data-table tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.table-card .data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-card .row-link {
+  font-size: 15px;
+}
+
+.table-card .cell-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+
+.table-card .cell-actions {
+  gap: 8px;
+}
+
+.table-card .result-text,
+.table-card .result-line {
+  max-width: 330px;
+}
+
+.row-link {
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.row-edit {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-info);
+  border-radius: 9px;
+  background: var(--grad-tint-info);
+  color: var(--text-info);
+  box-shadow: inset 0 1px 0 var(--gloss-top);
+}
+
+.row-edit:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--grad-tint-info);
+  color: var(--text-info);
+  filter: brightness(1.03);
+}
+
+.row-more-wrap .btn-icon {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: inset 0 1px 0 var(--gloss-top), 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.row-more-wrap .btn-icon:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink);
+}
+
+/* ---------- 状态与模式标签 ---------- */
+
+.mode-text--http {
+  border-color: var(--border-success);
+  background: var(--grad-tint-success);
+  color: var(--text-success);
+}
+
+.mode-text--browser {
+  border-color: var(--border-info);
+  background: var(--grad-tint-info);
+  color: var(--text-info);
+}
+
+/* ---------- 脚本库卡片 ---------- */
+
+.script-card-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.script-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-porcelain);
+  overflow: hidden;
+  transition: transform var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+.script-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--grad-aurora);
+}
+
+.script-card--browser::before {
+  background: var(--grad-prism);
+}
+
+.script-card::after {
+  content: "";
+  position: absolute;
+  top: -44px;
+  right: -44px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent-3) 12%, transparent), transparent 68%);
+}
+
+.script-card--browser::after {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 68%);
+}
+
+.script-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+
+.script-card:active {
+  transform: translateY(0) scale(0.995);
+}
+
+.script-card-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.script-card-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 13px;
+  color: #FFFFFF;
+  background: var(--grad-aurora);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), var(--shadow-aurora);
+}
+
+.script-card--browser .script-card-icon {
+  background: var(--grad-prism);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), var(--shadow-prism);
+}
+
+.script-card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.script-card-title {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.script-card-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.script-card .script-name {
+  font-size: 16px;
+}
+
+.script-card .script-summary {
+  display: -webkit-box;
+  min-height: 42px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.script-card-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.script-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.script-meta-pill--key {
+  border-color: var(--border-success);
+  background: var(--grad-tint-success);
+  color: var(--text-success);
+}
+
+.script-meta-pill--usage {
+  border-color: var(--border-info);
+  background: var(--grad-tint-info);
+  color: var(--text-info);
+}
+
+.script-card-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.script-card-actions .btn {
+  height: 32px;
+  padding: 0 14px;
+}
+
+.script-card-actions .row-more-wrap {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .script-card-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 24px 16px 48px;
+  }
+
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .page-title {
+    font-size: 26px;
+  }
+
+  .page-actions {
+    flex-wrap: wrap;
+  }
+
+  .filter-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filter-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .table-card .data-table th,
+  .table-card .data-table td {
+    padding: 12px 14px;
+  }
+}

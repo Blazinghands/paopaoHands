@@ -4,7 +4,7 @@ import { Modal } from "./Dialog"
 import { Field } from "./Fields"
 import { SchedulePicker } from "./SchedulePicker"
 import { buildGenerationPrompt } from "../scriptSpec"
-import { scenarioByValue } from "../scenarios"
+import { scenarioByValue, scenarioSuccessSignal } from "../scenarios"
 import { ScenarioPicker } from "./ScenarioPicker"
 import { CheckIcon, ChevronRightIcon, CopyIcon, DownloadIcon, SparkIcon } from "../icons"
 import type { Notify } from "../types"
@@ -23,9 +23,9 @@ export interface PromptSuggestion {
 
 function loginOptions(): Array<{ value: LoginKind; label: string; hint: string }> {
   return [
-    { value: "cookie", label: t("用浏览器登录信息"), hint: t("最常见：从浏览器复制 Cookie，或登录后的一串登录信息。") },
-    { value: "account", label: t("用账号和密码"), hint: t("脚本会先登录，再完成签到；需要提供账号与密码。") },
-    { value: "browser", label: t("在浏览器里保持登录"), hint: t("适合需要验证码、页面由脚本渲染的站点。") },
+    { value: "cookie", label: t("用浏览器登录信息"), hint: t("最常见：从浏览器复制 Cookie 或登录后的一串登录信息。服务器自动运行，不需要你开着浏览器。") },
+    { value: "account", label: t("用账号和密码"), hint: t("服务器自动用账号密码登录并完成任务，不需要你开着浏览器。") },
+    { value: "browser", label: t("需要打开网页点按钮"), hint: t("服务器里的 Chromium 按脚本自动打开网页并点击（不是 AI Agent）；要登录时仍需提供 Cookie 等登录信息。") },
     { value: "none", label: t("不需要登录"), hint: t("公开页面或公开接口，不需要任何登录信息。") }
   ]
 }
@@ -76,7 +76,7 @@ export function PromptDialog({
   const [site, setSite] = useState("")
   const [login, setLogin] = useState<LoginKind>("cookie")
   const [successKind, setSuccessKind] = useState<SuccessKind>("text")
-  const [success, setSuccess] = useState(start.success)
+  const [success, setSuccess] = useState(scenarioSuccessSignal(start.value))
   const [targetValue, setTargetValue] = useState("")
   const [extra, setExtra] = useState("")
   const [noBrowser, setNoBrowser] = useState(false)
@@ -93,9 +93,9 @@ export function PromptDialog({
   const successOption = successOptions().find((item) => item.value === successKind) ?? successOptions()[0]!
 
   const credentialLine = () => {
-    if (login === "cookie") return t("使用浏览器登录信息。登录信息字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取。")
-    if (login === "account") return t("使用账号密码登录。登录信息字段：USERNAME、PASSWORD（必填）；先登录，再完成动作。")
-    if (login === "browser") return t("使用浏览器模式，依靠已保存的登录态；如需登录信息，声明 SESSION 字段并说明用途。")
+    if (login === "cookie") return t("使用 Cookie 登录信息。登录信息字段：COOKIE（必填）。不要写死，从 ctx.secrets 读取；脚本在服务器上自动运行，不需要用户开着浏览器。")
+    if (login === "account") return t("使用账号密码登录。登录信息字段：USERNAME、PASSWORD（必填）；脚本在服务器上自动登录，再完成动作，不需要用户开着浏览器。")
+    if (login === "browser") return t("使用 browser 模式：脚本在服务器内置 Chromium 中自动打开网页并点击（不是 AI Agent，不依赖用户本机浏览器或已保存登录态）。需要登录时必须声明 COOKIE 或 STORAGE_STATE（或 USERNAME、PASSWORD）等凭证字段，并从 ctx.secrets 读取。")
     return t("不需要登录，直接访问公开页面或接口。")
   }
 
@@ -212,7 +212,7 @@ export function PromptDialog({
                   setScenario(value)
                   const item = scenarioByValue(value)
                   setGoal(t(item.goal))
-                  setSuccess(t(item.success))
+                  setSuccess(scenarioSuccessSignal(value))
                   setError("")
                   setCopied(false)
                 }}
@@ -254,6 +254,7 @@ export function PromptDialog({
                   </button>
                 ))}
               </div>
+              <p className="section-note">{t("脚本都在服务器上自动运行，不需要你开着电脑或浏览器。浏览器模式由服务器里的 Chromium 按脚本自动点击，是固定程序而不是 AI Agent；每次都是全新浏览器，要登录时仍要提供 Cookie 或账号密码。")}</p>
               <label className="prompt-toggle">
                 <input
                   type="checkbox"
@@ -262,7 +263,7 @@ export function PromptDialog({
                 />
                 <span>
                   <strong>{t("我的 AI 不能访问网页")}</strong>
-                  <small>{t("勾选后，提示词会要求 AI 不要编造页面结构，并列出需要你补充的信息。")}</small>
+                  <small>{t("指帮你写脚本的 AI 不能上网看页面；勾选后会少猜页面细节，并列出需要你补充的信息。不影响任务运行时服务器自动打开网页。")}</small>
                 </span>
               </label>
             </section>
@@ -279,7 +280,13 @@ export function PromptDialog({
                     type="button"
                     className={"choice-card" + (successKind === item.value ? " is-active" : "")}
                     aria-pressed={successKind === item.value}
-                    onClick={() => { setSuccessKind(item.value); setCopied(false) }}
+                    onClick={() => {
+                      if (item.value !== successKind && (!success.trim() || success.trim() === scenarioSuccessSignal(scenario))) {
+                        setSuccess(item.value === "value" ? t("积分余额增加") : item.value === "response" ? t("HTTP 200 且 success=true") : t("签到成功"))
+                      }
+                      setSuccessKind(item.value)
+                      setCopied(false)
+                    }}
                   >
                     <strong>{item.label}</strong>
                     <span>{item.hint}</span>
@@ -337,7 +344,7 @@ export function PromptDialog({
               <div className="prompt-howto">
                 <strong>{t("接下来这样做")}</strong>
                 <ol>
-                  <li>{t("复制提示词，发给任意 AI（例如 OpenCode）。")}</li>
+                  <li>{t("点「复制提示词」，发给任意 AI（例如 OpenCode）。")}</li>
                   <li>{t("等 AI 返回两段内容：一段配置，一段代码。")}</li>
                   <li>{t("回到这里点「去粘贴结果」，整段粘贴即可自动识别。")}</li>
                 </ol>

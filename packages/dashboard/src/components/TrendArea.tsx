@@ -10,7 +10,7 @@ const PLOT_H = H - PAD.top - PAD.bottom
 
 const LAYERS = [
   { key: "failed", color: "var(--danger)", bottom: (day: DailyStat) => day.success + day.already, top: (day: DailyStat) => day.total },
-  { key: "already", color: "var(--warning)", bottom: (day: DailyStat) => day.success, top: (day: DailyStat) => day.success + day.already },
+  { key: "already", color: "var(--accent-2)", bottom: (day: DailyStat) => day.success, top: (day: DailyStat) => day.success + day.already },
   { key: "success", color: "var(--success)", bottom: () => 0, top: (day: DailyStat) => day.success }
 ] as const
 
@@ -114,17 +114,6 @@ export function TrendArea({ daily }: { daily: DailyStat[] }) {
             </g>
           )
         })}
-
-        {daily.length > 0 ? (
-          <rect
-            className="chart-today-band"
-            x={pointX(lastIndex) - step / 2}
-            y={PAD.top - 10}
-            width={Math.max(step, 30)}
-            height={PLOT_H + 14}
-            rx={10}
-          />
-        ) : null}
 
         {daily.length > 0
           ? LAYERS.map((layer) => {

@@ -1,3 +1,5 @@
+import { t } from "./i18n"
+
 export type ScenarioGroup = "act" | "observe" | "custom"
 
 export interface Scenario {
@@ -114,6 +116,22 @@ export const SCENARIOS: Scenario[] = [
     group: "custom"
   }
 ]
+
+const SUCCESS_SIGNALS: Record<string, string> = {
+  checkin: "签到成功",
+  quota: "领取成功",
+  activity: "任务完成",
+  query: "查询成功",
+  sync: "同步成功",
+  monitor: "检查成功",
+  remind: "发送成功"
+}
+
+/** 给任务引擎用的成功标志必须是可以直接匹配的短文字，不能是解释句。 */
+export function scenarioSuccessSignal(value: string): string {
+  const signal = SUCCESS_SIGNALS[value]
+  return signal ? t(signal) : ""
+}
 
 export function scenarioByValue(value: string): Scenario {
   return SCENARIOS.find((item) => item.value === value) ?? SCENARIOS[0]!

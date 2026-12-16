@@ -40,10 +40,6 @@
   font-weight: 600;
 }
 
-.chart-today-band {
-  fill: color-mix(in srgb, var(--accent) 7%, transparent);
-}
-
 .chart-average {
   stroke: color-mix(in srgb, var(--accent-2) 55%, transparent);
   stroke-width: 1.2;
@@ -105,8 +101,8 @@
 
 .chart-bar--already,
 .chart-swatch--already {
-  fill: var(--warning);
-  background: var(--warning);
+  fill: var(--accent-2);
+  background: var(--accent-2);
 }
 
 .chart-bar--failed,
@@ -210,7 +206,6 @@
 
 .chart-link {
   margin-top: var(--space-4);
-  margin-left: -8px;
 }
 
 .chart-data {
@@ -414,7 +409,7 @@
 }
 
 .stat-dist-seg--already {
-  background: var(--warning);
+  background: var(--accent-2);
 }
 
 .stat-dist-seg--failed {
@@ -912,7 +907,7 @@
 }
 
 .task-stat-seg--already {
-  background: var(--warning);
+  background: var(--accent-2);
 }
 
 .task-stat-seg--failed {
@@ -1042,8 +1037,8 @@
 }
 
 .result-hero.is-already {
-  border-color: color-mix(in srgb, var(--warning) 24%, transparent);
-  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--accent-2) 26%, transparent);
+  background: var(--accent-2-soft);
 }
 
 .result-hero.is-running {
@@ -1075,7 +1070,7 @@
 }
 
 .is-already .result-hero-icon {
-  color: var(--warning);
+  color: var(--accent-2);
 }
 
 .is-running .result-hero-icon {
@@ -2122,7 +2117,7 @@
 }
 
 :root[data-theme="dark"] .scenario-group--custom {
-  --group-ink: #2A1E0C;
+  --group-ink: #082F49;
 }
 
 .scenario-group-head {

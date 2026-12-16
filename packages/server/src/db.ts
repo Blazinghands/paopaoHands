@@ -485,10 +485,12 @@ export class Store {
         iv: text(row, "iv"),
         tag: text(row, "tag")
       }
+      const values = decryptValues(blob, this.key)
       return {
         id: text(row, "id"),
         name: text(row, "name"),
-        keys: Object.keys(decryptValues(blob, this.key)),
+        keys: Object.keys(values),
+        emptyKeys: Object.entries(values).filter(([, value]) => !String(value ?? "").trim()).map(([key]) => key),
         createdAt: text(row, "created_at"),
         updatedAt: text(row, "updated_at")
       }

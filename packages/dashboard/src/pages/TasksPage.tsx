@@ -191,7 +191,7 @@ export function TasksPage({
           onAction={() => (tasks.length === 0 ? onOpenWizard({}) : (setSearch(""), setFilter("all")))}
         />
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap table-card">
           <table className="data-table data-table--tasks">
             <thead>
               <tr>
@@ -241,7 +241,7 @@ export function TasksPage({
                     <td>
                       <div className="cell-actions">
                         <button
-                          className="btn btn-sm btn-secondary run-cell"
+                          className="btn btn-sm btn-aurora run-cell"
                           type="button"
                           disabled={busyId === task.id}
                           onClick={() => void run(task)}
@@ -250,7 +250,7 @@ export function TasksPage({
                         </button>
                         <button className="btn btn-sm btn-secondary" type="button" onClick={() => setDetailId(task.id)}>{t("详情")}</button>
                         <button
-                          className="btn btn-icon row-action"
+                          className="btn btn-icon row-edit"
                           type="button"
                           aria-label={t("编辑")}
                           title={t("编辑")}

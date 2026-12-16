@@ -152,7 +152,7 @@ export function StatusLabel({
 }
 
 export function ModeBadge({ mode }: { mode: TaskMode }) {
-  return <span className="mode-text">{mode === "browser" ? t("浏览器") : "HTTP"}</span>
+  return <span className={"mode-text mode-text--" + mode}>{mode === "browser" ? t("浏览器") : "HTTP"}</span>
 }
 
 export function SearchField({

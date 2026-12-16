@@ -35,7 +35,7 @@ export const BrandMarkIcon = (props: IconProps) => (
     <path
       d="m8.1 10.9 2.5 2.5 5.1-5"
       fill="none"
-      stroke="#147A69"
+      stroke="#FFFFFF"
       strokeWidth={2.2}
     />
   </Icon>
