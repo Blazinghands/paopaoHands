@@ -33,6 +33,13 @@ interface GoalValue {
  * 判定「实现后的目标值」。优先信任脚本通过 ctx.goal 上报的值；
  * 没有上报时，用任务的目标关键字在消息/日志中兜底匹配。
  */
+function usableKeyword(keyword: string): string {
+  const value = keyword.trim()
+  if (!value || value.length > 24) return ""
+  if (/[。！？；，,;!?]|或者|或|例如/.test(value)) return ""
+  return value
+}
+
 function resolveGoal(
   reportedGoal: string,
   targetValue: string,
@@ -42,12 +49,19 @@ function resolveGoal(
 ): GoalValue {
   const achieved = reportedGoal.trim()
   const value = targetValue.trim()
-  const keyword = targetKeyword.trim()
+  // 兼容旧任务：误把整句描述存成 success marker 时，不再把它当关键词去硬匹配。
+  const keyword = usableKeyword(targetKeyword)
   if (achieved) {
     const haystack = [achieved, message, logs].join("\n")
     const keywordMatched = keyword ? haystack.includes(keyword) : true
     if (!value) return { achievedValue: achieved, goalAchieved: keywordMatched }
-    if (!keyword) return { achievedValue: achieved, goalAchieved: achieved.includes(value) }
+    if (!keyword) {
+      const numericTarget = /\d/.test(value)
+      return {
+        achievedValue: achieved,
+        goalAchieved: numericTarget ? achieved.includes(value) || haystack.includes(value) : true
+      }
+    }
     // 带数字的目标值（如 $5、12 积分）需要严格匹配；文字描述由成功标志决定。
     const numericTarget = /\d/.test(value)
     return {
@@ -55,8 +69,12 @@ function resolveGoal(
       goalAchieved: keywordMatched && (achieved.includes(value) || !numericTarget)
     }
   }
-  if (keyword && [message, logs].join("\n").includes(keyword)) {
+  const evidence = [message, logs].join("\n")
+  if (keyword && evidence.includes(keyword)) {
     return { achievedValue: value || keyword, goalAchieved: true }
+  }
+  if (value && !/\d/.test(value) && evidence.includes(value)) {
+    return { achievedValue: value, goalAchieved: true }
   }
   return { achievedValue: "", goalAchieved: false }
 }

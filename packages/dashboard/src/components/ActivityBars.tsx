@@ -10,7 +10,7 @@ const PLOT_H = H - PAD.top - PAD.bottom
 
 const GRADIENT_COLORS = {
   success: "var(--success)",
-  already: "var(--warning)",
+  already: "var(--accent-2)",
   failed: "var(--danger)"
 } as const
 
@@ -76,17 +76,6 @@ export function ActivityBars({ daily, compact = false }: { daily: DailyStat[]; c
             </g>
           )
         })}
-
-        {daily.length > 0 ? (
-          <rect
-            className="chart-today-band"
-            x={PAD.left + band * (daily.length - 1) + (band - Math.max(barW + 20, band - 8)) / 2}
-            y={PAD.top - 8}
-            width={Math.max(barW + 20, band - 8)}
-            height={PLOT_H + 10}
-            rx={10}
-          />
-        ) : null}
 
         {daily.map((day, index) => {
           const cx = PAD.left + band * index + band / 2

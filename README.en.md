@@ -17,13 +17,13 @@
 PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or browser scripts on a schedule (or on demand), records each run's goal, actual result and evidence, and exposes three entry points: a web dashboard, an MCP server, and an OpenCode plugin.
 
 - **Your data stays on your server.** Tasks, runs and credentials live in a local SQLite database.
-- **No code required to create a task.** Pick a scenario, generate a script prompt, paste the AI reply, and the dashboard creates the script for you.
+- **No code required to create a task.** A 5-step click-through wizard builds the prompt for AI; paste the reply back and the dashboard recognizes it, creates the script and runs a trial automatically.
 - **Failures are explained.** Every run states what happened, what was actually obtained, whether the goal was met, and what to fix.
 
 ## Features
 
 - Tasks: scheduled / one-time / manual runs, enable/disable, duplicate, batch run, retries, notification policy
-- Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view
+- Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view; script library shown as a card grid with mode and parameters
 - Credentials: AES-256-GCM encrypted, never returned by logs or MCP
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
@@ -151,15 +151,16 @@ Never expose port `8787` directly to the internet.
 ## Using the dashboard
 
 1. **Overview**: today's successes/failures, running tasks, next run, 7-day chart, recent runs.
-2. **Tasks → New task**:
-   - pick a scenario (check-in, quota, daily tasks, balance, sync, monitor, reminder, other)
-   - choose an existing script or let AI generate one from a guided prompt
-   - copy the prompt, paste the AI reply back, and the dashboard creates the script
-   - fill credentials inline, choose a schedule and retry policy
+2. **Tasks → New task**: a full-page workspace with the form on the left and the AI assistant on the right.
+   - 5 clickable steps: Task → Script → Credentials → Schedule → Success. Jump to any step from the top bar; entered values are kept. Every step has Back / Next buttons at the bottom. A local draft is saved and restored automatically.
+   - Step 1 only requires "What should this task do?". Task name, site URL and extra notes are optional — leave them blank and AI will decide. Scenario templates (check-in, quota, daily tasks, balance, sync, monitor, reminder, other) can prefill a common example.
+   - Choose an existing script or let AI generate one. In the right-hand assistant, click **Copy prompt** on the Prompt tab to send the text to any AI, then paste its whole reply into the **Paste script** tab; the dashboard recognizes it, creates the script and runs a trial automatically.
+   - **Browser mode**: browser scripts are fixed programs run by the built-in headless Chromium on the server. They are not an AI agent working on the fly, do not need the user's computer or browser to be open, and never read the user's local browser session. Provide credentials such as cookies or username/password when the site needs login; they are encrypted and attached on save.
+   - Enabling a task checks that the required credentials for its script are filled and non-empty.
 3. **Runs**: filter by task/result, open a run to see actual result, expected goal, goal status and evidence.
-4. **Scripts**: generate by scenario, write by hand, trial run, view source.
+4. **Scripts**: two-column card grid with mode-specific color bars and icons; generate by scenario, write by hand, trial run, duplicate as a new script, view source.
 5. **Credentials**: manage cookies, accounts and tokens; values are masked by default.
-6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status.
+6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. The default theme is a fresh white iridescent palette (Aura Prism); dark mode has its own adapted colors.
 
 Schedules use a scroll wheel: once, daily, weekly, monthly, hourly, every N minutes, or a custom expression. A one-time task disables itself after it runs.
 

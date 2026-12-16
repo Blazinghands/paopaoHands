@@ -18,7 +18,7 @@ export function ResultDonut({ success, already, failed, completion }: Props) {
   const total = success + already + failed
   const segments = [
     { key: "success", value: success, color: "var(--success)" },
-    { key: "already", value: already, color: "var(--warning)" },
+    { key: "already", value: already, color: "var(--accent-2)" },
     { key: "failed", value: failed, color: "var(--danger)" }
   ]
   let offset = 0

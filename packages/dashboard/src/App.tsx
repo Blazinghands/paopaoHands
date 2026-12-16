@@ -212,6 +212,31 @@ export function App() {
     }
   }
 
+  if (wizard) {
+    return (
+      <div className="studio-root">
+        <Suspense fallback={<div className="studio-loading"><TableSkeleton columns={[4, 2]} rows={6} /></div>}>
+          <TaskWizard
+            request={wizard}
+            notify={notify}
+            live={live}
+            onOpenLog={openLog}
+            onClose={() => setWizard(null)}
+            onDone={() => { setWizard(null); refresh() }}
+          />
+        </Suspense>
+        {logSource ? (
+          <Suspense fallback={null}>
+            <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version + logVersion} live={live} onRerun={rerunFromLog} onDeleted={refresh} />
+          </Suspense>
+        ) : null}
+        {toast ? (
+          <div className="toast" role="status" key={toast.id}>{toast.message}</div>
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -229,18 +254,6 @@ export function App() {
       </div>
       {connectionOpen ? (
         <ConnectionDialog token={token} onSave={saveConnection} onClose={() => setConnectionOpen(false)} />
-      ) : null}
-      {wizard ? (
-        <Suspense fallback={null}>
-          <TaskWizard
-            request={wizard}
-            notify={notify}
-            live={live}
-            onOpenLog={openLog}
-            onClose={() => setWizard(null)}
-            onDone={() => { setWizard(null); refresh() }}
-          />
-        </Suspense>
       ) : null}
       {logSource ? (
         <Suspense fallback={null}>

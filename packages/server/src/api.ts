@@ -57,6 +57,21 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function assertTaskCredentials(store: Store, registry: ScriptRegistry, scriptId: string, secretId: string | null): void {
+  const script = registry.get(scriptId)
+  if (!script) throw new Error(`未知脚本：${scriptId}`)
+  const required = script.descriptor.credentials.filter((field) => field.required)
+  if (required.length === 0) return
+  const labels = required.map((field) => field.label || field.key).join("、")
+  if (!secretId) throw new Error(`这个脚本需要登录信息：${labels}，请填写或关联登录信息后再启用。`)
+  const meta = store.listSecrets().find((secret) => secret.id === secretId)
+  if (!meta) throw new Error("关联的密钥不存在")
+  const missing = required.filter((field) => !meta.keys.includes(field.key) || (meta.emptyKeys ?? []).includes(field.key))
+  if (missing.length > 0) {
+    throw new Error(`关联的登录信息缺少或为空：${missing.map((field) => field.label || field.key).join("、")}，请补全后再启用。`)
+  }
+}
+
 function normalizeSettings(value: unknown): Settings {
   const next: Settings = { ...DEFAULT_SETTINGS, notifyChannels: [...DEFAULT_SETTINGS.notifyChannels] }
   if (!isObject(value)) return next
@@ -503,6 +518,7 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
       if (input.secretId && !store.listSecrets().some((secret) => secret.id === input.secretId)) {
         throw new Error("关联的密钥不存在")
       }
+      if (input.enabled) assertTaskCredentials(store, registry, input.scriptId, input.secretId ?? null)
       const created = store.createTask(input)
       scheduler.refresh(created)
       const task = store.getTask(created.id)!
@@ -564,6 +580,12 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
         if (!nextCron) throw new Error("请填写 cron 表达式")
         assertCron(nextCron, nextTimezone)
       }
+      const nextSecretId = patch.secretId !== undefined ? patch.secretId : current.secretId ?? null
+      if (nextSecretId && !store.listSecrets().some((secret) => secret.id === nextSecretId)) {
+        throw new Error("关联的密钥不存在")
+      }
+      const nextEnabled = patch.enabled !== undefined ? patch.enabled : current.enabled
+      if (nextEnabled) assertTaskCredentials(store, registry, patch.scriptId ?? current.scriptId, nextSecretId)
       const updated = store.updateTask(id, patch)
       if (!updated) return fail(reply, 404, "任务不存在")
       scheduler.refresh(updated)

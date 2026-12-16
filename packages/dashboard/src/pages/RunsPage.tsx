@@ -131,9 +131,9 @@ export function RunsPage({
         subtitle={visible.length > 0 ? t("共 {count} 条记录 · 点任意一行查看完整过程", { count: visible.length }) : t("每一次运行的结果与证据")}
         actions={
           <>
-            <button className="btn btn-secondary" type="button" disabled={batchBusy} onClick={() => onBatch("failed")}>
+            <button className="btn btn-aurora" type="button" disabled={batchBusy} onClick={() => onBatch("failed")}>
               <RefreshIcon />{t("重跑失败的")}</button>
-            <button className="btn btn-secondary" type="button" disabled={deletable === 0 || deleting} onClick={() => setPendingClear(true)}>
+            <button className="btn btn-sunset" type="button" disabled={deletable === 0 || deleting} onClick={() => setPendingClear(true)}>
               <TrashIcon />{t("清空记录")}</button>
           </>
         }
@@ -180,7 +180,7 @@ export function RunsPage({
           onAction={() => (runs.length === 0 ? navigate({ name: "tasks" }) : clear())}
         />
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap table-card">
           <table className="data-table data-table--runs">
             <thead>
               <tr>
@@ -218,12 +218,12 @@ export function RunsPage({
                     </td>
                     <td onClick={(event) => event.stopPropagation()}>
                       <div className="cell-actions">
-                        <button className="btn btn-text" type="button" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>{t("查看结果")}</button>
+                        <button className="btn btn-sm btn-secondary" type="button" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>{t("查看结果")}</button>
                         {run.status === "running" ? null : (
-                          <button className="btn btn-text" type="button" onClick={() => void rerun(run)}><PlayIcon />{t("重跑")}</button>
+                          <button className="btn btn-sm btn-aurora-soft" type="button" onClick={() => void rerun(run)}><PlayIcon />{t("重跑")}</button>
                         )}
                         <button
-                          className="btn btn-text btn-danger"
+                          className="btn btn-sm btn-danger-soft"
                           type="button"
                           disabled={run.status === "running" || deleting}
                           title={run.status === "running" ? t("运行中的记录不能删除") : t("删除记录")}

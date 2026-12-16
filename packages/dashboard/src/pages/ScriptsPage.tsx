@@ -11,7 +11,7 @@ import { NewScriptDialog } from "../components/ScriptDialogs"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import type { WizardRequest } from "../components/TaskWizard"
 import { PageHeader } from "../components/TopBar"
-import { PlayIcon, PlusIcon, RefreshIcon, SparkIcon, TrashIcon } from "../icons"
+import { LinkIcon, MonitorIcon, PlayIcon, PlusIcon, RefreshIcon, SparkIcon, TrashIcon } from "../icons"
 import type { FieldDescriptor, Notify, ScriptDescriptor, Task } from "../types"
 import { fieldsDefaults, scriptCredentials, scriptFields } from "../utils"
 
@@ -197,39 +197,43 @@ export function ScriptsPage({
             const fields = scriptFields(script)
             const creds = scriptCredentials(script)
             return (
-              <article className="script-card" key={script.id}>
-                <div className="script-card-head">
+              <article className={"script-card script-card--" + script.mode} key={script.id}>
+                <div className="script-card-main">
+                  <span className="script-card-icon" aria-hidden="true">
+                    {script.mode === "browser" ? <MonitorIcon /> : <LinkIcon />}
+                  </span>
                   <div className="script-card-title">
-                    <button className="row-link script-name" type="button" onClick={() => setDetail(script)}>{script.name}</button>
-                    <p className="script-summary">{script.summary || t("暂无描述")}</p>
-                    <div className="script-card-meta">
+                    <div className="script-card-title-row">
+                      <button className="row-link script-name" type="button" onClick={() => setDetail(script)}>{script.name}</button>
                       <ModeBadge mode={script.mode} />
-                      <span>{script.source ?? (script.builtin ? t("内置") : t("自定义"))}</span>
-                      <span className="meta-sep">·</span>
-                      <span>{fields.length > 0 ? t("{count} 个运行参数", { count: fields.length }) : t("无需参数")}</span>
-                      {creds.length > 0 ? <><span className="meta-sep">·</span><span>{t("需要 {count} 项登录信息", { count: creds.length })}</span></> : null}
-                      <span className="meta-sep">·</span>
-                      <span>{t("{count} 个任务在用", { count: usage(script) })}</span>
                     </div>
+                    <p className="script-summary">{script.summary || t("暂无描述")}</p>
                   </div>
-                  <div className="script-card-actions">
-                    <button
-                      className="btn btn-primary btn-sm"
-                      type="button"
-                      onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
-                    >
-                      {t("用此脚本")}</button>
-                    <button className="btn btn-secondary btn-sm" type="button" onClick={() => setDetail(script)}>{t("详情")}</button>
-                    <RowMenu
-                      items={script.builtin
-                        ? [{ label: t("删除脚本"), onClick: () => setPending(script) }]
-                        : [
-                            { label: t("编辑脚本"), onClick: () => setEditing(script) },
-                            { label: t("复制为新脚本"), onClick: () => setCopying(script) },
-                            { label: t("删除脚本"), onClick: () => setPending(script) }
-                          ]}
-                    />
-                  </div>
+                </div>
+                <div className="script-card-meta">
+                  <span className="script-meta-pill">{script.source ?? (script.builtin ? t("内置") : t("自定义"))}</span>
+                  <span className="script-meta-pill">{fields.length > 0 ? t("{count} 个运行参数", { count: fields.length }) : t("无需参数")}</span>
+                  {creds.length > 0 ? <span className="script-meta-pill script-meta-pill--key">{t("需要 {count} 项登录信息", { count: creds.length })}</span> : null}
+                  <span className="script-meta-pill script-meta-pill--usage">{t("{count} 个任务在用", { count: usage(script) })}</span>
+                </div>
+                <div className="script-card-actions">
+                  <button
+                    className="btn btn-primary btn-sm"
+                    type="button"
+                    onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
+                  >
+                    {t("用此脚本")}</button>
+                  <button className="btn btn-secondary btn-sm" type="button" onClick={() => setDetail(script)}>{t("详情")}</button>
+                  <RowMenu
+                    items={script.builtin
+                      ? [{ label: t("删除脚本"), onClick: () => setPending(script) }]
+                      : [
+                          { label: t("编辑脚本"), onClick: () => setEditing(script) },
+                          { label: t("复制为新脚本"), onClick: () => setCopying(script) },
+                          { label: t("删除脚本"), onClick: () => setPending(script) }
+                        ]
+                    }
+                  />
                 </div>
               </article>
             )
@@ -311,8 +315,8 @@ export function ScriptsPage({
           )}
 
           <div className="drawer-sticky-actions">
-            <button className="btn btn-text btn-danger" type="button" onClick={() => { setDetail(null); setPending(detail) }}><TrashIcon />{t("删除脚本")}</button>
-            <button className="btn btn-text" type="button" onClick={() => void trial(detail)}><PlayIcon />{t("试运行")}</button>
+            <button className="btn btn-danger-soft" type="button" onClick={() => { setDetail(null); setPending(detail) }}><TrashIcon />{t("删除脚本")}</button>
+            <button className="btn btn-aurora" type="button" onClick={() => void trial(detail)}><PlayIcon />{t("试运行")}</button>
             <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); onOpenWizard({ initialScriptId: detail.id, initialStep: 2 }) }}>{t("用此脚本新建任务")}</button>
           </div>
         </Drawer>

@@ -163,7 +163,7 @@ const SYSTEM_PROMPT = [
   "export default { descriptor: {...}, async run(ctx) { ... } }。",
   "descriptor 必须包含 id/name/mode/summary/credentials/params；credentials 与 params 的元素为 {key,label,type,required?,options?,placeholder?}。",
   "run(ctx) 可用 ctx.http.request(method,url,body,options)、ctx.http.get(url)、ctx.http.post(url,body)、ctx.http.setCookieHeader(cookie)、ctx.secrets（对象）、ctx.params（对象）、ctx.log(line)、ctx.state.get(key)/set(key,value)、ctx.signal、ctx.goal(value)。",
-  "browser 模式用 const session = await ctx.browser()，通过 session.page / session.context 操作，最后在 finally 中 await session.close()。",
+  "browser 模式用 const session = await ctx.browser()（服务器内置无头 Chromium，按脚本自动点击，不是 AI Agent，不依赖用户本机浏览器或已保存登录态；每次全新会话，需要登录时必须声明凭证字段并从 ctx.secrets 读取），通过 session.page / session.context 操作，最后在 finally 中 await session.close()。",
   "返回 { status: 'success'|'already'|'failed', message: string }；若能从响应中读出可验证收益（如额度、积分、金额），可选调用 ctx.goal('可验证目标值')。禁止 import 任何本地模块，禁止顶层副作用，禁止写入日志中的密钥或 Cookie。",
   "id 只能是小写字母、数字、连字符或下划线；不要使用内置 id http-generic、browser-generic、ping。"
 ].join("\n")

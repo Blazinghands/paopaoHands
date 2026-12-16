@@ -91,6 +91,7 @@ export interface SecretMeta {
   id: string
   name: string
   keys: string[]
+  emptyKeys?: string[]
   createdAt: string
   updatedAt: string
 }
