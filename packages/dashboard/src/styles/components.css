@@ -450,11 +450,15 @@
   display: flex;
   align-items: center;
   gap: var(--space-8);
+  padding: 4px 10px 4px 5px;
+  border-radius: var(--radius-pill);
   color: var(--faint);
   font-size: var(--text-sm);
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
 .wizard-steps li.is-active {
+  background: var(--accent-soft);
   color: var(--ink);
   font-weight: 600;
 }

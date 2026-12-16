@@ -217,3 +217,26 @@ export const EyeOffIcon = (props: IconProps) => (
     <path d="M10 10a2.8 2.8 0 0 0 4 4" />
   </Icon>
 )
+
+export const CalendarIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="3" y="5" width="18" height="16" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3 10h18" />
+    <path d="m8.5 15 2.3 2.3 4.7-4.6" />
+  </Icon>
+)
+
+export const GiftIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+    <path d="M3 7.5h18V11H3zM12 7.5V21" />
+    <path d="M12 7.5C10.5 4.5 8.8 3.5 7.5 4.4 6.3 5.2 7 7 9 7.5zM12 7.5c1.5-3 3.2-4 4.5-3.1 1.2.8.5 2.6-1.5 3.1z" />
+  </Icon>
+)
+
+export const BellIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 9a6 6 0 0 1 12 0c0 4 1.5 5.5 2.5 6.5H3.5C4.5 14.5 6 13 6 9z" />
+    <path d="M10 19a2 2 0 0 0 4 0" />
+  </Icon>
+)
