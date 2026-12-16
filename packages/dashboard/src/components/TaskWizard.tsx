@@ -11,7 +11,7 @@ import { ScenarioPicker } from "./ScenarioPicker"
 import { SchedulePicker } from "./SchedulePicker"
 import { LoadingRows } from "./States"
 import { SecretForm } from "./SecretForm"
-import { ChevronRightIcon, CloseIcon, PlusIcon, SparkIcon, TrashIcon } from "../icons"
+import { ChevronRightIcon, CloseIcon, FileIcon, PlusIcon, SparkIcon, TrashIcon } from "../icons"
 import { parseGenerationOutput } from "../scriptSpec"
 import type { ParsedScript } from "../scriptSpec"
 import { scenarioByValue } from "../scenarios"
@@ -460,12 +460,16 @@ export function TaskWizard({
 
               <div className="wizard-source">
                 <div className="wizard-source-head">
-                  <h4>{t("选好场景后，用哪种方式生成脚本？")}</h4>
-                  <p>{t("已有脚本就复用；没有就让 AI 按上面的场景生成。")}</p>
+                  <span className="wizard-source-icon" aria-hidden="true"><SparkIcon /></span>
+                  <div>
+                    <h4>{t("选好场景后，用哪种方式生成脚本？")}</h4>
+                    <p>{t("已有脚本就复用；没有就让 AI 按上面的场景生成。")}</p>
+                  </div>
                 </div>
                 <div className="wizard-source-grid">
-                  <div className="source-card">
+                  <div className="source-card source-card--library">
                     <div className="source-card-title">
+                      <span className="source-card-icon" aria-hidden="true"><FileIcon /></span>
                       <strong>{t("用现成的脚本")}</strong>
                     </div>
                     <p>
@@ -477,6 +481,7 @@ export function TaskWizard({
                   </div>
                   <div className="source-card is-recommended">
                     <div className="source-card-title">
+                      <span className="source-card-icon" aria-hidden="true"><SparkIcon /></span>
                       <strong>{t("让 AI 按这个场景生成")}</strong>
                       <span className="source-tag">{t("推荐")}</span>
                     </div>
@@ -485,8 +490,12 @@ export function TaskWizard({
                   </div>
                 </div>
 
-                <button className="btn btn-text wizard-paste-link" type="button" onClick={() => setView("paste")}>
-                  {t("已经有 AI 返回的内容？直接粘贴识别")}</button>
+                <div className="wizard-paste-row">
+                  <span className="wizard-paste-divider" aria-hidden="true" />
+                  <button className="btn btn-text wizard-paste-link" type="button" onClick={() => setView("paste")}>
+                    {t("已经有 AI 返回的内容？直接粘贴识别")}</button>
+                  <span className="wizard-paste-divider" aria-hidden="true" />
+                </div>
               </div>
             </>
           ) : null}

@@ -16,7 +16,8 @@ function computeNext(cron: string, timezone: string): string | null {
 }
 
 export class Scheduler {
-  private readonly timer: NodeJS.Timeout
+  private timer: NodeJS.Timeout | null = null
+  private ready = false
   private readonly cleanupTimer: NodeJS.Timeout
 
   constructor(
@@ -26,12 +27,32 @@ export class Scheduler {
     private readonly events: EventBus
   ) {
     this.recomputeAll()
-    this.timer = setInterval(() => this.tick(), 30_000)
-    this.timer.unref()
+    this.ready = true
+    this.scheduleNext()
     // 启动时清理一次，之后每小时清理；只删 runs，不动任务/密钥/state。
     this.cleanupRuns()
     this.cleanupTimer = setInterval(() => this.cleanupRuns(), 60 * 60 * 1000)
     this.cleanupTimer.unref()
+  }
+
+  /** 按最早的下次运行时间安排定时器，到点立即触发；最长 60 秒复查一次。 */
+  private scheduleNext(): void {
+    if (!this.ready) return
+    if (this.timer) clearTimeout(this.timer)
+    const now = Date.now()
+    let earliest = Infinity
+    for (const task of this.store.listTasks()) {
+      if (!task.enabled || !task.nextRunAt) continue
+      const due = new Date(task.nextRunAt).getTime()
+      if (Number.isFinite(due) && due < earliest) earliest = due
+    }
+    const delay = earliest === Infinity ? 60_000 : Math.max(0, Math.min(earliest - now, 60_000))
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.tick()
+      this.scheduleNext()
+    }, delay)
+    this.timer.unref()
   }
 
   /** 按保留天数删除过期运行记录，返回删除条数并广播 runs.cleaned。 */
@@ -56,11 +77,13 @@ export class Scheduler {
           : null
         : computeNext(task.cron, task.timezone)
     if (next !== task.nextRunAt) this.store.setTaskRuntime(task.id, { nextRunAt: next })
+    this.scheduleNext()
   }
 
   remove(taskId: string): void {
-    // 任务删除后 nextRunAt 随记录一起消失，这里无需额外状态
+    // 任务删除后 nextRunAt 随记录一起消失，重新安排定时器即可。
     void taskId
+    this.scheduleNext()
   }
 
   private tick(): void {

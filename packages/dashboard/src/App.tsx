@@ -10,14 +10,34 @@ import type { WizardRequest } from "./components/TaskWizard"
 import { OverviewPage } from "./pages/OverviewPage"
 import type { BatchFilter, BatchState, Notify, ThemePreference, View } from "./types"
 
-const TasksPage = lazy(() => import("./pages/TasksPage").then((module) => ({ default: module.TasksPage })))
-const RunsPage = lazy(() => import("./pages/RunsPage").then((module) => ({ default: module.RunsPage })))
-const ScriptsPage = lazy(() => import("./pages/ScriptsPage").then((module) => ({ default: module.ScriptsPage })))
-const StatsPage = lazy(() => import("./pages/StatsPage").then((module) => ({ default: module.StatsPage })))
-const SecretsPage = lazy(() => import("./pages/SecretsPage").then((module) => ({ default: module.SecretsPage })))
-const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })))
-const TaskWizard = lazy(() => import("./components/TaskWizard").then((module) => ({ default: module.TaskWizard })))
-const LogDrawer = lazy(() => import("./components/LogDrawer").then((module) => ({ default: module.LogDrawer })))
+const loadTasksPage = () => import("./pages/TasksPage")
+const loadRunsPage = () => import("./pages/RunsPage")
+const loadScriptsPage = () => import("./pages/ScriptsPage")
+const loadStatsPage = () => import("./pages/StatsPage")
+const loadSecretsPage = () => import("./pages/SecretsPage")
+const loadSettingsPage = () => import("./pages/SettingsPage")
+const loadTaskWizard = () => import("./components/TaskWizard")
+const loadLogDrawer = () => import("./components/LogDrawer")
+
+const TasksPage = lazy(() => loadTasksPage().then((module) => ({ default: module.TasksPage })))
+const RunsPage = lazy(() => loadRunsPage().then((module) => ({ default: module.RunsPage })))
+const ScriptsPage = lazy(() => loadScriptsPage().then((module) => ({ default: module.ScriptsPage })))
+const StatsPage = lazy(() => loadStatsPage().then((module) => ({ default: module.StatsPage })))
+const SecretsPage = lazy(() => loadSecretsPage().then((module) => ({ default: module.SecretsPage })))
+const SettingsPage = lazy(() => loadSettingsPage().then((module) => ({ default: module.SettingsPage })))
+const TaskWizard = lazy(() => loadTaskWizard().then((module) => ({ default: module.TaskWizard })))
+const LogDrawer = lazy(() => loadLogDrawer().then((module) => ({ default: module.LogDrawer })))
+
+const IDLE_PRELOADS = [
+  loadTaskWizard,
+  loadLogDrawer,
+  loadTasksPage,
+  loadRunsPage,
+  loadStatsPage,
+  loadScriptsPage,
+  loadSecretsPage,
+  loadSettingsPage
+]
 
 const THEME_KEY = "oac.theme"
 
@@ -43,6 +63,7 @@ export function App() {
   const lang = useSyncExternalStore(subscribeLang, getLang, getLang)
   const [view, setView] = useState<View>({ name: "overview" })
   const [version, setVersion] = useState(0)
+  const [logVersion, setLogVersion] = useState(0)
   const [token, setToken] = useState(readToken)
   const [preference, setPreference] = useState<ThemePreference>(readPreference)
   const [systemDark, setSystemDark] = useState(systemIsDark)
@@ -57,7 +78,28 @@ export function App() {
   const lastLogTick = useRef(0)
 
   const refresh = useCallback(() => setVersion((current) => current + 1), [])
+  const bumpLog = useCallback(() => setLogVersion((current) => current + 1), [])
   const notify = useCallback<Notify>((message) => setToast({ id: Date.now() + Math.random(), message }), [])
+
+  useEffect(() => {
+    let cancelled = false
+    const preload = () => {
+      if (cancelled) return
+      for (const load of IDLE_PRELOADS) void load().catch(() => undefined)
+    }
+    let idleId: number | undefined
+    let timer: number | undefined
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(preload, { timeout: 2500 })
+    } else {
+      timer = window.setTimeout(preload, 900)
+    }
+    return () => {
+      cancelled = true
+      if (idleId !== undefined) window.cancelIdleCallback(idleId)
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [])
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)")
@@ -87,10 +129,12 @@ export function App() {
         const now = Date.now()
         if (now - lastLogTick.current < 500) return
         lastLogTick.current = now
+        bumpLog()
+        return
       }
       refresh()
     }, setLive)
-  }, [token, refresh])
+  }, [token, refresh, bumpLog])
 
   useEffect(() => {
     let active = true
@@ -200,7 +244,7 @@ export function App() {
       ) : null}
       {logSource ? (
         <Suspense fallback={null}>
-          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version} live={live} onRerun={rerunFromLog} onDeleted={refresh} />
+          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version + logVersion} live={live} onRerun={rerunFromLog} onDeleted={refresh} />
         </Suspense>
       ) : null}
       {toast ? (

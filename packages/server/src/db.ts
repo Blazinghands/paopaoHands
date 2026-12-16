@@ -146,6 +146,7 @@ export class Store {
         logs TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS runs_task_time ON runs(task_id, started_at DESC);
+      CREATE INDEX IF NOT EXISTS runs_started_at ON runs(started_at DESC);
       CREATE TABLE IF NOT EXISTS secrets (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,

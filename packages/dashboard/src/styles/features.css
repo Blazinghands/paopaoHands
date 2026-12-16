@@ -2091,19 +2091,66 @@
 
 .scenario-groups {
   display: grid;
-  gap: var(--space-20);
+  gap: var(--space-16);
 }
 
 .scenario-group {
+  --group-color: var(--accent);
+  --group-soft: var(--accent-soft);
+  --group-ink: var(--accent-ink);
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--group-color) 24%, var(--border));
+  border-left: 3px solid var(--group-color);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--group-soft) 82%, transparent), transparent 58%),
+    var(--surface);
+}
+
+.scenario-group--observe {
+  --group-color: var(--accent-2);
+  --group-soft: var(--accent-2-soft);
+  --group-ink: var(--accent-2-ink);
+}
+
+.scenario-group--custom {
+  --group-color: var(--accent-3);
+  --group-soft: var(--accent-3-soft);
+  --group-ink: #FFFFFF;
+}
+
+:root[data-theme="dark"] .scenario-group--custom {
+  --group-ink: #2A1E0C;
 }
 
 .scenario-group-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-8);
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.scenario-group-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--group-color) 14%, var(--surface));
+  color: var(--group-color);
+}
+
+.scenario-group-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.scenario-group-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .scenario-group-head h4 {
@@ -2113,7 +2160,7 @@
 }
 
 .scenario-group-head p {
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--text-xs);
 }
 
@@ -2137,43 +2184,124 @@
 
 .scenario-card {
   position: relative;
-  min-height: 88px;
+  min-height: 104px;
   align-content: start;
-  padding-right: calc(var(--space-14, 14px) + 18px);
+  gap: var(--space-6);
+  padding: var(--space-12);
+  border-color: color-mix(in srgb, var(--border) 76%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
 
-.scenario-check {
-  position: absolute;
-  top: var(--space-12);
-  right: var(--space-12);
+.scenario-card:hover {
+  border-color: color-mix(in srgb, var(--group-color) 45%, var(--border));
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.scenario-card.is-active {
+  border-color: var(--group-color);
+  background: color-mix(in srgb, var(--group-soft) 84%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--group-color) 30%, transparent);
+}
+
+.scenario-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+
+.choice-card .scenario-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--group-color) 11%, var(--surface));
+  color: var(--group-color);
+  font-size: inherit;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.scenario-card.is-active .scenario-icon {
+  background: var(--group-color);
+  color: var(--group-ink);
+}
+
+.scenario-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.choice-card .scenario-check {
+  position: static;
   display: grid;
   place-items: center;
   width: 18px;
   height: 18px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--group-color) 32%, var(--border));
   border-radius: 50%;
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease);
+  background: transparent;
+  color: var(--group-ink);
+  font-size: inherit;
+  opacity: 1;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
 }
 
 .scenario-card.is-active .scenario-check {
-  opacity: 1;
+  border-color: var(--group-color);
+  background: var(--group-color);
 }
 
 .scenario-check svg {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
+}
+
+.choice-card .scenario-desc {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
 }
 
 .wizard-source {
   display: grid;
-  gap: var(--space-12);
+  gap: var(--space-16);
   margin-top: var(--space-4);
+  padding-top: var(--space-20);
+  border-top: 1px solid var(--border);
 }
 
 .wizard-source-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+}
+
+.wizard-source-icon {
   display: grid;
-  gap: var(--space-4);
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
+}
+
+.wizard-source-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .wizard-source-head h4 {
@@ -2183,7 +2311,8 @@
 }
 
 .wizard-source-head p {
-  color: var(--faint);
+  margin-top: 2px;
+  color: var(--muted);
   font-size: var(--text-xs);
 }
 
@@ -2196,7 +2325,7 @@
 .source-card-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-8);
 }
 
@@ -2204,16 +2333,53 @@
   position: relative;
   display: grid;
   align-content: start;
-  gap: var(--space-6);
+  gap: var(--space-8);
+  overflow: hidden;
   padding: var(--space-16);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: var(--surface);
+  transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+}
+
+.source-card--library:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
 }
 
 .source-card.is-recommended {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  background:
+    linear-gradient(145deg, var(--accent-soft), color-mix(in srgb, var(--accent-2-soft) 55%, var(--surface)));
+}
+
+.source-card.is-recommended::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--gradient-brand);
+}
+
+.source-card-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.source-card.is-recommended .source-card-icon {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+}
+
+.source-card-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .source-card strong {
@@ -2226,7 +2392,7 @@
   color: var(--muted);
   font-size: var(--text-xs);
   line-height: 1.6;
-  min-height: 34px;
+  min-height: 40px;
 }
 
 .source-card .btn {
@@ -2235,6 +2401,7 @@
 }
 
 .source-tag {
+  margin-left: auto;
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--accent);
@@ -2243,8 +2410,26 @@
   white-space: nowrap;
 }
 
+.wizard-paste-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.wizard-paste-divider {
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+
 .wizard-paste-link {
-  justify-self: start;
+  flex: none;
+  justify-self: auto;
+  color: var(--muted);
+}
+
+.wizard-paste-link:hover {
+  color: var(--accent);
 }
 
 .paste-input {
@@ -2363,8 +2548,20 @@
     grid-template-columns: 1fr;
   }
 
+  .scenario-group {
+    padding: var(--space-12);
+  }
+
   .wizard-subhead {
     flex-direction: column;
+  }
+
+  .wizard-paste-row {
+    justify-content: center;
+  }
+
+  .wizard-paste-divider {
+    display: none;
   }
 
   .drawer-close {
