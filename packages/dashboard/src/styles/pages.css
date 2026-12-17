@@ -577,158 +577,136 @@
   color: var(--accent-5-text);
 }
 
-/* 登录信息页：概览统计 */
+/* 登录信息页：顶部汇总条 */
 
-.secret-overview {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 4px 0 16px;
-}
-
-.secret-stat {
-  --stat-accent: var(--accent);
-  --stat-soft: var(--accent-soft);
-  --stat-ink: var(--accent-text);
+.secret-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--stat-accent) 20%, var(--border));
-  border-radius: 14px;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--stat-soft) 78%, var(--surface)) 0%, var(--surface) 74%);
+  gap: 8px 24px;
+  margin: 4px 0 14px;
+  padding: 11px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
-.secret-stat--teal { --stat-accent: var(--accent-3); --stat-soft: var(--accent-3-soft); --stat-ink: var(--accent-3-text); }
-.secret-stat--amber { --stat-accent: var(--accent-2); --stat-soft: var(--accent-2-soft); --stat-ink: var(--accent-2-text); }
-.secret-stat--violet { --stat-accent: var(--accent-5); --stat-soft: var(--accent-5-soft); --stat-ink: var(--accent-5-text); }
-
-.secret-stat-icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border-radius: 11px;
-  background: var(--stat-soft);
-  color: var(--stat-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stat-accent) 20%, transparent);
+.secret-summary-item {
+  --sum-accent: var(--accent);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
-.secret-stat-icon svg {
+.secret-summary-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sum-accent);
+}
+
+.secret-summary-item strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.secret-summary-item--green { --sum-accent: var(--accent); }
+.secret-summary-item--teal { --sum-accent: var(--accent-3); }
+.secret-summary-item--amber { --sum-accent: var(--accent-2); }
+.secret-summary-item--violet { --sum-accent: var(--accent-5); }
+
+.secret-summary-item.is-attention,
+.secret-summary-item.is-attention strong {
+  color: var(--accent-2-text);
+}
+
+.secret-summary-item + .secret-summary-item::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--border);
+}
+
+/* 登录信息页：单列逐行列表 */
+
+.secret-list {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.secret-row {
+  --card-accent: var(--accent);
+  --card-soft: var(--accent-soft);
+  --card-ink: var(--accent-text);
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.secret-row:last-child {
+  border-bottom: 0;
+}
+
+.secret-row:hover {
+  background: color-mix(in srgb, var(--card-soft) 42%, var(--bg-subtle));
+}
+
+.secret-row.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
+.secret-row.tone-teal { --card-accent: var(--accent-3); --card-soft: var(--accent-3-soft); --card-ink: var(--accent-3-text); }
+.secret-row.tone-coral { --card-accent: var(--accent-4); --card-soft: var(--accent-4-soft); --card-ink: var(--accent-4-text); }
+.secret-row.tone-violet { --card-accent: var(--accent-5); --card-soft: var(--accent-5-soft); --card-ink: var(--accent-5-text); }
+.secret-row.tone-rose { --card-accent: var(--accent-6); --card-soft: var(--accent-6-soft); --card-ink: var(--accent-6-text); }
+
+.secret-row-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, var(--border));
+  border-radius: 10px;
+  background: var(--card-soft);
+  color: var(--card-ink);
+}
+
+.secret-row-icon svg {
   width: 18px;
   height: 18px;
 }
 
-.secret-stat > div {
+.secret-row-main {
   display: grid;
-  gap: 1px;
+  gap: 5px;
   min-width: 0;
 }
 
-.secret-stat strong {
-  color: var(--ink);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.secret-stat.is-attention strong {
-  color: var(--stat-ink);
-}
-
-.secret-stat > div > span {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-/* 登录信息页：卡片 */
-
-.secret-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.secret-card {
-  --card-accent: var(--accent);
-  --card-soft: var(--accent-soft);
-  --card-ink: var(--accent-text);
-  position: relative;
+.secret-row-head {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
-  border-radius: 16px;
-  background:
-    radial-gradient(120% 85% at 0% 0%, color-mix(in srgb, var(--card-soft) 78%, transparent) 0%, transparent 58%),
-    var(--surface);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-  transition: transform var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), box-shadow var(--duration) var(--ease);
-}
-
-.secret-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--card-accent), color-mix(in srgb, var(--card-accent) 30%, transparent));
-  opacity: 0.9;
-}
-
-.secret-card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--card-accent) 42%, var(--border));
-  box-shadow: var(--shadow-md);
-}
-
-.secret-card:active {
-  transform: translateY(0) scale(0.997);
-}
-
-.secret-card.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
-.secret-card.tone-teal { --card-accent: var(--accent-3); --card-soft: var(--accent-3-soft); --card-ink: var(--accent-3-text); }
-.secret-card.tone-coral { --card-accent: var(--accent-4); --card-soft: var(--accent-4-soft); --card-ink: var(--accent-4-text); }
-.secret-card.tone-violet { --card-accent: var(--accent-5); --card-soft: var(--accent-5-soft); --card-ink: var(--accent-5-text); }
-.secret-card.tone-rose { --card-accent: var(--accent-6); --card-soft: var(--accent-6-soft); --card-ink: var(--accent-6-text); }
-
-.secret-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 12px;
-}
-
-.secret-card-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 12px;
-  background: var(--card-soft);
-  color: var(--card-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
-}
-
-.secret-card-icon svg {
-  width: 19px;
-  height: 19px;
-}
-
-.secret-card-title {
-  display: grid;
-  gap: 2px;
-  flex: 1 1 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
 }
 
-.secret-card .secret-name {
+.secret-row-name {
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
@@ -737,51 +715,32 @@
   overflow-wrap: anywhere;
 }
 
-.secret-card .secret-name:hover {
+.secret-row-name:hover {
   color: var(--card-ink);
 }
 
-.secret-card-updated {
+.secret-row-updated {
   color: var(--faint);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.secret-card-tools {
-  display: flex;
-  gap: 2px;
-  flex: none;
-  margin: -4px -6px 0 0;
-}
-
-.secret-card-tools .btn-icon {
-  width: 30px;
-  height: 30px;
-  color: var(--muted);
-}
-
-.secret-card-tools .btn-icon:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--card-soft) 75%, var(--surface));
-  color: var(--card-ink);
-}
-
-.secret-card-fields {
+.secret-row-fields {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  min-height: 26px;
 }
 
 .secret-field-chip {
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, var(--border));
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--card-soft) 68%, var(--surface));
+  background: color-mix(in srgb, var(--card-soft) 64%, var(--surface));
   color: var(--card-ink);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -793,138 +752,100 @@
   color: var(--muted);
 }
 
-.secret-card .secret-expiry {
+.secret-row-expiry {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 12px;
+  gap: 3px 7px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
-.secret-expiry-icon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-.secret-expiry-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.secret-expiry-copy {
-  display: grid;
-  gap: 1px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.secret-expiry-copy strong {
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.secret-expiry-copy span {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.secret-days-badge {
+.secret-row-expiry-icon {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   flex: none;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
   color: var(--muted);
-  font-size: 11.5px;
+}
+
+.secret-row-expiry-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.secret-row-expiry strong {
+  color: var(--ink);
   font-weight: 600;
-  white-space: nowrap;
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.secret-card .secret-expiry.is-valid {
-  border-color: color-mix(in srgb, var(--success) 24%, var(--border));
-  background: var(--success-soft);
+.secret-row-expiry-sep {
+  color: var(--border-strong);
 }
 
-.secret-card .secret-expiry.is-valid .secret-expiry-icon {
-  color: var(--success);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 24%, transparent);
+.secret-row-expiry-next {
+  color: var(--muted);
 }
 
-.secret-card .secret-expiry.is-valid .secret-days-badge {
+.secret-row-expiry.is-valid,
+.secret-row-expiry.is-valid strong,
+.secret-row-expiry.is-valid .secret-row-expiry-icon {
   color: var(--text-success);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 28%, transparent);
 }
 
-.secret-card .secret-expiry.is-soon {
-  border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
-  background: var(--warning-soft);
+.secret-row-expiry.is-valid .secret-row-expiry-next {
+  color: color-mix(in srgb, var(--success) 68%, var(--text));
 }
 
-.secret-card .secret-expiry.is-soon .secret-expiry-icon,
-.secret-card .secret-expiry.is-soon .secret-days-badge,
-.secret-card .secret-expiry.is-soon .secret-expiry-copy strong {
+.secret-row-expiry.is-soon,
+.secret-row-expiry.is-soon strong,
+.secret-row-expiry.is-soon .secret-row-expiry-icon {
   color: var(--warning);
 }
 
-.secret-card .secret-expiry.is-soon .secret-expiry-copy span {
-  color: color-mix(in srgb, var(--warning) 76%, var(--text));
+.secret-row-expiry.is-soon .secret-row-expiry-next {
+  color: color-mix(in srgb, var(--warning) 74%, var(--text));
 }
 
-.secret-card .secret-expiry.is-expired {
-  border-color: color-mix(in srgb, var(--danger) 26%, var(--border));
-  background: var(--danger-soft);
-}
-
-.secret-card .secret-expiry.is-expired .secret-expiry-icon,
-.secret-card .secret-expiry.is-expired .secret-days-badge,
-.secret-card .secret-expiry.is-expired .secret-expiry-copy strong {
+.secret-row-expiry.is-expired,
+.secret-row-expiry.is-expired strong,
+.secret-row-expiry.is-expired .secret-row-expiry-icon {
   color: var(--danger);
 }
 
-.secret-card .secret-expiry.is-expired .secret-expiry-copy span {
-  color: color-mix(in srgb, var(--danger) 72%, var(--text));
+.secret-row-expiry.is-expired .secret-row-expiry-next {
+  color: color-mix(in srgb, var(--danger) 70%, var(--text));
 }
 
-.secret-card .secret-expiry.is-unknown {
-  border-color: color-mix(in srgb, var(--accent-5) 18%, var(--border));
-  background: color-mix(in srgb, var(--accent-5-soft) 65%, var(--surface));
-}
-
-.secret-card .secret-expiry.is-unknown .secret-expiry-icon {
+.secret-row-expiry.is-unknown strong,
+.secret-row-expiry.is-unknown .secret-row-expiry-icon {
   color: var(--accent-5-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-5) 22%, transparent);
 }
 
-.secret-card-foot {
+.secret-row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+
+.secret-row-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--card-accent) 14%, var(--border));
+  gap: 3px;
+}
+
+.secret-row-actions .btn-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+
+.secret-row-actions .btn-icon:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--card-soft) 75%, var(--surface));
+  color: var(--card-ink);
 }
 
 .secret-usage {
@@ -934,6 +855,7 @@
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
+  white-space: nowrap;
 }
 
 .secret-usage-dot {
@@ -955,8 +877,10 @@
 }
 
 .secret-open-btn {
+  height: 30px;
+  padding: 0 12px;
   border-color: color-mix(in srgb, var(--card-accent) 24%, var(--border));
-  background: color-mix(in srgb, var(--card-soft) 68%, var(--surface));
+  background: color-mix(in srgb, var(--card-soft) 66%, var(--surface));
   color: var(--card-ink);
   font-weight: 600;
 }
@@ -965,6 +889,46 @@
   border-color: color-mix(in srgb, var(--card-accent) 46%, var(--border));
   box-shadow: 0 4px 10px -5px color-mix(in srgb, var(--card-accent) 45%, transparent);
   filter: brightness(1.02);
+}
+
+@media (max-width: 900px) {
+  .secret-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .secret-row-side {
+    grid-column: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .secret-summary {
+    gap: 8px 16px;
+    padding: 10px 12px;
+  }
+
+  .secret-summary-item + .secret-summary-item::before {
+    display: none;
+  }
+
+  .secret-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .secret-row-icon {
+    display: none;
+  }
+
+  .secret-row-side {
+    grid-column: 1;
+  }
 }
 
 /* 登录信息详情抽屉 */

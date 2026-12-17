@@ -171,70 +171,70 @@ export function SecretsPage({
         <EmptyState text={t("没有匹配的登录信息")} actionLabel={t("清除搜索")} onAction={() => setSearch("")} />
       ) : (
         <>
-          <section className="secret-overview" aria-label={t("登录信息概览")}>
-            <div className="secret-stat secret-stat--green">
-              <span className="secret-stat-icon" aria-hidden="true"><KeyIcon /></span>
-              <div><strong>{secrets.length}</strong><span>{t("登录信息总数")}</span></div>
-            </div>
-            <div className="secret-stat secret-stat--teal">
-              <span className="secret-stat-icon" aria-hidden="true"><LinkIcon /></span>
-              <div><strong>{usedCount}</strong><span>{t("正在被任务使用")}</span></div>
-            </div>
-            <div className={"secret-stat secret-stat--amber" + (expiringCount > 0 ? " is-attention" : "")}>
-              <span className="secret-stat-icon" aria-hidden="true"><ClockIcon /></span>
-              <div><strong>{expiringCount}</strong><span>{t("需要关注")}</span></div>
-            </div>
-            <div className="secret-stat secret-stat--violet">
-              <span className="secret-stat-icon" aria-hidden="true"><CalendarIcon /></span>
-              <div><strong>{unknownCount}</strong><span>{t("未识别过期")}</span></div>
-            </div>
+          <section className="secret-summary" aria-label={t("登录信息概览")}>
+            <span className="secret-summary-item secret-summary-item--green">
+              <KeyIcon />
+              <span>{t("登录信息总数")}</span>
+              <strong>{secrets.length}</strong>
+            </span>
+            <span className="secret-summary-item secret-summary-item--teal">
+              <LinkIcon />
+              <span>{t("正在被任务使用")}</span>
+              <strong>{usedCount}</strong>
+            </span>
+            <span className={"secret-summary-item secret-summary-item--amber" + (expiringCount > 0 ? " is-attention" : "")}>
+              <ClockIcon />
+              <span>{t("需要关注")}</span>
+              <strong>{expiringCount}</strong>
+            </span>
+            <span className="secret-summary-item secret-summary-item--violet">
+              <CalendarIcon />
+              <span>{t("未识别过期")}</span>
+              <strong>{unknownCount}</strong>
+            </span>
           </section>
 
-          <div className="secret-grid">
+          <div className="secret-list" role="list">
             {visible.map((secret) => {
               const used = referenced(secret)
               const expiry = credentialExpiryInfo(secret.expiresAt)
               const tone = secretTone(secret.id)
               return (
-                <article className={"secret-card tone-" + tone} key={secret.id}>
-                  <div className="secret-card-head">
-                    <span className="secret-card-icon" aria-hidden="true"><KeyIcon /></span>
-                    <div className="secret-card-title">
-                      <button className="row-link secret-name" type="button" onClick={() => void openDetail(secret)}>{secret.name}</button>
-                      <span className="secret-card-updated">{t("更新于 {time}", { time: formatTime(secret.updatedAt) })}</span>
+                <article className={"secret-row tone-" + tone} key={secret.id} role="listitem">
+                  <span className="secret-row-icon" aria-hidden="true"><KeyIcon /></span>
+                  <div className="secret-row-main">
+                    <div className="secret-row-head">
+                      <button className="row-link secret-row-name" type="button" onClick={() => void openDetail(secret)}>{secret.name}</button>
+                      <span className={"cred-state-pill is-" + expiry.state}>{expiryBadge(expiry)}</span>
+                      <span className="secret-row-updated">{t("更新于 {time}", { time: formatTime(secret.updatedAt) })}</span>
                     </div>
-                    <div className="secret-card-tools">
-                      <button className="btn btn-icon" type="button" aria-label={t("编辑登录信息")} title={t("编辑登录信息")} onClick={() => setEditing(secret.id)}><PencilIcon /></button>
-                      <button className="btn btn-icon" type="button" aria-label={t("删除登录信息")} title={t("删除登录信息")} disabled={busyId === secret.id} onClick={() => setPending(secret)}><TrashIcon /></button>
+                    <div className="secret-row-fields">
+                      {secret.keys.length === 0 ? (
+                        <span className="secret-field-chip is-empty">{t("还没有字段")}</span>
+                      ) : (
+                        secret.keys.map((key) => (
+                          <span className="secret-field-chip" key={key} title={key}>{describeSecretKey(key)}</span>
+                        ))
+                      )}
                     </div>
-                  </div>
-
-                  <div className="secret-card-fields">
-                    {secret.keys.length === 0 ? (
-                      <span className="secret-field-chip is-empty">{t("还没有字段")}</span>
-                    ) : (
-                      secret.keys.map((key) => (
-                        <span className="secret-field-chip" key={key} title={key}>{describeSecretKey(key)}</span>
-                      ))
-                    )}
-                  </div>
-
-                  <div className={"secret-expiry is-" + expiry.state}>
-                    <span className="secret-expiry-icon" aria-hidden="true"><ClockIcon /></span>
-                    <div className="secret-expiry-copy">
+                    <div className={"secret-row-expiry is-" + expiry.state}>
+                      <span className="secret-row-expiry-icon" aria-hidden="true"><ClockIcon /></span>
                       <strong>{expiryHeadline(expiry)}</strong>
-                      <span>{nextLoginLine(expiry)}</span>
+                      <span className="secret-row-expiry-sep" aria-hidden="true">·</span>
+                      <span className="secret-row-expiry-next">{nextLoginLine(expiry)}</span>
                     </div>
-                    <span className={"secret-days-badge is-" + expiry.state}>{expiryBadge(expiry)}</span>
                   </div>
-
-                  <footer className="secret-card-foot">
+                  <div className="secret-row-side">
                     <span className={"secret-usage" + (used.length > 0 ? " is-used" : "")}>
                       <span className="secret-usage-dot" aria-hidden="true" />
                       {used.length > 0 ? t("{count} 个任务在用", { count: used.length }) : t("未被任务引用")}
                     </span>
-                    <button className="btn btn-sm secret-open-btn" type="button" onClick={() => void openDetail(secret)}>{t("查看详情")}</button>
-                  </footer>
+                    <div className="secret-row-actions">
+                      <button className="btn btn-sm secret-open-btn" type="button" onClick={() => void openDetail(secret)}>{t("查看详情")}</button>
+                      <button className="btn btn-icon" type="button" aria-label={t("编辑登录信息")} title={t("编辑登录信息")} onClick={() => setEditing(secret.id)}><PencilIcon /></button>
+                      <button className="btn btn-icon" type="button" aria-label={t("删除登录信息")} title={t("删除登录信息")} disabled={busyId === secret.id} onClick={() => setPending(secret)}><TrashIcon /></button>
+                    </div>
+                  </div>
                 </article>
               )
             })}

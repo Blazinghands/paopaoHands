@@ -161,7 +161,7 @@ Never expose port `8787` directly to the internet.
    - Enabling a task checks that the required credentials for its script are filled and non-empty.
 3. **Runs**: filter by task/result, open a run to see actual result, expected goal, goal status and evidence.
 4. **Scripts**: one row per script showing mode, parameters, sign-in fields and task usage; generate by scenario, write by hand, trial run, duplicate as a new script, view source.
-5. **Credentials**: colorful cards and overview stats for cookies, accounts and tokens; each card shows fields, task usage, credential expiry and the estimated next manual login, with values masked by default.
+5. **Credentials**: a single-column row list with compact overview stats for cookies, accounts and tokens; each row shows fields, task usage, credential expiry and the estimated next manual login, with values masked by default.
 6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. The default theme pairs a neutral-white canvas and pine-green primary with supporting colors; dark mode has its own adapted colors.
 
 Schedules use a scroll wheel: once, daily, weekly, monthly, hourly, every N minutes, or a custom expression. A one-time task disables itself after it runs.
