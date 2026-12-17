@@ -76,9 +76,9 @@
 }
 
 .btn-lang:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  color: var(--accent);
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
+  color: var(--btn-action);
+  background: var(--btn-action-soft);
 }
 
 .brand-name {
@@ -120,13 +120,13 @@
   transition: color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
 
-.sidebar-nav .nav-item:nth-child(1) svg { color: color-mix(in srgb, var(--accent) 78%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(2) svg { color: color-mix(in srgb, var(--accent-2) 72%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(3) svg { color: color-mix(in srgb, var(--accent-3) 78%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(4) svg { color: color-mix(in srgb, var(--accent-4) 72%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(5) svg { color: color-mix(in srgb, var(--accent) 78%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(6) svg { color: color-mix(in srgb, var(--accent-2) 72%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(7) svg { color: color-mix(in srgb, var(--accent-3) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(1) svg { color: color-mix(in srgb, var(--btn-action) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(2) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 72%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(3) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(4) svg { color: color-mix(in srgb, var(--danger) 68%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(5) svg { color: color-mix(in srgb, var(--btn-action) 78%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(6) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 72%, var(--muted)); }
+.sidebar-nav .nav-item:nth-child(7) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 78%, var(--muted)); }
 
 .nav-item:hover {
   background: var(--hover);
@@ -138,12 +138,12 @@
 }
 
 .nav-item[aria-current="page"] {
-  background: linear-gradient(90deg, var(--accent-soft), var(--accent-2-soft));
+  background: linear-gradient(90deg, var(--btn-action-soft), color-mix(in srgb, var(--btn-action-soft) 35%, var(--surface)));
   color: var(--ink);
 }
 
 .nav-item[aria-current="page"] svg {
-  color: var(--accent);
+  color: var(--btn-action);
   opacity: 1;
 }
 
@@ -154,7 +154,7 @@
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background: var(--gradient-brand);
+  background: var(--btn-primary-grad);
 }
 
 .nav-sub {
@@ -271,9 +271,9 @@
 }
 
 .back-btn:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
+  background: var(--btn-action-soft);
+  color: var(--btn-action);
 }
 
 .header-link {

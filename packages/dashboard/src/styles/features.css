@@ -1799,8 +1799,8 @@
 }
 
 .choice-card.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--btn-action);
+  background: var(--btn-action-soft);
 }
 
 .choice-card strong {
@@ -2771,5 +2771,403 @@
 
   .run-progress-fill {
     transition: none;
+  }
+}
+
+/* ---------- 登录凭证过期时间 ---------- */
+
+.secret-expiry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6) var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+.secret-expiry-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+  color: var(--text);
+}
+
+.secret-expiry-main svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+
+.secret-expiry-next {
+  color: var(--muted);
+}
+
+.secret-expiry.is-expired {
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+  background: var(--danger-soft);
+}
+
+.secret-expiry.is-expired .secret-expiry-main,
+.secret-expiry.is-expired .secret-expiry-next,
+.secret-expiry.is-expired .secret-expiry-main svg {
+  color: var(--danger);
+}
+
+.secret-expiry.is-soon {
+  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+  background: var(--warning-soft);
+}
+
+.secret-expiry.is-soon .secret-expiry-main,
+.secret-expiry.is-soon .secret-expiry-next,
+.secret-expiry.is-soon .secret-expiry-main svg {
+  color: var(--warning);
+}
+
+.secret-expiry.is-valid .secret-expiry-main svg {
+  color: var(--success);
+}
+
+.secret-expiry-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.secret-expiry-value.is-expired,
+.secret-expiry-value.is-soon {
+  font-weight: 600;
+}
+
+.secret-expiry-value.is-expired {
+  color: var(--danger);
+}
+
+.secret-expiry-value.is-soon {
+  color: var(--warning);
+}
+
+.meta-note {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+/* ---------- 运行失败后的登录恢复 ---------- */
+
+.failure-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+}
+
+.failure-recovery-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.failure-recovery-copy strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.failure-recovery-copy p {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.login-recovery-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.login-site-link {
+  text-decoration: none;
+}
+
+.login-recovery-actions .btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.run-row-recovery {
+  margin-top: var(--space-6);
+}
+
+.dialog--login {
+  width: min(980px, 100%);
+}
+
+.dialog--login-auto {
+  width: min(1240px, 100%);
+}
+
+.login-recovery {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.login-recovery-lead {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
+.login-target-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.login-target-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.login-target-url {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  word-break: break-all;
+  text-decoration: none;
+}
+
+.login-target-url:hover {
+  text-decoration: underline;
+}
+
+.login-target-url svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.login-consent {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.login-consent-list {
+  display: grid;
+  gap: var(--space-4);
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.65;
+}
+
+.login-consent-actions {
+  margin-top: 0;
+}
+
+.login-done-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--success) 24%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--success-soft);
+}
+
+.login-done-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+}
+
+.login-done-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.login-done-hero h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.login-done-hero p {
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.remote-login {
+  display: grid;
+  gap: var(--space-10);
+}
+
+.remote-login-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.remote-login-page {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.remote-login-title {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-login-url {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-login-tools {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.remote-login-guide {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.remote-login-viewer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  outline: none;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.remote-login-viewer:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.remote-login-screen {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 62vh;
+  margin: 0 auto;
+  background: #fff;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.remote-login-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: 360px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.remote-login-focus-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.remote-login-type-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.remote-login-type-row .input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.remote-login-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+}
+
+.remote-login-tip {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .failure-recovery {
+    align-items: stretch;
+  }
+
+  .login-recovery-actions {
+    width: 100%;
+  }
+
+  .remote-login-actions .btn {
+    width: 100%;
   }
 }

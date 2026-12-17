@@ -4,12 +4,13 @@ import { api, errorMessage } from "../api"
 import { StatusLabel } from "../components/Fields"
 import type { LogSource } from "../components/LogDrawer"
 import { ConfirmDialog } from "../components/Dialog"
+import { LoginRecoveryActions } from "../components/LoginRecovery"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import { RunCountdown } from "../components/RunProgress"
 import { PageHeader } from "../components/TopBar"
 import { CheckIcon, CrossIcon, MinusIcon, PlayIcon, RefreshIcon, TrashIcon } from "../icons"
 import type { BatchFilter, BatchState, Navigate, Notify, RunRecord, RunStatus, Task } from "../types"
-import { diagnoseFailure, durationUnit, durationValue, formatTime, plainGoalValue, plainResult } from "../utils"
+import { diagnoseFailure, durationUnit, durationValue, formatTime, plainGoalValue, plainResult, taskSiteUrl } from "../utils"
 
 type StatusFilter = "all" | RunStatus
 
@@ -193,6 +194,7 @@ export function RunsPage({
             <tbody>
               {visible.map((run) => {
                 const diagnosis = run.status === "failed" ? diagnoseFailure(run.message, run.logs) : null
+                const relatedTask = tasks.find((task) => task.id === run.taskId)
                 return (
                   <tr key={run.id} className="row-click" onClick={() => onOpenLog({ runId: run.id, title: run.taskName })}>
                     <td className="cell-name">
@@ -210,6 +212,19 @@ export function RunsPage({
                         ) : (
                           <span className="cell-sub result-text" title={plainResult(run.message)}>{plainResult(run.message)}</span>
                         )}
+                        {run.status === "failed" ? (
+                          <div className="run-row-recovery">
+                            <LoginRecoveryActions
+                              taskId={run.taskId}
+                              taskName={run.taskName}
+                              targetUrl={taskSiteUrl(relatedTask)}
+                              notify={notify}
+                              onRecovered={onRefresh}
+                              onRerun={() => void rerun(run)}
+                              small
+                            />
+                          </div>
+                        ) : null}
                       </div>
                     </td>
                     <td className="cell-time">

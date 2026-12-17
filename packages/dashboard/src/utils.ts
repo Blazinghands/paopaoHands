@@ -1,5 +1,5 @@
 import { getLang, t, uiLocale } from "./i18n"
-import type { CronPreview, FieldDescriptor, ParamsSchemaLike, ScriptDescriptor } from "./types"
+import type { CronPreview, FieldDescriptor, ParamsSchemaLike, ScriptDescriptor, Task } from "./types"
 
 function pad(value: number): string {
   return String(value).padStart(2, "0")
@@ -349,5 +349,74 @@ export function diagnoseFailure(message: string | null | undefined, logs?: strin
     title: t("这次运行没有完成"),
     reason: t("脚本在运行中报错或被中止。下面的原始日志保留了出错前后的内容。"),
     steps: [t("打开「原始日志」，从最后一条错误往前看"), t("修正后点「重跑」验证一次"), t("如果反复出现，把日志发给维护者")]
+  }
+}
+
+const SITE_URL_KEYS = [
+  "loginUrl", "loginURL", "loginPage", "targetUrl", "targetURL",
+  "pageUrl", "pageURL", "siteUrl", "siteURL", "url", "URL",
+  "link", "href", "site", "website", "homepage", "home", "address"
+]
+
+export function parseSiteUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
+/** 从任务参数里取出目标网站地址，供失败时「前往目标网站」和登录助手使用。 */
+export function taskSiteUrl(task: Pick<Task, "params"> | null | undefined): string | null {
+  const params = task?.params
+  if (!params || typeof params !== "object") return null
+  for (const key of SITE_URL_KEYS) {
+    const found = parseSiteUrl((params as Record<string, unknown>)[key])
+    if (found) return found
+  }
+  for (const [key, value] of Object.entries(params)) {
+    if (!/url|link|site|page|address/i.test(key)) continue
+    const found = parseSiteUrl(value)
+    if (found) return found
+  }
+  for (const value of Object.values(params)) {
+    const found = parseSiteUrl(value)
+    if (found) return found
+  }
+  return null
+}
+
+export interface CredentialExpiryInfo {
+  state: "unknown" | "expired" | "soon" | "valid"
+  daysLeft: number | null
+  expiresAtText: string
+  nextLoginAt: Date | null
+}
+
+/** 过期前 2 天视为需要重新登录的时间窗口。 */
+const LOGIN_LEAD_MS = 2 * 24 * 60 * 60 * 1000
+
+export function credentialExpiryInfo(expiresAt?: string | null, now = Date.now()): CredentialExpiryInfo {
+  if (!expiresAt) return { state: "unknown", daysLeft: null, expiresAtText: "", nextLoginAt: null }
+  const expires = new Date(expiresAt)
+  if (Number.isNaN(expires.getTime())) {
+    return { state: "unknown", daysLeft: null, expiresAtText: "", nextLoginAt: null }
+  }
+  const diff = expires.getTime() - now
+  if (diff <= 0) {
+    return { state: "expired", daysLeft: 0, expiresAtText: formatTime(expiresAt), nextLoginAt: new Date(now) }
+  }
+  const daysLeft = Math.max(1, Math.ceil(diff / (24 * 60 * 60 * 1000)))
+  const nextLoginAt = new Date(Math.max(now, expires.getTime() - LOGIN_LEAD_MS))
+  return {
+    state: diff <= LOGIN_LEAD_MS ? "soon" : "valid",
+    daysLeft,
+    expiresAtText: formatTime(expiresAt),
+    nextLoginAt
   }
 }

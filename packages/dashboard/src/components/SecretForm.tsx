@@ -25,16 +25,25 @@ export function SecretForm({
   tasks,
   onDone,
   onCancel,
-  notify
+  notify,
+  initialName,
+  initialKeys
 }: {
   id?: string
   tasks?: Task[]
   onDone: (created?: SecretMeta) => void
   onCancel: () => void
   notify: Notify
+  initialName?: string
+  initialKeys?: string[]
 }) {
-  const [name, setName] = useState("")
-  const [pairs, setPairs] = useState<Pair[]>([blankPair()])
+  const initialKeySet = new Set((initialKeys ?? []).map((key) => key.trim()).filter(Boolean))
+  const [name, setName] = useState(initialName ?? "")
+  const [pairs, setPairs] = useState<Pair[]>(() => {
+    const keys = Array.from(initialKeySet)
+    if (keys.length === 0) return [blankPair()]
+    return keys.map((key) => ({ key, value: "", touched: false, existing: false, revealed: false }))
+  })
   const [loading, setLoading] = useState(Boolean(id))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -90,6 +99,8 @@ export function SecretForm({
         return
       }
       if (!id && !pair.value) {
+        // 失败恢复时预填的可选字段可以留空；普通新建表单仍要求填写。
+        if (initialKeySet.has(key)) continue
         setError(t("请为 {key} 填写值", { key }))
         return
       }

@@ -50,9 +50,9 @@
 }
 
 .filter-tab[aria-pressed="true"] {
-  border-color: var(--border-info);
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  border-color: var(--btn-soft-border);
+  background: var(--btn-soft-bg);
+  color: var(--btn-soft-text);
   box-shadow: inset 0 1px 0 var(--gloss-top);
 }
 
@@ -145,17 +145,17 @@
 .row-edit {
   width: 30px;
   height: 30px;
-  border: 1px solid var(--border-info);
+  border: 1px solid var(--btn-soft-border);
   border-radius: 9px;
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  background: var(--btn-soft-bg);
+  color: var(--btn-soft-text);
   box-shadow: inset 0 1px 0 var(--gloss-top);
 }
 
 .row-edit:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
+  background: var(--btn-soft-bg);
+  color: var(--btn-soft-text);
   filter: brightness(1.03);
 }
 

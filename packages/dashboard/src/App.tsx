@@ -227,7 +227,7 @@ export function App() {
         </Suspense>
         {logSource ? (
           <Suspense fallback={null}>
-            <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version + logVersion} live={live} onRerun={rerunFromLog} onDeleted={refresh} />
+            <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version + logVersion} live={live} onRerun={rerunFromLog} onDeleted={refresh} onRecovered={refresh} />
           </Suspense>
         ) : null}
         {toast ? (
@@ -257,7 +257,7 @@ export function App() {
       ) : null}
       {logSource ? (
         <Suspense fallback={null}>
-          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version + logVersion} live={live} onRerun={rerunFromLog} onDeleted={refresh} />
+          <LogDrawer source={logSource} onClose={() => setLogSource(null)} notify={notify} version={version + logVersion} live={live} onRerun={rerunFromLog} onDeleted={refresh} onRecovered={refresh} />
         </Suspense>
       ) : null}
       {toast ? (

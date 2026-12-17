@@ -13,6 +13,9 @@ import type {
   FieldDescriptor,
   GeneratedScript,
   Health,
+  LoginCaptureResult,
+  LoginFrame,
+  LoginSessionInfo,
   ParamsSchemaLike,
   RunRecord,
   ScriptDescriptor,
@@ -66,6 +69,12 @@ const API = {
   secrets: "/api/secrets",
   secret: (id: string) => "/api/secrets/" + encodeURIComponent(id),
   secretValues: (id: string) => "/api/secrets/" + encodeURIComponent(id) + "/values",
+  taskSiteUrl: (taskId: string) => "/api/tasks/" + encodeURIComponent(taskId) + "/site-url",
+  taskLoginSession: (taskId: string) => "/api/tasks/" + encodeURIComponent(taskId) + "/login-session",
+  loginSession: (id: string) => "/api/login-sessions/" + encodeURIComponent(id),
+  loginFrame: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/frame",
+  loginAction: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/action",
+  loginCapture: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/capture",
   settings: "/api/settings",
   events: "/api/events",
   eventsTicket: "/api/events/ticket"
@@ -121,7 +130,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (response.status === 401 || response.status === 403) {
       throw new ApiError(t("连接未授权，请在连接设置中更新令牌后重试"), response.status)
     }
-    throw new ApiError(t("操作未完成，请重试；若持续失败请检查连接设置"), response.status)
+    let detail = ""
+    try {
+      const text = await response.text()
+      if (text) {
+        try {
+          const parsed = JSON.parse(text) as { error?: unknown }
+          if (typeof parsed.error === "string" && parsed.error.trim()) detail = parsed.error.trim()
+          else if (typeof (parsed as { message?: unknown }).message === "string") detail = String((parsed as { message?: unknown }).message).trim()
+        } catch {
+          detail = text.trim().slice(0, 200)
+        }
+      }
+    } catch {
+      /* 读取错误详情失败时使用默认提示 */
+    }
+    throw new ApiError(detail || t("操作未完成，请重试；若持续失败请检查连接设置"), response.status)
   }
 
   if (response.status === 204) return undefined as T
@@ -394,10 +418,14 @@ function normalizeRun(raw: unknown): RunRecord {
 
 function normalizeSecret(raw: unknown): SecretMeta {
   const record = asRecord(raw)
+  const expiresAt = optionalString(record.expiresAt)
   return {
     id: asString(record.id),
     name: asString(record.name),
     keys: stringArray(record.keys),
+    ...(Array.isArray(record.emptyKeys) ? { emptyKeys: stringArray(record.emptyKeys) } : {}),
+    ...(expiresAt ? { expiresAt } : { expiresAt: null }),
+    ...(optionalString(record.expiresFrom) ? { expiresFrom: optionalString(record.expiresFrom) } : { expiresFrom: null }),
     createdAt: asString(record.createdAt),
     updatedAt: asString(record.updatedAt)
   }
@@ -522,6 +550,26 @@ export const api = {
 
   deleteSecret: (id: string) =>
     request<void>(API.secret(id), { method: "DELETE" }),
+
+  startLoginSession: (taskId: string, url?: string) =>
+    request<LoginSessionInfo>(API.taskLoginSession(taskId), {
+      method: "POST",
+      body: jsonBody(url ? { url } : {})
+    }),
+
+  loginFrame: (id: string) => request<LoginFrame>(API.loginFrame(id)),
+
+  loginAction: (id: string, action: Record<string, unknown>) =>
+    request<{ ok: boolean; url?: string; title?: string }>(API.loginAction(id), {
+      method: "POST",
+      body: jsonBody(action)
+    }),
+
+  captureLogin: (id: string) =>
+    request<LoginCaptureResult>(API.loginCapture(id), { method: "POST", body: jsonBody({}) }),
+
+  closeLoginSession: (id: string) =>
+    request<{ ok: boolean; closed?: boolean }>(API.loginSession(id), { method: "DELETE" }).catch(() => ({ ok: false })),
 
   getSettings: () => request<unknown>(API.settings).then(normalizeSettings),
 

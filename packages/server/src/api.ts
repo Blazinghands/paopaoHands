@@ -26,6 +26,7 @@ import type { Runner } from "./runner.js"
 import type { Scheduler } from "./scheduler.js"
 import type { ScriptRegistry } from "./scripts/registry.js"
 import { generateScript, validateScriptCode } from "./scripts/generate.js"
+import { LoginSessionManager, resolveTaskTargetUrl } from "./loginSession.js"
 
 export interface ApiDeps {
   config: Config
@@ -296,6 +297,8 @@ function requestSignal(request: FastifyRequest): AbortSignal | undefined {
 
 export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<void> {
   const { config, store, registry, runner, scheduler, events } = deps
+  const loginSessions = new LoginSessionManager({ config, store, registry, scheduler, events })
+  app.addHook("onClose", async () => { await loginSessions.shutdown() })
 
   const eventTickets = new Map<string, number>()
   const EVENT_TICKET_TTL_MS = 60_000
@@ -785,6 +788,53 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     const id = (request.params as { id: string }).id
     if (!store.deleteSecret(id)) return fail(reply, 404, "密钥不存在")
     return { ok: true }
+  })
+
+  app.post("/api/tasks/:id/login-session", async (request, reply) => {
+    try {
+      const id = (request.params as { id: string }).id
+      const body = isObject(request.body) ? request.body : {}
+      const session = await loginSessions.start(id, body.url)
+      return reply.code(201).send(session)
+    } catch (error) {
+      return fail(reply, 400, errorMessage(error))
+    }
+  })
+
+  app.get("/api/tasks/:id/site-url", async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const task = store.getTask(id)
+    if (!task) return fail(reply, 404, "任务不存在")
+    return { url: resolveTaskTargetUrl(task, registry) }
+  })
+
+  app.get("/api/login-sessions/:id/frame", async (request, reply) => {
+    try {
+      return await loginSessions.frame((request.params as { id: string }).id)
+    } catch (error) {
+      return fail(reply, 400, errorMessage(error))
+    }
+  })
+
+  app.post("/api/login-sessions/:id/action", async (request, reply) => {
+    try {
+      return await loginSessions.action((request.params as { id: string }).id, request.body)
+    } catch (error) {
+      return fail(reply, 400, errorMessage(error))
+    }
+  })
+
+  app.post("/api/login-sessions/:id/capture", async (request, reply) => {
+    try {
+      return await loginSessions.capture((request.params as { id: string }).id)
+    } catch (error) {
+      return fail(reply, 400, errorMessage(error))
+    }
+  })
+
+  app.delete("/api/login-sessions/:id", async (request) => {
+    const closed = await loginSessions.close((request.params as { id: string }).id)
+    return { ok: true, closed }
   })
 
   app.post(API.eventsTicket, async () => ({ ticket: issueEventTicket() }))

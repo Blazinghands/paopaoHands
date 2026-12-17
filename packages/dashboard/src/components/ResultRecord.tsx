@@ -1,5 +1,7 @@
 import { t } from "../i18n"
 import { AlertIcon, CheckIcon, CrossIcon, MinusIcon, SpinnerIcon } from "../icons"
+import { LoginRecoveryActions } from "./LoginRecovery"
+import type { Notify } from "../types"
 import { diagnoseFailure, evidenceLines, plainGoalValue, plainResult } from "../utils"
 
 /**
@@ -13,7 +15,8 @@ export function ResultRecord({
   message,
   logs,
   keyword,
-  status
+  status,
+  recovery
 }: {
   targetValue?: string | null
   achievedValue?: string | null
@@ -22,6 +25,14 @@ export function ResultRecord({
   logs?: string | null
   keyword?: string | null
   status?: string | null
+  recovery?: {
+    taskId: string
+    taskName?: string
+    targetUrl?: string | null
+    notify: Notify
+    onRecovered?: () => void
+    onRerun?: () => void
+  }
 }) {
   const running = status === "running"
   const failed = status === "failed"
@@ -87,6 +98,23 @@ export function ResultRecord({
               <li key={index}><span>{index + 1}</span>{step}</li>
             ))}
           </ol>
+        </div>
+      ) : null}
+
+      {failed && recovery ? (
+        <div className="failure-recovery">
+          <div className="failure-recovery-copy">
+            <strong>{t("需要更新登录信息？")}</strong>
+            <p>{t("可以前往目标网站登录，或让泡泡之手打开登录页并在你登录后自动保存账号密码和 Cookie；不同意自动获取也可以手动填写。")}</p>
+          </div>
+          <LoginRecoveryActions
+            taskId={recovery.taskId}
+            taskName={recovery.taskName}
+            targetUrl={recovery.targetUrl}
+            notify={recovery.notify}
+            onRecovered={recovery.onRecovered}
+            onRerun={recovery.onRerun}
+          />
         </div>
       ) : null}
 

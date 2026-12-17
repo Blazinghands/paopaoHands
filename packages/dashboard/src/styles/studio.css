@@ -25,14 +25,18 @@
 
 .studio-root .btn-primary {
   border-color: transparent;
-  background: var(--grad-prism);
-  color: #FFFFFF;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), var(--shadow-prism);
+  background: var(--btn-primary-grad);
+  background-size: 160% 160%;
+  background-position: 0% 50%;
+  color: var(--btn-primary-ink);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42), var(--btn-primary-shadow);
+  transition: background-position var(--duration-slow) var(--ease), box-shadow var(--duration) var(--ease), filter var(--duration) var(--ease), transform var(--duration-fast) var(--ease);
 }
 
 .studio-root .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.05);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), 0 10px 24px -4px rgba(124, 58, 237, 0.42);
+  background-position: 100% 50%;
+  filter: brightness(1.04);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), var(--btn-primary-shadow-hover);
 }
 
 .studio-root .btn-secondary {
@@ -136,7 +140,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--btn-action);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -145,8 +149,8 @@
 }
 
 .studio-link:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
+  background: var(--btn-action-soft);
 }
 
 .studio-topbar-actions {
@@ -182,10 +186,10 @@
 
 @keyframes studio-attention {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-2) 46%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--btn-action) 46%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent-2) 0%, transparent);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--btn-action) 0%, transparent);
   }
   100% {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-2) 0%, transparent);
@@ -302,23 +306,23 @@
 }
 
 .studio-step.is-done .studio-step-index {
-  border-color: color-mix(in srgb, var(--accent-2) 40%, transparent);
-  background: var(--accent-2-soft);
-  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--btn-soft-text) 40%, transparent);
+  background: var(--btn-soft-bg);
+  color: var(--btn-soft-text);
 }
 
 .studio-step.is-active {
   color: var(--ink);
-  border-color: var(--border-info);
-  background: var(--grad-tint-info);
+  border-color: var(--btn-soft-border);
+  background: var(--btn-soft-bg);
   box-shadow: var(--shadow-sm);
 }
 
 .studio-step.is-active .studio-step-index {
   border-color: transparent;
-  background: var(--grad-prism);
-  color: #FFFFFF;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 4px 10px -4px rgba(124, 58, 237, 0.5);
+  background: var(--btn-primary-grad);
+  color: var(--btn-primary-ink);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 4px 10px -4px color-mix(in srgb, var(--btn-action) 50%, transparent);
 }
 
 .studio-step-note {
@@ -507,10 +511,10 @@
 .studio-template-toggle > span:last-child {
   margin-left: auto;
   padding: 5px 12px;
-  border: 1px solid var(--border-info);
+  border: 1px solid var(--btn-tonal-border);
   border-radius: var(--radius-pill);
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  background: var(--btn-tonal-bg);
+  color: var(--btn-tonal-text);
   font-size: var(--text-sm);
   font-weight: 600;
   box-shadow: inset 0 1px 0 var(--gloss-top), 0 1px 2px rgba(0, 0, 0, 0.03);
@@ -523,10 +527,10 @@
 
 .studio-q-card--goal {
   padding: 18px;
-  border: 1px solid var(--border-info);
+  border: 1px solid var(--btn-soft-border);
   border-radius: 16px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 72%, var(--surface)) 0%, var(--surface) 62%);
-  box-shadow: 0 12px 28px -22px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 var(--gloss-top);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--btn-action-soft) 72%, var(--surface)) 0%, var(--surface) 62%);
+  box-shadow: 0 12px 28px -22px color-mix(in srgb, var(--btn-action) 55%, transparent), inset 0 1px 0 var(--gloss-top);
 }
 
 .studio-q {
@@ -557,10 +561,10 @@
   height: 18px;
 }
 
-.studio-q-icon--prism { background: var(--grad-prism); }
-.studio-q-icon--indigo { background: linear-gradient(135deg, #6366F1 0%, #7C3AED 100%); }
-.studio-q-icon--cyan { background: linear-gradient(135deg, #0891B2 0%, #2563EB 100%); }
-.studio-q-icon--pink { background: linear-gradient(135deg, #DB2777 0%, #A21CAF 100%); }
+.studio-q-icon--prism { background: var(--btn-primary-grad); }
+.studio-q-icon--indigo { background: linear-gradient(135deg, #8A5A12 0%, #A86E1A 100%); }
+.studio-q-icon--cyan { background: linear-gradient(135deg, #9A3412 0%, #B4532A 100%); }
+.studio-q-icon--pink { background: linear-gradient(135deg, #9F1239 0%, #BE123C 100%); }
 
 .studio-q-copy {
   display: grid;
@@ -801,15 +805,15 @@
 }
 
 .mode-option.is-active {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: var(--grad-tint-info);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), 0 1px 0 var(--gloss-top);
+  border-color: color-mix(in srgb, var(--btn-action) 52%, var(--border));
+  background: var(--btn-soft-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--btn-action) 24%, transparent), 0 1px 0 var(--gloss-top);
 }
 
 .mode-option.is-active .mode-option-icon {
-  background: var(--grad-prism);
-  color: #FFFFFF;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 4px 10px -4px rgba(124, 58, 237, 0.45);
+  background: var(--btn-primary-grad);
+  color: var(--btn-primary-ink);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 4px 10px -4px color-mix(in srgb, var(--btn-action) 45%, transparent);
 }
 
 .studio-ai-hint {
@@ -896,9 +900,9 @@
 }
 
 .studio-script-item.is-active {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: var(--grad-tint-info);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--btn-action) 52%, var(--border));
+  background: var(--btn-soft-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--btn-action) 24%, transparent);
 }
 
 .studio-script-item-head {
@@ -1056,9 +1060,9 @@
 }
 
 .option-row.is-active {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background: var(--grad-tint-info);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--btn-action) 48%, var(--border));
+  background: var(--btn-soft-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--btn-action) 22%, transparent);
 }
 
 .option-radio {

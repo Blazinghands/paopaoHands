@@ -56,8 +56,8 @@
 
   --gloss-top: #FFFFFF;
   --gloss-strong: rgba(255, 255, 255, 0.9);
-  --focus-border: #A5B4FC;
-  --focus-ring: 0 0 0 3px rgba(165, 180, 252, 0.25), 0 0 12px rgba(245, 208, 254, 0.35);
+  --focus-border: #7FC9AE;
+  --focus-ring: 0 0 0 3px rgba(20, 122, 86, 0.22), 0 0 12px rgba(240, 195, 110, 0.24);
   --pearl-rainbow-border: linear-gradient(135deg, #FFFFFF 0%, #BAE6FD 22%, #F5D0FE 48%, #FEF08A 74%, #FFFFFF 100%);
   --pearl-rainbow-sheen: linear-gradient(115deg, rgba(255, 255, 255, 0) 15%, rgba(165, 243, 252, 0.45) 30%, rgba(245, 208, 254, 0.5) 48%, rgba(254, 240, 138, 0.35) 64%, rgba(196, 181, 253, 0.45) 80%, rgba(255, 255, 255, 0) 92%);
   --shadow-porcelain: inset 0 1.5px 1px #FFFFFF, 0 12px 32px -8px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.03);
@@ -69,6 +69,32 @@
   --shadow-sunset: 0 8px 20px -4px rgba(225, 29, 72, 0.32);
   --grad-obsidian: linear-gradient(135deg, #262626 0%, #0A0A0A 100%);
   --shadow-obsidian: 0 8px 20px -4px rgba(0, 0, 0, 0.25);
+
+  /* 按钮配色：松柏绿主操作、古铜金运行操作、朱砂红危险操作，避开蓝紫渐变。 */
+  --btn-primary-grad: linear-gradient(135deg, #0B5E46 0%, #126E50 52%, #178258 100%);
+  --btn-primary-ink: #FFFFFF;
+  --btn-primary-shadow: 0 8px 20px -4px rgba(15, 100, 70, 0.30);
+  --btn-primary-shadow-hover: 0 10px 24px -4px rgba(15, 100, 70, 0.38);
+  --btn-run-grad: linear-gradient(135deg, #E7B25A 0%, #F0C36E 52%, #F2C97D 100%);
+  --btn-run-ink: #241604;
+  --btn-run-shadow: 0 8px 20px -4px rgba(217, 162, 76, 0.34);
+  --btn-run-shadow-hover: 0 10px 24px -4px rgba(217, 162, 76, 0.42);
+  --btn-danger-grad: linear-gradient(135deg, #9F1239 0%, #BE123C 55%, #C7252D 100%);
+  --btn-danger-ink: #FFFFFF;
+  --btn-danger-shadow: 0 8px 20px -4px rgba(190, 18, 60, 0.28);
+  --btn-danger-shadow-hover: 0 10px 24px -4px rgba(190, 18, 60, 0.36);
+  --btn-tonal-bg: linear-gradient(135deg, #FDF7EF 0%, #F8EEE0 100%);
+  --btn-tonal-border: #E8D6BF;
+  --btn-tonal-text: #7A4A1B;
+  --btn-tonal-accent: #A86424;
+  --btn-tonal-hover-shadow: 0 4px 10px -4px rgba(168, 100, 36, 0.28);
+  --btn-soft-bg: linear-gradient(135deg, #EAF6F0 0%, #F4FBF7 100%);
+  --btn-soft-border: #B6DDCB;
+  --btn-soft-text: #0E5A42;
+  --btn-soft-accent: #178258;
+  --btn-soft-hover-shadow: 0 4px 10px -4px rgba(23, 130, 88, 0.28);
+  --btn-action: #147A56;
+  --btn-action-soft: #EAF6F0;
   --grad-tint-info: linear-gradient(90deg, #EEF2FF 0%, #F5F3FF 100%);
   --border-info: #C7D2FE;
   --text-info: #4338CA;
@@ -188,8 +214,8 @@
 
   --gloss-top: rgba(255, 255, 255, 0.08);
   --gloss-strong: rgba(255, 255, 255, 0.12);
-  --focus-border: #818CF8;
-  --focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.28), 0 0 14px rgba(192, 132, 252, 0.22);
+  --focus-border: #4CC79A;
+  --focus-ring: 0 0 0 3px rgba(76, 199, 154, 0.26), 0 0 14px rgba(240, 195, 110, 0.22);
   --pearl-rainbow-border: linear-gradient(135deg, #2A2A30 0%, rgba(125, 211, 252, 0.55) 22%, rgba(240, 171, 252, 0.5) 48%, rgba(253, 224, 71, 0.28) 74%, #2A2A30 100%);
   --pearl-rainbow-sheen: linear-gradient(115deg, rgba(255, 255, 255, 0) 15%, rgba(125, 211, 252, 0.16) 30%, rgba(240, 171, 252, 0.16) 48%, rgba(253, 224, 71, 0.1) 64%, rgba(165, 180, 252, 0.16) 80%, rgba(255, 255, 255, 0) 92%);
   --shadow-porcelain: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px -22px rgba(0, 0, 0, 0.7);
@@ -201,6 +227,31 @@
   --shadow-sunset: 0 8px 22px -4px rgba(225, 29, 72, 0.42);
   --grad-obsidian: linear-gradient(135deg, #262626 0%, #0A0A0A 100%);
   --shadow-obsidian: 0 8px 20px -4px rgba(0, 0, 0, 0.55);
+
+  --btn-primary-grad: linear-gradient(135deg, #2F9E74 0%, #3DB487 52%, #48C892 100%);
+  --btn-primary-ink: #06140E;
+  --btn-primary-shadow: 0 8px 22px -4px rgba(47, 158, 116, 0.38);
+  --btn-primary-shadow-hover: 0 10px 26px -4px rgba(72, 200, 146, 0.44);
+  --btn-run-grad: linear-gradient(135deg, #D9A24C 0%, #E7B25A 52%, #F0C36E 100%);
+  --btn-run-ink: #1B1004;
+  --btn-run-shadow: 0 8px 22px -4px rgba(217, 162, 76, 0.34);
+  --btn-run-shadow-hover: 0 10px 26px -4px rgba(240, 195, 110, 0.42);
+  --btn-danger-grad: linear-gradient(135deg, #DC5464 0%, #E86A77 55%, #F07C86 100%);
+  --btn-danger-ink: #200508;
+  --btn-danger-shadow: 0 8px 22px -4px rgba(232, 106, 119, 0.32);
+  --btn-danger-shadow-hover: 0 10px 26px -4px rgba(240, 124, 134, 0.4);
+  --btn-tonal-bg: linear-gradient(135deg, rgba(201, 138, 69, 0.16) 0%, rgba(214, 154, 83, 0.1) 100%);
+  --btn-tonal-border: rgba(227, 176, 107, 0.38);
+  --btn-tonal-text: #F3C890;
+  --btn-tonal-accent: #E3B06B;
+  --btn-tonal-hover-shadow: 0 4px 12px -4px rgba(227, 176, 107, 0.3);
+  --btn-soft-bg: linear-gradient(135deg, rgba(47, 158, 116, 0.18) 0%, rgba(72, 200, 146, 0.1) 100%);
+  --btn-soft-border: rgba(72, 200, 146, 0.36);
+  --btn-soft-text: #93E3C2;
+  --btn-soft-accent: #48C892;
+  --btn-soft-hover-shadow: 0 4px 12px -4px rgba(72, 200, 146, 0.28);
+  --btn-action: #4CC79A;
+  --btn-action-soft: rgba(76, 199, 154, 0.16);
   --grad-tint-info: linear-gradient(90deg, rgba(99, 102, 241, 0.2) 0%, rgba(168, 85, 247, 0.14) 100%);
   --border-info: rgba(129, 140, 248, 0.4);
   --text-info: #C7D2FE;
