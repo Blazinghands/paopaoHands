@@ -154,7 +154,7 @@ kbd {
 }
 
 .mini-dot.is-on {
-  background: var(--muted);
+  background: var(--accent);
 }
 
 /* ---------- 按钮 ---------- */
@@ -728,7 +728,7 @@ kbd {
 }
 
 .status--success {
-  background: var(--bg-subtle);
+  background: var(--success-soft);
   color: var(--ink);
 }
 
@@ -738,8 +738,12 @@ kbd {
 }
 
 .status--running {
-  background: var(--bg-subtle);
+  background: var(--info-soft);
   color: var(--ink);
+}
+
+.status--running .status-dot {
+  background: var(--info);
 }
 
 .status-dot {

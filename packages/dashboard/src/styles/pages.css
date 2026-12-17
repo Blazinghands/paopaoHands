@@ -49,9 +49,33 @@
   color: var(--ink);
 }
 
+.kpi:nth-child(2) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-4-soft) 72%, var(--surface)), transparent 76%);
+}
+
+.kpi:nth-child(2):hover {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-4-soft) 86%, var(--surface)), transparent 64%);
+}
+
+.kpi:nth-child(3) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2-soft) 78%, var(--surface)), transparent 76%);
+}
+
+.kpi:nth-child(3):hover {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2-soft) 90%, var(--surface)), transparent 64%);
+}
+
+.kpi:nth-child(4) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-3-soft) 72%, var(--surface)), transparent 76%);
+}
+
+.kpi:nth-child(4):hover {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-3-soft) 86%, var(--surface)), transparent 64%);
+}
+
 .filter-tab[aria-pressed="true"] {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--accent-soft);
   color: var(--ink);
   box-shadow: inset 0 1px 0 var(--gloss-top);
 }
@@ -176,11 +200,16 @@
 
 /* ---------- 状态与模式标签 ---------- */
 
-.mode-text--http,
+.mode-text--http {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
 .mode-text--browser {
-  border-color: var(--border);
-  background: var(--surface);
-  color: var(--muted);
+  border-color: color-mix(in srgb, var(--accent-2) 30%, var(--border));
+  background: var(--accent-2-soft);
+  color: var(--ink);
 }
 
 /* ---------- 脚本库列表 ---------- */
@@ -209,7 +238,11 @@
 }
 
 .script-row:hover {
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-subtle));
+}
+
+.script-row--browser:hover {
+  background: color-mix(in srgb, var(--accent-2-soft) 55%, var(--bg-subtle));
 }
 
 .script-row-icon {
@@ -217,10 +250,16 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
   border-radius: 10px;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.script-row--browser .script-row-icon {
+  border-color: color-mix(in srgb, var(--accent-2) 28%, var(--border));
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
 }
 
 .script-row-icon svg {
@@ -251,7 +290,7 @@
 }
 
 .script-row-name:hover {
-  color: var(--ink);
+  color: var(--accent-text);
 }
 
 .btn-run-quiet.btn-aurora {
@@ -400,15 +439,17 @@
 /* 任务详情：登录凭证 */
 
 .task-cred {
-  --cred-accent: var(--border-strong);
-  --cred-soft: var(--bg-subtle);
-  --cred-ink: var(--muted);
+  --cred-accent: var(--accent);
+  --cred-soft: var(--accent-soft);
+  --cred-ink: var(--accent-text);
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--cred-accent) 22%, var(--border));
   border-radius: 14px;
-  background: var(--surface);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--cred-soft) 80%, transparent), transparent 62%),
+    var(--surface);
 }
 
 .task-cred.is-soon {
@@ -523,8 +564,8 @@
 }
 
 .cred-state-pill.is-valid {
-  border-color: var(--border);
-  background: var(--bg-subtle);
+  border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+  background: var(--success-soft);
   color: var(--ink);
 }
 
@@ -576,7 +617,7 @@
 .secret-summary-item svg {
   width: 16px;
   height: 16px;
-  color: var(--muted);
+  color: var(--sum-accent);
 }
 
 .secret-summary-item strong {
@@ -636,7 +677,7 @@
 }
 
 .secret-row:hover {
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--card-soft) 42%, var(--bg-subtle));
 }
 
 .secret-row.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
@@ -650,10 +691,10 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, var(--border));
   border-radius: 10px;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--card-soft);
+  color: var(--card-ink);
 }
 
 .secret-row-icon svg {
@@ -685,7 +726,7 @@
 }
 
 .secret-row-name:hover {
-  color: var(--ink);
+  color: var(--card-ink);
 }
 
 .secret-row-updated {
@@ -705,9 +746,9 @@
   align-items: center;
   height: 24px;
   padding: 0 9px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
   border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--card-soft) 64%, var(--surface));
   color: var(--ink);
   font-size: 11.5px;
   font-weight: 500;
@@ -844,8 +885,8 @@
 }
 
 .secret-usage.is-used .secret-usage-dot {
-  background: var(--muted);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 14%, transparent);
+  background: var(--accent-3);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-3) 16%, transparent);
 }
 
 .secret-open-btn {
@@ -914,9 +955,11 @@
   gap: 12px;
   margin-bottom: 16px;
   padding: 16px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
   border-radius: 16px;
-  background: var(--surface);
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--card-soft) 80%, transparent), transparent 62%),
+    var(--surface);
 }
 
 .secret-detail-hero.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
@@ -938,9 +981,9 @@
   height: 42px;
   flex: none;
   border-radius: 12px;
-  background: var(--bg-subtle);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--card-soft);
+  color: var(--card-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
 }
 
 .secret-detail-icon svg {
@@ -980,8 +1023,8 @@
 }
 
 .secret-detail-expiry.is-valid {
-  border-color: var(--border);
-  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--success) 24%, var(--border));
+  background: var(--success-soft);
 }
 
 .secret-detail-expiry.is-soon {
@@ -998,7 +1041,7 @@
 
 .secret-detail-expiry.is-unknown {
   border-color: var(--border);
-  background: var(--surface-2);
+  background: var(--bg-subtle);
 }
 
 .secret-detail-expiry-row {

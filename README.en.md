@@ -28,7 +28,7 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 - Failure recovery: failed runs link to the target site and offer login recovery — with consent, an embedded login page captures username/password and Cookie and saves them encrypted; otherwise fill them in manually
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
-- UI: Chinese / English, light / dark themes. Normal text and states use neutral dark ink; color is reserved for problem states (failed, expired, expiring soon), and green is reserved for buttons (deep-green primary / light-green outlined run / cinnabar-red danger); scroll-wheel schedules, scenario-based prompts
+- UI: Chinese / English, light / dark themes. Body and normal text stay black/dark ink; icons, selected states, KPI tiles and card sections use restrained blue, sky, amber, coral, plum and rose accents, while failed/expired/expiring-soon states stand out clearly; green is reserved for buttons (deep-green primary / light-green outlined run / cinnabar-red danger); scroll-wheel schedules, scenario-based prompts
 - Interfaces: web dashboard, MCP server (stdio), OpenCode plugin, DeepSeek Harness plugin
 
 ## Packages
@@ -162,7 +162,7 @@ Never expose port `8787` directly to the internet.
 3. **Runs**: filter by task/result, open a run to see actual result, expected goal, goal status and evidence.
 4. **Scripts**: one row per script showing mode, parameters, sign-in fields and task usage; generate by scenario, write by hand, trial run, duplicate as a new script, view source.
 5. **Credentials**: a single-column row list with compact overview stats for cookies, accounts and tokens; each row shows fields, task usage, credential expiry and the estimated next manual login, with values masked by default.
-6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. Normal interface text uses neutral dark ink, with color only for problem states such as failed or expired credentials, and green reserved for buttons; dark mode has its own adapted colors.
+6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. Body and normal text stay black/dark ink, with restrained accent colors for icons, selections, card sections and problem states, and green reserved for buttons; dark mode has its own adapted colors.
 
 Schedules use a scroll wheel: once, daily, weekly, monthly, hourly, every N minutes, or a custom expression. A one-time task disables itself after it runs.
 
