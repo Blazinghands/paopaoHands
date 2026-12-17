@@ -192,33 +192,37 @@ export function ScriptsPage({
           onAction={() => (scripts.length === 0 ? setPromptOpen(true) : (setSearch(""), setModeFilter("all")))}
         />
       ) : (
-        <div className="script-card-list">
+        <div className="script-list" role="list">
           {visible.map((script) => {
             const fields = scriptFields(script)
             const creds = scriptCredentials(script)
             return (
-              <article className={"script-card script-card--" + script.mode} key={script.id}>
-                <div className="script-card-main">
-                  <span className="script-card-icon" aria-hidden="true">
-                    {script.mode === "browser" ? <MonitorIcon /> : <LinkIcon />}
-                  </span>
-                  <div className="script-card-title">
-                    <div className="script-card-title-row">
-                      <button className="row-link script-name" type="button" onClick={() => setDetail(script)}>{script.name}</button>
-                      <ModeBadge mode={script.mode} />
-                    </div>
-                    <p className="script-summary">{script.summary || t("暂无描述")}</p>
+              <article className={"script-row script-row--" + script.mode} key={script.id} role="listitem">
+                <span className="script-row-icon" aria-hidden="true">
+                  {script.mode === "browser" ? <MonitorIcon /> : <LinkIcon />}
+                </span>
+                <div className="script-row-main">
+                  <div className="script-row-head">
+                    <button className="row-link script-row-name" type="button" onClick={() => setDetail(script)}>{script.name}</button>
+                    <ModeBadge mode={script.mode} />
+                    <span className="script-row-source">{script.source ?? (script.builtin ? t("内置") : t("自定义"))}</span>
+                  </div>
+                  <p className="script-row-summary">{script.summary || t("暂无描述")}</p>
+                  <div className="script-row-meta">
+                    <span>{fields.length > 0 ? t("{count} 个运行参数", { count: fields.length }) : t("无需参数")}</span>
+                    {creds.length > 0 ? (
+                      <>
+                        <span className="script-row-sep" aria-hidden="true">·</span>
+                        <span className="script-row-meta-key">{t("需要 {count} 项登录信息", { count: creds.length })}</span>
+                      </>
+                    ) : null}
+                    <span className="script-row-sep" aria-hidden="true">·</span>
+                    <span className={usage(script) > 0 ? "script-row-meta-usage" : undefined}>{t("{count} 个任务在用", { count: usage(script) })}</span>
                   </div>
                 </div>
-                <div className="script-card-meta">
-                  <span className="script-meta-pill">{script.source ?? (script.builtin ? t("内置") : t("自定义"))}</span>
-                  <span className="script-meta-pill">{fields.length > 0 ? t("{count} 个运行参数", { count: fields.length }) : t("无需参数")}</span>
-                  {creds.length > 0 ? <span className="script-meta-pill script-meta-pill--key">{t("需要 {count} 项登录信息", { count: creds.length })}</span> : null}
-                  <span className="script-meta-pill script-meta-pill--usage">{t("{count} 个任务在用", { count: usage(script) })}</span>
-                </div>
-                <div className="script-card-actions">
+                <div className="script-row-actions">
                   <button
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-aurora-soft btn-sm"
                     type="button"
                     onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
                   >

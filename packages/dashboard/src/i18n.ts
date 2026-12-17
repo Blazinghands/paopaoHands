@@ -1170,4 +1170,7 @@ const EN: Record<string, string> = {
   "{time} 前后（过期前 2 天）": "Around {time} (2 days before expiry)",
   "需要更新登录信息？": "Need to update login info?",
   "可以前往目标网站登录，或让泡泡之手打开登录页并在你登录后自动保存账号密码和 Cookie；不同意自动获取也可以手动填写。": "Open the target website to log in, or let PaopaoHands open the login page and automatically save your username, password, and Cookie after you log in. You can also decline auto-capture and fill them in manually.",
+  "当前脚本信息": "Current script info",
+  "HTTP 直接请求": "Direct HTTP request",
+  "服务器浏览器自动打开网页": "Server browser opens the page automatically",
 }
