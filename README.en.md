@@ -24,10 +24,11 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 
 - Tasks: scheduled / one-time / manual runs, enable/disable, duplicate, batch run, retries, notification policy
 - Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view; script library shown as a card grid with mode and parameters
-- Credentials: AES-256-GCM encrypted, never returned by logs or MCP
+- Credentials: AES-256-GCM encrypted, never returned by logs or MCP; detects credential expiry and estimates the next manual login time
+- Failure recovery: failed runs link to the target site and offer login recovery — with consent, an embedded login page captures username/password and Cookie and saves them encrypted; otherwise fill them in manually
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
-- UI: Chinese / English, light / dark themes, scroll-wheel schedules, scenario-based prompts
+- UI: Chinese / English, light / dark themes, jade / champagne-gold button palette, scroll-wheel schedules, scenario-based prompts
 - Interfaces: web dashboard, MCP server (stdio), OpenCode plugin, DeepSeek Harness plugin
 
 ## Packages

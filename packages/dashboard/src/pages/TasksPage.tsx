@@ -2,6 +2,7 @@ import { t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { ConfirmDialog } from "../components/Dialog"
+import { LoginRecoveryActions } from "../components/LoginRecovery"
 import { StatusLabel } from "../components/Fields"
 import type { LogSource } from "../components/LogDrawer"
 import { RowMenu } from "../components/RowMenu"
@@ -13,7 +14,7 @@ import type { WizardRequest } from "../components/TaskWizard"
 import { PageHeader } from "../components/TopBar"
 import { PencilIcon, PlayIcon, PlusIcon, SpinnerIcon } from "../icons"
 import type { BatchFilter, Navigate, Notify, RunRecord, ScriptDescriptor, SecretMeta, Task } from "../types"
-import { describeSchedule, formatShortTime, plainResult } from "../utils"
+import { describeSchedule, formatShortTime, plainResult, taskSiteUrl } from "../utils"
 
 type Filter = "all" | "enabled" | "disabled" | "failed"
 
@@ -232,6 +233,19 @@ export function TasksPage({
                         ) : (
                           <span className={"cell-sub result-text" + (failed ? " is-danger" : "")} title={resultText}>{resultText}</span>
                         )}
+                        {failed ? (
+                          <div className="run-row-recovery">
+                            <LoginRecoveryActions
+                              taskId={task.id}
+                              taskName={task.name}
+                              targetUrl={taskSiteUrl(task)}
+                              notify={notify}
+                              onRecovered={onRefresh}
+                              onRerun={() => void run(task)}
+                              small
+                            />
+                          </div>
+                        ) : null}
                       </div>
                     </td>
                     <td className="cell-schedule">
@@ -291,6 +305,7 @@ export function TasksPage({
             onHistory={() => { setDetailId(""); navigate({ name: "runs", taskId: detailTask.id }) }}
             version={version}
             notify={notify}
+            onRecovered={onRefresh}
           />
         )
       })()}

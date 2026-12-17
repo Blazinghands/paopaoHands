@@ -8,7 +8,7 @@ import { ResultRecord } from "./ResultRecord"
 import { EmptyState, ErrorState, LoadingRows } from "./States"
 import { HistoryIcon, PencilIcon, PlayIcon } from "../icons"
 import type { Notify, RunRecord, Task } from "../types"
-import { describeSchedule, durationUnit, durationValue, formatShortTime, formatTime, plainGoalValue, plainResult } from "../utils"
+import { describeSchedule, durationUnit, durationValue, formatShortTime, formatTime, plainGoalValue, plainResult, taskSiteUrl } from "../utils"
 
 type DetailTab = "overview" | "settings" | "runs"
 
@@ -27,7 +27,8 @@ export function TaskDetailDrawer({
   onHistory,
   version = 0,
   live = false,
-  notify: _notify
+  notify,
+  onRecovered
 }: {
   task: Task
   onClose: () => void
@@ -39,6 +40,7 @@ export function TaskDetailDrawer({
   version?: number
   live?: boolean
   notify: Notify
+  onRecovered?: () => void
 }) {
   const [tab, setTab] = useState<DetailTab>("overview")
   const [runs, setRuns] = useState<RunRecord[]>([])
@@ -108,6 +110,14 @@ export function TaskDetailDrawer({
                 logs={latest.logs}
                 keyword={latest.targetKeyword}
                 status={latest.status}
+                recovery={{
+                  taskId: task.id,
+                  taskName: task.name,
+                  targetUrl: taskSiteUrl(task),
+                  notify,
+                  onRecovered,
+                  onRerun: onRun
+                }}
               />
             ) : (
               <div className="state-line"><span>{t("还没有运行记录，点下面的“运行”试一次")}</span></div>

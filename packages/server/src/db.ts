@@ -14,6 +14,7 @@ import type {
   TaskStatus,
   UpdateTaskInput
 } from "@oac/shared"
+import { detectCredentialExpiry } from "./credentialExpiry.js"
 import { decryptValues, encryptValues, type EncryptedBlob } from "./crypto.js"
 
 type Row = Record<string, unknown>
@@ -486,11 +487,14 @@ export class Store {
         tag: text(row, "tag")
       }
       const values = decryptValues(blob, this.key)
+      const expiry = detectCredentialExpiry(values)
       return {
         id: text(row, "id"),
         name: text(row, "name"),
         keys: Object.keys(values),
         emptyKeys: Object.entries(values).filter(([, value]) => !String(value ?? "").trim()).map(([key]) => key),
+        expiresAt: expiry.expiresAt,
+        expiresFrom: expiry.expiresFrom,
         createdAt: text(row, "created_at"),
         updatedAt: text(row, "updated_at")
       }

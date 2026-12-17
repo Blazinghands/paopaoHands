@@ -9,8 +9,8 @@ import { StatusLabel } from "./Fields"
 import { ResultRecord } from "./ResultRecord"
 import { ErrorState, LoadingRows } from "./States"
 import { CheckIcon, CopyIcon, DownloadIcon, RefreshIcon, SearchIcon, SpinnerIcon, TrashIcon } from "../icons"
-import type { Notify, RunRecord, TrialResult } from "../types"
-import { durationUnit, durationValue, formatTime } from "../utils"
+import type { Notify, RunRecord, Task, TrialResult } from "../types"
+import { durationUnit, durationValue, formatTime, taskSiteUrl } from "../utils"
 
 export interface LogSource {
   runId?: string
@@ -25,7 +25,8 @@ export function LogDrawer({
   version = 0,
   live = false,
   onRerun,
-  onDeleted
+  onDeleted,
+  onRecovered
 }: {
   source: LogSource | null
   onClose: () => void
@@ -34,8 +35,10 @@ export function LogDrawer({
   live?: boolean
   onRerun?: () => void
   onDeleted?: () => void
+  onRecovered?: () => void
 }) {
   const [run, setRun] = useState<RunRecord | null>(null)
+  const [task, setTask] = useState<Task | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState<"result" | "info" | "logs">("result")
@@ -52,6 +55,7 @@ export function LogDrawer({
     setQuery("")
     setError("")
     setRun(null)
+    setTask(null)
     setTab("result")
     setConfirmDelete(false)
   }, [runId, trial])
@@ -67,6 +71,16 @@ export function LogDrawer({
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [runId, version])
+
+  useEffect(() => {
+    const taskId = run?.taskId
+    if (!taskId) return
+    let active = true
+    api.task(taskId)
+      .then((loaded) => { if (active) setTask(loaded) })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [run?.taskId, version])
 
   const status = trial ? trial.status : run ? run.status : "idle"
   const logs = trial ? trial.logs : run ? run.logs : ""
@@ -169,6 +183,14 @@ export function LogDrawer({
               logs={logs}
               keyword={run?.targetKeyword}
               status={trial ? trial.status : run?.status}
+              recovery={run ? {
+                taskId: run.taskId,
+                taskName: run.taskName,
+                targetUrl: taskSiteUrl(task),
+                notify,
+                onRecovered,
+                onRerun
+              } : undefined}
             />
           ) : tab === "info" ? (
             <div className="meta meta--grid">

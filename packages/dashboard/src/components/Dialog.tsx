@@ -10,12 +10,14 @@ export function Modal({
   title,
   onClose,
   children,
-  wide = false
+  wide = false,
+  className = ""
 }: {
   title: ReactNode
   onClose: () => void
   children: ReactNode
   wide?: boolean
+  className?: string
 }) {
   const { surfaceRef, onOverlayClick, onSurfaceKeyDown } = useOverlay<HTMLDivElement>(onClose)
   const drag = useDraggable(surfaceRef)
@@ -28,7 +30,7 @@ export function Modal({
       }}
     >
       <div
-        className={"dialog" + (wide ? " dialog--wide" : "")}
+        className={"dialog" + (wide ? " dialog--wide" : "") + (className ? " " + className : "")}
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}

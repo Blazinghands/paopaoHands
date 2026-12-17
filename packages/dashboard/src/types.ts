@@ -92,8 +92,41 @@ export interface SecretMeta {
   name: string
   keys: string[]
   emptyKeys?: string[]
+  expiresAt?: string | null
+  expiresFrom?: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface LoginSessionInfo {
+  id: string
+  taskId: string
+  targetUrl: string
+  url: string
+  title: string
+  status: "ready" | "error"
+  error?: string
+}
+
+export interface LoginFrame {
+  id: string
+  url: string
+  title: string
+  image: string
+  width: number
+  height: number
+  updatedAt: string
+}
+
+export interface LoginCaptureResult {
+  ok: boolean
+  taskId: string
+  secretId: string
+  updatedKeys: string[]
+  expiresAt?: string | null
+  hasUsername: boolean
+  hasPassword: boolean
+  cookieCount: number
 }
 
 export interface SecretInput {

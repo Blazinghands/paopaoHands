@@ -83,6 +83,10 @@ export interface SecretMeta {
   name: string
   keys: string[]
   emptyKeys?: string[]
+  /** 从凭证内容识别出的最早过期时间（ISO）；无法识别时为 null。 */
+  expiresAt?: string | null
+  /** 过期时间来自哪个字段，例如 COOKIE。 */
+  expiresFrom?: string | null
   createdAt: string
   updatedAt: string
 }

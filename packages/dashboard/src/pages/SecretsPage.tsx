@@ -6,10 +6,10 @@ import { DetailTabs } from "../components/DetailTabs"
 import { SecretForm } from "../components/SecretForm"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import { PageHeader } from "../components/TopBar"
-import { CopyIcon, EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, TrashIcon } from "../icons"
+import { ClockIcon, CopyIcon, EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, TrashIcon } from "../icons"
 import { describeSecretKey, maskSecretValue } from "../secretFields"
 import type { Navigate, Notify, SecretMeta, Task } from "../types"
-import { formatTime } from "../utils"
+import { credentialExpiryInfo, formatTime } from "../utils"
 
 export function SecretsPage({
   version,
@@ -137,6 +137,7 @@ export function SecretsPage({
         <div className="secret-card-list">
           {visible.map((secret) => {
             const used = referenced(secret)
+            const expiry = credentialExpiryInfo(secret.expiresAt)
             return (
               <article className="secret-card" key={secret.id}>
                 <header className="secret-card-head">
@@ -156,18 +157,68 @@ export function SecretsPage({
                 <p className="secret-card-preview">
                   {secret.keys.length === 0 ? t("还没有字段") : t("包含：{fields}", { fields: listText(secret.keys.map((key) => describeSecretKey(key))) })}
                 </p>
+                <div className={"secret-expiry is-" + expiry.state}>
+                  <span className="secret-expiry-main">
+                    <ClockIcon />
+                    <span>
+                      {expiry.state === "unknown"
+                        ? t("登录凭证过期时间：未识别到（不确定是否过期）")
+                        : expiry.state === "expired"
+                          ? t("登录凭证已于 {time} 过期", { time: expiry.expiresAtText })
+                          : expiry.state === "soon"
+                            ? t("登录凭证 {time} 到期（只剩 {days} 天）", { time: expiry.expiresAtText, days: expiry.daysLeft ?? 0 })
+                            : t("登录凭证 {time} 到期（还有 {days} 天）", { time: expiry.expiresAtText, days: expiry.daysLeft ?? 0 })}
+                    </span>
+                  </span>
+                  <span className="secret-expiry-next">
+                    {expiry.state === "unknown"
+                      ? t("无法预估下次手动登录时间")
+                      : expiry.state === "expired"
+                        ? t("预计现在就需要重新登录")
+                        : expiry.state === "soon"
+                          ? t("建议现在重新登录")
+                          : t("预计下次手动登录：{time} 前后", { time: formatTime(expiry.nextLoginAt?.toISOString()) })}
+                  </span>
+                </div>
               </article>
             )
           })}
         </div>
       )}
 
-      {detail ? (
+      {detail ? (() => {
+        const expiry = credentialExpiryInfo(detail.expiresAt)
+        return (
         <Drawer title={detail.name} className="drawer--secret" wide onClose={() => setDetail(null)}>
           <div className="meta meta--grid">
             <div className="meta-row"><span className="meta-key">{t("字段数量")}</span><span className="meta-value tabular">{detail.keys.length}</span></div>
             <div className="meta-row"><span className="meta-key">{t("被引用任务")}</span><span className="meta-value tabular">{referenced(detail).length}</span></div>
             <div className="meta-row"><span className="meta-key">{t("更新时间")}</span><span className="meta-value">{formatTime(detail.updatedAt)}</span></div>
+            <div className="meta-row meta-row--wide">
+              <span className="meta-key">{t("凭证过期时间")}</span>
+              <span className={"meta-value secret-expiry-value is-" + expiry.state}>
+                {expiry.state === "unknown"
+                  ? t("未识别到过期时间（可能不过期，或该站点未在凭证里写明）")
+                  : expiry.state === "expired"
+                    ? t("{time}（已过期）", { time: expiry.expiresAtText })
+                    : expiry.state === "soon"
+                      ? t("{time}（只剩 {days} 天）", { time: expiry.expiresAtText, days: expiry.daysLeft ?? 0 })
+                      : t("{time}（还有 {days} 天）", { time: expiry.expiresAtText, days: expiry.daysLeft ?? 0 })}
+                {detail.expiresFrom ? <span className="meta-note">{t("来自字段 {field}", { field: detail.expiresFrom })}</span> : null}
+              </span>
+            </div>
+            <div className="meta-row meta-row--wide">
+              <span className="meta-key">{t("预计下次手动登录")}</span>
+              <span className="meta-value">
+                {expiry.state === "unknown"
+                  ? t("无法预估，请以站点实际退出登录时间为准")
+                  : expiry.state === "expired"
+                    ? t("现在就需要重新登录")
+                    : expiry.state === "soon"
+                      ? t("现在就可以重新登录，避免下次运行失败")
+                      : t("{time} 前后（过期前 2 天）", { time: formatTime(expiry.nextLoginAt?.toISOString()) })}
+              </span>
+            </div>
           </div>
 
           <DetailTabs
@@ -250,7 +301,8 @@ export function SecretsPage({
             <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); setEditing(detail.id) }}><PencilIcon />{t("编辑登录信息")}</button>
           </div>
         </Drawer>
-      ) : null}
+        )
+      })() : null}
 
       {editing !== null ? (
         <Drawer title={editing === "new" ? t("添加登录信息") : t("编辑登录信息")} className="drawer--secret" wide onClose={closeEditor}>
