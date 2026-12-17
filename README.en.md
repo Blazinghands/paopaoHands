@@ -24,11 +24,11 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 
 - Tasks: scheduled / one-time / manual runs, enable/disable, duplicate, batch run, retries, notification policy
 - Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view; script library shown as one row per script with mode, parameters, credentials and task usage
-- Credentials: AES-256-GCM encrypted, never returned by logs or MCP; detects credential expiry and estimates the next manual login time
+- Credentials: AES-256-GCM encrypted, never returned by logs or MCP; detects credential expiry and estimates the next manual login time, shown both on the task detail drawer and the Credentials page
 - Failure recovery: failed runs link to the target site and offer login recovery — with consent, an embedded login page captures username/password and Cookie and saves them encrypted; otherwise fill them in manually
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
-- UI: Chinese / English, light / dark themes, neutral white with pine-green accents, deep-green primary / leaf-green run / cinnabar-red danger buttons, scroll-wheel schedules, scenario-based prompts
+- UI: Chinese / English, light / dark themes, neutral white with pine-green as the main accent, deep-green primary / leaf-green run / cinnabar-red danger buttons, plus amber, teal, coral, plum and rose supporting colors for navigation, categories and states; scroll-wheel schedules, scenario-based prompts
 - Interfaces: web dashboard, MCP server (stdio), OpenCode plugin, DeepSeek Harness plugin
 
 ## Packages
@@ -161,8 +161,8 @@ Never expose port `8787` directly to the internet.
    - Enabling a task checks that the required credentials for its script are filled and non-empty.
 3. **Runs**: filter by task/result, open a run to see actual result, expected goal, goal status and evidence.
 4. **Scripts**: one row per script showing mode, parameters, sign-in fields and task usage; generate by scenario, write by hand, trial run, duplicate as a new script, view source.
-5. **Credentials**: manage cookies, accounts and tokens; values are masked by default.
-6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. The default theme uses a unified neutral-white and pine-green palette; dark mode has its own adapted colors.
+5. **Credentials**: colorful cards and overview stats for cookies, accounts and tokens; each card shows fields, task usage, credential expiry and the estimated next manual login, with values masked by default.
+6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. The default theme pairs a neutral-white canvas and pine-green primary with supporting colors; dark mode has its own adapted colors.
 
 Schedules use a scroll wheel: once, daily, weekly, monthly, hourly, every N minutes, or a custom expression. A one-time task disables itself after it runs.
 

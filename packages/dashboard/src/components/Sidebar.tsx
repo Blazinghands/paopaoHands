@@ -81,6 +81,7 @@ export function Sidebar({
         key={name}
         title={label}
         data-label={label}
+        data-view={name}
         aria-current={isActive(name, active) ? "page" : undefined}
         onClick={() => go(view)}
       >

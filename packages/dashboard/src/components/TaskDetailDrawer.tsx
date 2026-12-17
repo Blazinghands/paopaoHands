@@ -1,4 +1,4 @@
-import { t } from "../i18n"
+import { listText, t } from "../i18n"
 import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { Drawer } from "./Dialog"
@@ -6,9 +6,10 @@ import { DetailTabs } from "./DetailTabs"
 import { ModeBadge, StatusLabel } from "./Fields"
 import { ResultRecord } from "./ResultRecord"
 import { EmptyState, ErrorState, LoadingRows } from "./States"
-import { HistoryIcon, PencilIcon, PlayIcon } from "../icons"
-import type { Notify, RunRecord, Task } from "../types"
-import { describeSchedule, durationUnit, durationValue, formatShortTime, formatTime, plainGoalValue, plainResult, taskSiteUrl } from "../utils"
+import { HistoryIcon, KeyIcon, PencilIcon, PlayIcon } from "../icons"
+import { describeSecretKey } from "../secretFields"
+import type { Notify, RunRecord, SecretMeta, Task } from "../types"
+import { credentialExpiryInfo, describeSchedule, durationUnit, durationValue, formatShortTime, formatTime, plainGoalValue, plainResult, taskSiteUrl } from "../utils"
 
 type DetailTab = "overview" | "settings" | "runs"
 
@@ -46,6 +47,8 @@ export function TaskDetailDrawer({
   const [runs, setRuns] = useState<RunRecord[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [secret, setSecret] = useState<SecretMeta | null>(null)
+  const [secretLoaded, setSecretLoaded] = useState(false)
   const latest = runs[0]
 
   useEffect(() => {
@@ -68,6 +71,47 @@ export function TaskDetailDrawer({
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [task.id, version])
+
+  useEffect(() => {
+    let active = true
+    setSecretLoaded(false)
+    setSecret(null)
+    if (!task.secretId) {
+      setSecretLoaded(true)
+      return
+    }
+    api.secrets()
+      .then((list) => {
+        if (!active) return
+        setSecret(list.find((item) => item.id === task.secretId) ?? null)
+        setSecretLoaded(true)
+      })
+      .catch(() => { if (active) setSecretLoaded(true) })
+    return () => { active = false }
+  }, [task.secretId, version])
+
+  const expiry = credentialExpiryInfo(secret?.expiresAt)
+  const expiryPill = expiry.state === "expired"
+    ? t("已过期")
+    : expiry.state === "soon"
+      ? t("即将到期")
+      : expiry.state === "valid"
+        ? t("有效期内")
+        : t("未识别")
+  const expiryText = expiry.state === "unknown"
+    ? t("登录凭证过期时间：未识别到（不确定是否过期）")
+    : expiry.state === "expired"
+      ? t("登录凭证已于 {time} 过期", { time: expiry.expiresAtText })
+      : expiry.state === "soon"
+        ? t("登录凭证 {time} 到期（只剩 {days} 天）", { time: expiry.expiresAtText, days: expiry.daysLeft ?? 0 })
+        : t("登录凭证 {time} 到期（还有 {days} 天）", { time: expiry.expiresAtText, days: expiry.daysLeft ?? 0 })
+  const nextLoginText = expiry.state === "unknown"
+    ? t("无法预估下次手动登录时间")
+    : expiry.state === "expired"
+      ? t("预计现在就需要重新登录")
+      : expiry.state === "soon"
+        ? t("建议现在重新登录")
+        : t("预计下次手动登录：{time} 前后", { time: formatTime(expiry.nextLoginAt?.toISOString()) })
 
   return (
     <Drawer
@@ -141,6 +185,36 @@ export function TaskDetailDrawer({
               </div>
             </div>
           </section>
+
+          <section className="detail-section">
+            <h3 className="section-title">{t("登录凭证")}</h3>
+            {!task.secretId ? (
+              <div className="state-line"><span>{t("这个任务不使用登录信息。")}</span></div>
+            ) : secret ? (
+              <div className={"task-cred is-" + expiry.state}>
+                <div className="task-cred-head">
+                  <span className="task-cred-icon" aria-hidden="true"><KeyIcon /></span>
+                  <div className="task-cred-title">
+                    <strong>{secret.name}</strong>
+                    <span>{secret.keys.length > 0 ? t("包含：{fields}", { fields: listText(secret.keys.map((key) => describeSecretKey(key))) }) : t("还没有字段")}</span>
+                  </div>
+                  <span className={"cred-state-pill is-" + expiry.state}>{expiryPill}</span>
+                </div>
+                <div className="task-cred-grid">
+                  <div className="task-cred-cell">
+                    <span className="task-cred-key">{t("凭证过期时间")}</span>
+                    <strong className="task-cred-value">{expiryText}</strong>
+                  </div>
+                  <div className="task-cred-cell">
+                    <span className="task-cred-key">{t("预计下次手动登录")}</span>
+                    <strong className="task-cred-value">{nextLoginText}</strong>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="field-help">{secretLoaded ? t("找不到对应的登录信息，可能已被删除。") : t("正在读取登录信息…")}</p>
+            )}
+          </section>
         </>
       ) : tab === "settings" ? (
         <>
@@ -163,7 +237,8 @@ export function TaskDetailDrawer({
               <dl className="detail-group-body">
                 <div className="detail-group-row"><dt>{t("使用脚本")}</dt><dd className="mono">{task.scriptId || "—"}</dd></div>
                 <div className="detail-group-row"><dt>{t("运行方式")}</dt><dd><ModeBadge mode={task.mode} /></dd></div>
-                <div className="detail-group-row"><dt>{t("登录信息")}</dt><dd className="mono">{task.secretId || "—"}</dd></div>
+                <div className="detail-group-row"><dt>{t("登录信息")}</dt><dd>{secret ? secret.name : task.secretId || "—"}</dd></div>
+                {secret ? <div className="detail-group-row"><dt>{t("凭证过期时间")}</dt><dd className={"cred-inline is-" + expiry.state}>{expiryText}</dd></div> : null}
                 <div className="detail-group-row"><dt>{t("预期目标")}</dt><dd>{plainGoalValue(task.targetValue)}</dd></div>
                 <div className="detail-group-row"><dt>{t("成功标志")}</dt><dd className="mono">{task.targetKeyword || "—"}</dd></div>
               </dl>
