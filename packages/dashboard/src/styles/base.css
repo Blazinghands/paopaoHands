@@ -335,16 +335,16 @@ kbd {
 }
 
 .btn-text:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
-  background: var(--btn-action-soft);
-  color: var(--btn-action);
-  box-shadow: inset 0 1px 0 var(--gloss-top), 0 3px 8px -4px color-mix(in srgb, var(--btn-action) 35%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: inset 0 1px 0 var(--gloss-top), 0 3px 8px -4px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .btn-text.is-on {
-  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
-  background: var(--btn-action-soft);
-  color: var(--btn-action);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .btn-ghost {
@@ -681,12 +681,12 @@ kbd {
 }
 
 .chip-link {
-  color: var(--btn-action);
+  color: var(--accent-text);
 }
 
 .chip-link:hover {
-  background: var(--btn-action-soft);
-  color: var(--btn-action);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   text-decoration: none;
 }
 

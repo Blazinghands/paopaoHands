@@ -50,9 +50,9 @@
 }
 
 .filter-tab[aria-pressed="true"] {
-  border-color: var(--btn-soft-border);
-  background: var(--btn-soft-bg);
-  color: var(--btn-soft-text);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
   box-shadow: inset 0 1px 0 var(--gloss-top);
 }
 
@@ -145,18 +145,17 @@
 .row-edit {
   width: 30px;
   height: 30px;
-  border: 1px solid var(--btn-soft-border);
+  border: 1px solid var(--border);
   border-radius: 9px;
-  background: var(--btn-soft-bg);
-  color: var(--btn-soft-text);
+  background: var(--surface);
+  color: var(--muted);
   box-shadow: inset 0 1px 0 var(--gloss-top);
 }
 
 .row-edit:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
-  background: var(--btn-soft-bg);
-  color: var(--btn-soft-text);
-  filter: brightness(1.03);
+  border-color: var(--border-strong);
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .row-more-wrap .btn-icon {
@@ -267,7 +266,22 @@
 }
 
 .script-row-name:hover {
+  color: var(--accent-text);
+}
+
+.btn-run-quiet.btn-aurora {
+  border-color: color-mix(in srgb, var(--btn-action) 36%, var(--border));
+  background: var(--surface);
   color: var(--btn-action);
+  box-shadow: none;
+}
+
+.btn-run-quiet.btn-aurora:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--btn-action) 58%, var(--border));
+  background: var(--btn-action-soft);
+  color: var(--btn-action);
+  box-shadow: none;
+  filter: none;
 }
 
 .script-row-source {

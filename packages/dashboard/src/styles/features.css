@@ -1799,8 +1799,8 @@
 }
 
 .choice-card.is-active {
-  border-color: var(--btn-action);
-  background: var(--btn-action-soft);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .choice-card strong {
