@@ -2113,11 +2113,7 @@
 .scenario-group--custom {
   --group-color: var(--accent-3);
   --group-soft: var(--accent-3-soft);
-  --group-ink: #FFFFFF;
-}
-
-:root[data-theme="dark"] .scenario-group--custom {
-  --group-ink: #06140E;
+  --group-ink: var(--accent-3-ink);
 }
 
 .scenario-group-head {

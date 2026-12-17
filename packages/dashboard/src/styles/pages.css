@@ -178,15 +178,15 @@
 /* ---------- 状态与模式标签 ---------- */
 
 .mode-text--http {
-  border-color: var(--border-success);
-  background: var(--grad-tint-success);
+  border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+  background: var(--success-soft);
   color: var(--text-success);
 }
 
 .mode-text--browser {
-  border-color: var(--border-info);
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  border-color: color-mix(in srgb, var(--accent-2) 30%, var(--border));
+  background: var(--accent-2-soft);
+  color: var(--accent-2-text);
 }
 
 /* ---------- 脚本库列表 ---------- */
@@ -215,7 +215,11 @@
 }
 
 .script-row:hover {
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-subtle));
+}
+
+.script-row--browser:hover {
+  background: color-mix(in srgb, var(--accent-2-soft) 55%, var(--bg-subtle));
 }
 
 .script-row-icon {
@@ -223,16 +227,16 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--border-info);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
   border-radius: 10px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .script-row--browser .script-row-icon {
-  border-color: var(--border-success);
-  background: var(--btn-soft-bg);
-  color: var(--btn-soft-text);
+  border-color: color-mix(in srgb, var(--accent-2) 28%, var(--border));
+  background: var(--accent-2-soft);
+  color: var(--accent-2-text);
 }
 
 .script-row-icon svg {
@@ -295,11 +299,11 @@
 }
 
 .script-row-meta-key {
-  color: var(--text-info);
+  color: var(--accent-6-text);
 }
 
 .script-row-meta-usage {
-  color: var(--text-success);
+  color: var(--accent-3-text);
   font-weight: 500;
 }
 
@@ -393,5 +397,737 @@
   .table-card .data-table th,
   .table-card .data-table td {
     padding: 12px 14px;
+  }
+}
+
+/* ---------- 多彩点缀：概览、任务凭证、登录信息页 ---------- */
+
+.kpi:nth-child(2) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-4-soft) 72%, var(--surface)), transparent 76%);
+}
+
+.kpi:nth-child(2):hover {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-4-soft) 86%, var(--surface)), transparent 64%);
+}
+
+.kpi:nth-child(3) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2-soft) 78%, var(--surface)), transparent 76%);
+}
+
+.kpi:nth-child(3):hover {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2-soft) 90%, var(--surface)), transparent 64%);
+}
+
+.kpi:nth-child(4) {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-3-soft) 72%, var(--surface)), transparent 76%);
+}
+
+.kpi:nth-child(4):hover {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-3-soft) 86%, var(--surface)), transparent 64%);
+}
+
+/* 任务详情：登录凭证 */
+
+.task-cred {
+  --cred-accent: var(--accent-3);
+  --cred-soft: var(--accent-3-soft);
+  --cred-ink: var(--accent-3-text);
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--cred-accent) 22%, var(--border));
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--cred-soft) 80%, transparent), transparent 62%),
+    var(--surface);
+}
+
+.task-cred.is-soon {
+  --cred-accent: var(--accent-2);
+  --cred-soft: var(--accent-2-soft);
+  --cred-ink: var(--accent-2-text);
+}
+
+.task-cred.is-expired {
+  --cred-accent: var(--danger);
+  --cred-soft: var(--danger-soft);
+  --cred-ink: var(--danger);
+}
+
+.task-cred.is-unknown {
+  --cred-accent: var(--accent-5);
+  --cred-soft: var(--accent-5-soft);
+  --cred-ink: var(--accent-5-text);
+}
+
+.task-cred-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-cred-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--cred-soft);
+  color: var(--cred-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cred-accent) 20%, transparent);
+}
+
+.task-cred-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.task-cred-title {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.task-cred-title strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-cred-title span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.task-cred-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.task-cred-cell {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--cred-accent) 14%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 84%, var(--cred-soft));
+}
+
+.task-cred-key {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.task-cred-value {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.cred-inline.is-valid { color: var(--text-success); font-weight: 600; }
+.cred-inline.is-soon { color: var(--warning); font-weight: 600; }
+.cred-inline.is-expired { color: var(--danger); font-weight: 600; }
+
+.cred-state-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cred-state-pill.is-valid {
+  border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+  background: var(--success-soft);
+  color: var(--text-success);
+}
+
+.cred-state-pill.is-soon {
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.cred-state-pill.is-expired {
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.cred-state-pill.is-unknown {
+  border-color: color-mix(in srgb, var(--accent-5) 24%, var(--border));
+  background: var(--accent-5-soft);
+  color: var(--accent-5-text);
+}
+
+/* 登录信息页：概览统计 */
+
+.secret-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 4px 0 16px;
+}
+
+.secret-stat {
+  --stat-accent: var(--accent);
+  --stat-soft: var(--accent-soft);
+  --stat-ink: var(--accent-text);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--stat-accent) 20%, var(--border));
+  border-radius: 14px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--stat-soft) 78%, var(--surface)) 0%, var(--surface) 74%);
+  box-shadow: var(--shadow-sm);
+}
+
+.secret-stat--teal { --stat-accent: var(--accent-3); --stat-soft: var(--accent-3-soft); --stat-ink: var(--accent-3-text); }
+.secret-stat--amber { --stat-accent: var(--accent-2); --stat-soft: var(--accent-2-soft); --stat-ink: var(--accent-2-text); }
+.secret-stat--violet { --stat-accent: var(--accent-5); --stat-soft: var(--accent-5-soft); --stat-ink: var(--accent-5-text); }
+
+.secret-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--stat-soft);
+  color: var(--stat-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stat-accent) 20%, transparent);
+}
+
+.secret-stat-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.secret-stat > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.secret-stat strong {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.secret-stat.is-attention strong {
+  color: var(--stat-ink);
+}
+
+.secret-stat > div > span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* 登录信息页：卡片 */
+
+.secret-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.secret-card {
+  --card-accent: var(--accent);
+  --card-soft: var(--accent-soft);
+  --card-ink: var(--accent-text);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 85% at 0% 0%, color-mix(in srgb, var(--card-soft) 78%, transparent) 0%, transparent 58%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: transform var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+.secret-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--card-accent), color-mix(in srgb, var(--card-accent) 30%, transparent));
+  opacity: 0.9;
+}
+
+.secret-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--card-accent) 42%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+
+.secret-card:active {
+  transform: translateY(0) scale(0.997);
+}
+
+.secret-card.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
+.secret-card.tone-teal { --card-accent: var(--accent-3); --card-soft: var(--accent-3-soft); --card-ink: var(--accent-3-text); }
+.secret-card.tone-coral { --card-accent: var(--accent-4); --card-soft: var(--accent-4-soft); --card-ink: var(--accent-4-text); }
+.secret-card.tone-violet { --card-accent: var(--accent-5); --card-soft: var(--accent-5-soft); --card-ink: var(--accent-5-text); }
+.secret-card.tone-rose { --card-accent: var(--accent-6); --card-soft: var(--accent-6-soft); --card-ink: var(--accent-6-text); }
+
+.secret-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.secret-card-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--card-soft);
+  color: var(--card-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
+}
+
+.secret-card-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.secret-card-title {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.secret-card .secret-name {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.secret-card .secret-name:hover {
+  color: var(--card-ink);
+}
+
+.secret-card-updated {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.secret-card-tools {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  margin: -4px -6px 0 0;
+}
+
+.secret-card-tools .btn-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+
+.secret-card-tools .btn-icon:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--card-soft) 75%, var(--surface));
+  color: var(--card-ink);
+}
+
+.secret-card-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 26px;
+}
+
+.secret-field-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, var(--border));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--card-soft) 68%, var(--surface));
+  color: var(--card-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.secret-field-chip.is-empty {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.secret-card .secret-expiry {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.secret-expiry-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.secret-expiry-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.secret-expiry-copy {
+  display: grid;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.secret-expiry-copy strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.secret-expiry-copy span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.secret-days-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.secret-card .secret-expiry.is-valid {
+  border-color: color-mix(in srgb, var(--success) 24%, var(--border));
+  background: var(--success-soft);
+}
+
+.secret-card .secret-expiry.is-valid .secret-expiry-icon {
+  color: var(--success);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 24%, transparent);
+}
+
+.secret-card .secret-expiry.is-valid .secret-days-badge {
+  color: var(--text-success);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 28%, transparent);
+}
+
+.secret-card .secret-expiry.is-soon {
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
+  background: var(--warning-soft);
+}
+
+.secret-card .secret-expiry.is-soon .secret-expiry-icon,
+.secret-card .secret-expiry.is-soon .secret-days-badge,
+.secret-card .secret-expiry.is-soon .secret-expiry-copy strong {
+  color: var(--warning);
+}
+
+.secret-card .secret-expiry.is-soon .secret-expiry-copy span {
+  color: color-mix(in srgb, var(--warning) 76%, var(--text));
+}
+
+.secret-card .secret-expiry.is-expired {
+  border-color: color-mix(in srgb, var(--danger) 26%, var(--border));
+  background: var(--danger-soft);
+}
+
+.secret-card .secret-expiry.is-expired .secret-expiry-icon,
+.secret-card .secret-expiry.is-expired .secret-days-badge,
+.secret-card .secret-expiry.is-expired .secret-expiry-copy strong {
+  color: var(--danger);
+}
+
+.secret-card .secret-expiry.is-expired .secret-expiry-copy span {
+  color: color-mix(in srgb, var(--danger) 72%, var(--text));
+}
+
+.secret-card .secret-expiry.is-unknown {
+  border-color: color-mix(in srgb, var(--accent-5) 18%, var(--border));
+  background: color-mix(in srgb, var(--accent-5-soft) 65%, var(--surface));
+}
+
+.secret-card .secret-expiry.is-unknown .secret-expiry-icon {
+  color: var(--accent-5-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-5) 22%, transparent);
+}
+
+.secret-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--card-accent) 14%, var(--border));
+}
+
+.secret-usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.secret-usage-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.secret-usage.is-used {
+  color: var(--accent-3-text);
+  font-weight: 500;
+}
+
+.secret-usage.is-used .secret-usage-dot {
+  background: var(--accent-3);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-3) 16%, transparent);
+}
+
+.secret-open-btn {
+  border-color: color-mix(in srgb, var(--card-accent) 24%, var(--border));
+  background: color-mix(in srgb, var(--card-soft) 68%, var(--surface));
+  color: var(--card-ink);
+  font-weight: 600;
+}
+
+.secret-open-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--card-accent) 46%, var(--border));
+  box-shadow: 0 4px 10px -5px color-mix(in srgb, var(--card-accent) 45%, transparent);
+  filter: brightness(1.02);
+}
+
+/* 登录信息详情抽屉 */
+
+.secret-detail-hero {
+  --card-accent: var(--accent);
+  --card-soft: var(--accent-soft);
+  --card-ink: var(--accent-text);
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--card-soft) 80%, transparent), transparent 62%),
+    var(--surface);
+}
+
+.secret-detail-hero.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
+.secret-detail-hero.tone-teal { --card-accent: var(--accent-3); --card-soft: var(--accent-3-soft); --card-ink: var(--accent-3-text); }
+.secret-detail-hero.tone-coral { --card-accent: var(--accent-4); --card-soft: var(--accent-4-soft); --card-ink: var(--accent-4-text); }
+.secret-detail-hero.tone-violet { --card-accent: var(--accent-5); --card-soft: var(--accent-5-soft); --card-ink: var(--accent-5-text); }
+.secret-detail-hero.tone-rose { --card-accent: var(--accent-6); --card-soft: var(--accent-6-soft); --card-ink: var(--accent-6-text); }
+
+.secret-detail-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.secret-detail-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--card-soft);
+  color: var(--card-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
+}
+
+.secret-detail-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.secret-detail-title {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.secret-detail-title strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.secret-detail-title span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.secret-detail-expiry {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.secret-detail-expiry.is-valid {
+  border-color: color-mix(in srgb, var(--success) 24%, var(--border));
+  background: var(--success-soft);
+}
+
+.secret-detail-expiry.is-soon {
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.secret-detail-expiry.is-expired {
+  border-color: color-mix(in srgb, var(--danger) 26%, var(--border));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.secret-detail-expiry.is-unknown {
+  border-color: color-mix(in srgb, var(--accent-5) 18%, var(--border));
+  background: color-mix(in srgb, var(--accent-5-soft) 65%, var(--surface));
+}
+
+.secret-detail-expiry-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 12px;
+}
+
+.secret-detail-expiry-key {
+  min-width: 96px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.secret-detail-expiry.is-soon .secret-detail-expiry-key,
+.secret-detail-expiry.is-expired .secret-detail-expiry-key {
+  color: inherit;
+  opacity: 0.82;
+}
+
+.secret-detail-expiry-row strong {
+  font-weight: 600;
+}
+
+.secret-detail-expiry.is-valid .secret-detail-expiry-row strong {
+  color: var(--text-success);
+}
+
+.secret-detail-expiry.is-unknown .secret-detail-expiry-row strong {
+  color: var(--accent-5-text);
+}
+
+.secret-detail-expiry-note {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+@media (max-width: 1020px) {
+  .secret-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .secret-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .task-cred-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .secret-card .secret-expiry {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .secret-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .secret-card {
+    padding: 16px;
   }
 }

@@ -95,6 +95,8 @@
 }
 
 .nav-item {
+  --nav-accent: var(--accent);
+  --nav-soft: var(--accent-soft);
   position: relative;
   display: flex;
   align-items: center;
@@ -109,6 +111,13 @@
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
 
+.nav-item[data-view="tasks"] { --nav-accent: var(--accent-3); --nav-soft: var(--accent-3-soft); }
+.nav-item[data-view="runs"] { --nav-accent: var(--accent-2); --nav-soft: var(--accent-2-soft); }
+.nav-item[data-view="stats"] { --nav-accent: var(--accent-4); --nav-soft: var(--accent-4-soft); }
+.nav-item[data-view="scripts"] { --nav-accent: var(--accent-5); --nav-soft: var(--accent-5-soft); }
+.nav-item[data-view="secrets"] { --nav-accent: var(--accent-6); --nav-soft: var(--accent-6-soft); }
+.nav-item[data-view="settings"] { --nav-accent: var(--accent-7); --nav-soft: var(--accent-7-soft); }
+
 .nav-item:active {
   transform: scale(0.985);
 }
@@ -116,17 +125,10 @@
 .nav-item svg {
   width: 19px;
   height: 19px;
-  opacity: 0.9;
+  color: color-mix(in srgb, var(--nav-accent) 72%, var(--muted));
+  opacity: 0.92;
   transition: color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
-
-.sidebar-nav .nav-item:nth-child(1) svg { color: color-mix(in srgb, var(--btn-action) 78%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(2) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 72%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(3) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 78%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(4) svg { color: color-mix(in srgb, var(--danger) 68%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(5) svg { color: color-mix(in srgb, var(--btn-action) 78%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(6) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 72%, var(--muted)); }
-.sidebar-nav .nav-item:nth-child(7) svg { color: color-mix(in srgb, var(--btn-tonal-accent) 78%, var(--muted)); }
 
 .nav-item:hover {
   background: var(--hover);
@@ -134,16 +136,17 @@
 }
 
 .nav-item:hover svg {
+  color: var(--nav-accent);
   transform: translateX(1px);
 }
 
 .nav-item[aria-current="page"] {
-  background: linear-gradient(90deg, var(--btn-action-soft), color-mix(in srgb, var(--btn-action-soft) 35%, var(--surface)));
+  background: linear-gradient(90deg, var(--nav-soft), color-mix(in srgb, var(--nav-soft) 28%, var(--surface)));
   color: var(--ink);
 }
 
 .nav-item[aria-current="page"] svg {
-  color: var(--btn-action);
+  color: var(--nav-accent);
   opacity: 1;
 }
 
@@ -154,7 +157,7 @@
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background: var(--btn-primary-grad);
+  background: var(--nav-accent);
 }
 
 .nav-sub {
