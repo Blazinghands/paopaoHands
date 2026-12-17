@@ -168,7 +168,7 @@ export function TaskWizard({
   live?: boolean
 }) {
   const baseScenario = scenarioByValue("checkin")
-  const draftRef = useRef<StudioDraft | null>(readDraft(draftKey(request.id)))
+  const draftRef = useRef<StudioDraft | null>(request.id ? null : readDraft(draftKey()))
   const draft = draftRef.current
   const savedRef = useRef(false)
   const loadedTaskRef = useRef<Task | null>(null)
@@ -231,10 +231,12 @@ export function TaskWizard({
   const [step, setStep] = useState<StudioStep>(
     draft?.step && draft.step >= 1 && draft.step <= 5
       ? draft.step
-      : request.id || request.initialScriptId ? 2 : 1
+      : request.initialStep ?? (request.id || request.initialScriptId ? 2 : 1)
   )
+  const [swapScriptOpen, setSwapScriptOpen] = useState(false)
 
   const descriptor = scripts.find((script) => script.id === chosenScriptId)
+  const libraryReady = sourceMode === "library" && Boolean(descriptor)
   const paramFields: FieldDescriptor[] = scriptFields(descriptor)
   const credentialFields = scriptCredentials(descriptor)
   const secretOptions = secrets.map((secret) => ({ id: secret.id, name: secret.name }))
@@ -306,18 +308,24 @@ export function TaskWizard({
   }
 
   function applyTask(task: Task, scriptList: ScriptDescriptor[]): void {
+    const script = scriptList.find((item) => item.id === task.scriptId)
     setSourceMode("library")
     setChosenScriptId(task.scriptId)
     setParams({ ...task.params })
     setJsonText(JSON.stringify(task.params ?? {}, null, 2))
     setSecretId(task.secretId ?? "")
     setCredentialMode(task.secretId ? "existing" : "new")
+    setCredentialValues({})
     setTaskName(task.name)
     setTargetValue(task.targetValue ?? "")
-    setSuccessKind("text")
+    setSuccessKind(task.targetKeyword ? "text" : task.targetValue ? "value" : "response")
     setSuccess(task.targetKeyword ?? "")
+    setGoal(task.name)
     const urlParam = task.params && typeof task.params.url === "string" ? task.params.url : ""
-    if (urlParam) setSite(urlParam)
+    const otherUrl = task.params
+      ? Object.values(task.params).find((value) => typeof value === "string" && /^https?:\/\//i.test(value))
+      : ""
+    setSite(urlParam || (typeof otherUrl === "string" ? otherUrl : ""))
     setCron(task.cron)
     setScheduleType(task.scheduleType ?? "cron")
     setRunAt(task.runAt ?? null)
@@ -327,9 +335,11 @@ export function TaskWizard({
     setRetryDelayMs(String(task.retryDelayMs ?? 60000))
     setEnabled(task.enabled)
     setNotifyPolicy(task.notify ?? "always")
-    if (!scriptList.find((script) => script.id === task.scriptId)) {
+    setSwapScriptOpen(false)
+    if (!script) {
       setError(t("该任务使用的脚本已不存在，请更换脚本后保存"))
     }
+    setStep(request.initialStep ?? 2)
   }
 
   useEffect(() => {
@@ -348,14 +358,12 @@ export function TaskWizard({
         setSecrets(secretList)
         if (task) {
           loadedTaskRef.current = task
-          if (!draft) {
-            applyTask(task, scriptList)
-          } else if (!draft.chosenScriptId) {
-            setChosenScriptId(task.scriptId)
-            if (!draft.params) setParams({ ...task.params })
-          } else if (!scriptList.find((script) => script.id === draft.chosenScriptId)) {
-            setError(t("草稿中的脚本已不存在，请重新选择脚本"))
+          try {
+            window.localStorage.removeItem(draftKey(task.id))
+          } catch {
+            /* 清理旧草稿失败不影响编辑 */
           }
+          applyTask(task, scriptList)
         } else if (request.initialScriptId && !draft) {
           const script = scriptList.find((item) => item.id === request.initialScriptId)
           if (script) {
@@ -381,7 +389,7 @@ export function TaskWizard({
   }, [request.id, request.initialScriptId])
 
   useEffect(() => {
-    if (loading || loadFailed || savedRef.current) return
+    if (request.id || loading || loadFailed || savedRef.current) return
     const key = draftKey(request.id)
     const timer = window.setTimeout(() => {
       const savedAt = Date.now()
@@ -857,6 +865,44 @@ export function TaskWizard({
     }
   }
 
+  const trialPanel = (
+    <>
+      {autoTrialNote ? <p className="studio-tip">{autoTrialNote}</p> : null}
+      {trialBusy ? (
+        <div className="studio-trial is-busy" role="status">
+          <span className="run-pulse" aria-hidden="true" />
+          <span>{t("正在自动试运行脚本…")}</span>
+        </div>
+      ) : null}
+      {trialError ? (
+        <div className="studio-trial is-error" role="alert">
+          <AlertIcon />
+          <span>{trialError}</span>
+        </div>
+      ) : null}
+      {trialResult ? (
+        <div className={"studio-trial is-" + trialResult.status}>
+          <div className="studio-trial-head">
+            <StatusLabel status={trialResult.status} />
+            <strong>{t("最近一次试运行")}</strong>
+          </div>
+          <p>{trialResult.message}</p>
+          {trialResult.achievedValue ? (
+            <span className="studio-trial-meta">{t("实际结果：{value}", { value: trialResult.achievedValue })}</span>
+          ) : null}
+          <div className="studio-trial-actions">
+            <button className="btn btn-sm btn-secondary" type="button" onClick={() => onOpenLog({ trial: trialResult, title: t("试运行结果") })}>
+              {t("查看完整日志")}
+            </button>
+            <button className="btn btn-sm btn-aurora-soft" type="button" disabled={trialBusy || !chosenScriptId} onClick={() => void trial()}>
+              {t("重新试运行")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
+
   return (
     <div className="studio-shell">
       <header className="studio-topbar">
@@ -867,12 +913,18 @@ export function TaskWizard({
           <div className="studio-title">
             <h1>{request.id ? t("编辑任务") : t("新建任务")}</h1>
             <p className="studio-draft">
-              <span className={"studio-draft-dot" + (draftSavedAt ? " is-saved" : "")} aria-hidden="true" />
-              {draftRestored ? t("已恢复本地草稿") : t("填写内容会自动暂存在本机")}
-              {draftSavedAt ? <> · {t("草稿已保存 {time}", { time: timeLabel(draftSavedAt) })}</> : null}
-              {draftRestored || draftSavedAt ? (
-                <button className="studio-link" type="button" onClick={() => setDiscardOpen(true)}>{t("放弃草稿")}</button>
-              ) : null}
+              <span className={"studio-draft-dot" + (request.id || draftSavedAt ? " is-saved" : "")} aria-hidden="true" />
+              {request.id ? (
+                t("正在编辑已保存的任务配置，修改后点右上角「保存修改」")
+              ) : (
+                <>
+                  {draftRestored ? t("已恢复本地草稿") : t("填写内容会自动暂存在本机")}
+                  {draftSavedAt ? <> · {t("草稿已保存 {time}", { time: timeLabel(draftSavedAt) })}</> : null}
+                  {draftRestored || draftSavedAt ? (
+                    <button className="studio-link" type="button" onClick={() => setDiscardOpen(true)}>{t("放弃草稿")}</button>
+                  ) : null}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -1065,7 +1117,21 @@ export function TaskWizard({
                     </button>
                   </div>
 
+                  {request.id && sourceMode === "library" ? (
+                    <div className="studio-edit-script-bar">
+                      <span>
+                        <span className="studio-kicker">{t("当前脚本")}</span>
+                        <strong>{descriptor?.name ?? t("脚本已不存在，请更换脚本")}</strong>
+                        {descriptor ? <small>{descriptor.summary || t("暂无描述")}</small> : null}
+                      </span>
+                      <button className="btn btn-secondary btn-sm" type="button" aria-expanded={swapScriptOpen} onClick={() => setSwapScriptOpen((open) => !open)}>
+                        {swapScriptOpen ? t("收起脚本库") : t("更换脚本")}
+                      </button>
+                    </div>
+                  ) : null}
+
                   {sourceMode === "library" ? (
+                    !request.id || swapScriptOpen ? (
                     <div className="studio-script-library">
                       <SearchField value={scriptSearch} onChange={setScriptSearch} placeholder={t("搜索脚本或参数")} />
                       {library.length === 0 ? (
@@ -1080,7 +1146,7 @@ export function TaskWizard({
                                 type="button"
                                 className={"studio-script-item" + (active ? " is-active" : "")}
                                 aria-pressed={active}
-                                onClick={() => chooseScript(script)}
+                                onClick={() => { chooseScript(script); setSwapScriptOpen(false) }}
                               >
                                 <span className="studio-script-item-head">
                                   <strong>{script.name}</strong>
@@ -1094,6 +1160,7 @@ export function TaskWizard({
                         </div>
                       )}
                     </div>
+                    ) : null
                   ) : (
                     <div className="studio-ai-hint">
                       <span className="studio-ai-hint-icon" aria-hidden="true"><SparkIcon /></span>
@@ -1106,15 +1173,17 @@ export function TaskWizard({
                   )}
 
                   {descriptor ? (
-                    <div className="studio-script-picked">
-                      <span className="studio-script-picked-icon" aria-hidden="true"><FileIcon /></span>
-                      <div className="studio-script-picked-copy">
-                        <span className="studio-kicker">{t("当前脚本")}</span>
-                        <strong>{descriptor.name}</strong>
-                        <p>{descriptor.summary || t("暂无描述")}</p>
+                    request.id ? null : (
+                      <div className="studio-script-picked">
+                        <span className="studio-script-picked-icon" aria-hidden="true"><FileIcon /></span>
+                        <div className="studio-script-picked-copy">
+                          <span className="studio-kicker">{t("当前脚本")}</span>
+                          <strong>{descriptor.name}</strong>
+                          <p>{descriptor.summary || t("暂无描述")}</p>
+                        </div>
+                        <span className="chip">{descriptor.mode === "browser" ? t("浏览器") : "HTTP"}</span>
                       </div>
-                      <span className="chip">{descriptor.mode === "browser" ? t("浏览器") : "HTTP"}</span>
-                    </div>
+                    )
                   ) : (
                     <div className="studio-empty-note">
                       <SparkIcon />
@@ -1434,36 +1503,57 @@ export function TaskWizard({
             </div>
           </main>
 
-          <aside className="studio-pane studio-pane--ai" aria-label={t("AI 提示词与粘贴脚本")}>
+          <aside className="studio-pane studio-pane--ai" aria-label={libraryReady ? t("当前脚本信息") : t("AI 提示词与粘贴脚本")}>
             <div className="studio-side-head">
-              <div>
-                <span className="studio-kicker">{t("AI 助手")}</span>
-                <h2>{t("把这段话复制给 AI，它就会帮你写脚本")}</h2>
-              </div>
-              <div className="studio-side-tabs" role="tablist" aria-label={t("提示词与粘贴脚本")}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sideTab === "prompt"}
-                  className={"studio-side-tab" + (sideTab === "prompt" ? " is-active" : "")}
-                  onClick={() => setSideTab("prompt")}
-                >
-                  {t("提示词")}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sideTab === "script"}
-                  className={"studio-side-tab" + (sideTab === "script" ? " is-active" : "")}
-                  onClick={() => setSideTab("script")}
-                >
-                  {t("粘贴脚本")}
-                </button>
-              </div>
+              {libraryReady && descriptor ? (
+                <div>
+                  <span className="studio-kicker">{t("当前脚本")}</span>
+                  <h2>{descriptor.name}</h2>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <span className="studio-kicker">{t("AI 助手")}</span>
+                    <h2>{t("把这段话复制给 AI，它就会帮你写脚本")}</h2>
+                  </div>
+                  <div className="studio-side-tabs" role="tablist" aria-label={t("提示词与粘贴脚本")}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "prompt"}
+                      className={"studio-side-tab" + (sideTab === "prompt" ? " is-active" : "")}
+                      onClick={() => setSideTab("prompt")}
+                    >
+                      {t("提示词")}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "script"}
+                      className={"studio-side-tab" + (sideTab === "script" ? " is-active" : "")}
+                      onClick={() => setSideTab("script")}
+                    >
+                      {t("粘贴脚本")}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="studio-side-body">
-              {sideTab === "prompt" ? (
+              {libraryReady && descriptor ? (
+                <>
+                  <p className="studio-ai-lead">{descriptor.description ?? descriptor.summary ?? t("暂无描述")}</p>
+                  <div className="studio-selected-script">
+                    <dl className="parse-list studio-script-facts">
+                      <div><dt>{t("运行方式")}</dt><dd>{descriptor.mode === "browser" ? t("服务器浏览器自动打开网页") : t("HTTP 直接请求")}</dd></div>
+                      <div><dt>{t("运行参数")}</dt><dd>{paramFields.length > 0 ? listText(paramFields.map((field) => field.label || field.key)) : t("无需填写")}</dd></div>
+                      <div><dt>{t("登录信息")}</dt><dd>{credentialFields.length > 0 ? listText(credentialFields.map((field) => field.label || field.key)) : t("不需要")}</dd></div>
+                    </dl>
+                  </div>
+                  {trialPanel}
+                </>
+              ) : sideTab === "prompt" ? (
                 <>
                   <p className="studio-ai-lead">{t("左边填的内容会自动更新这段话。就算有几项空着也没关系，AI 会根据已有信息生成能运行的脚本，并告诉你还缺什么。")}</p>
                   <textarea
@@ -1553,39 +1643,7 @@ export function TaskWizard({
                     </div>
                   ) : null}
 
-                  {autoTrialNote ? <p className="studio-tip">{autoTrialNote}</p> : null}
-                  {trialBusy ? (
-                    <div className="studio-trial is-busy" role="status">
-                      <span className="run-pulse" aria-hidden="true" />
-                      <span>{t("正在自动试运行脚本…")}</span>
-                    </div>
-                  ) : null}
-                  {trialError ? (
-                    <div className="studio-trial is-error" role="alert">
-                      <AlertIcon />
-                      <span>{trialError}</span>
-                    </div>
-                  ) : null}
-                  {trialResult ? (
-                    <div className={"studio-trial is-" + trialResult.status}>
-                      <div className="studio-trial-head">
-                        <StatusLabel status={trialResult.status} />
-                        <strong>{t("最近一次试运行")}</strong>
-                      </div>
-                      <p>{trialResult.message}</p>
-                      {trialResult.achievedValue ? (
-                        <span className="studio-trial-meta">{t("实际结果：{value}", { value: trialResult.achievedValue })}</span>
-                      ) : null}
-                      <div className="studio-trial-actions">
-                        <button className="btn btn-sm btn-secondary" type="button" onClick={() => onOpenLog({ trial: trialResult, title: t("试运行结果") })}>
-                          {t("查看完整日志")}
-                        </button>
-                        <button className="btn btn-sm btn-aurora-soft" type="button" disabled={trialBusy || !chosenScriptId} onClick={() => void trial()}>
-                          {t("重新试运行")}
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
+                  {trialPanel}
                 </>
               )}
             </div>

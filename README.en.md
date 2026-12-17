@@ -23,12 +23,12 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 ## Features
 
 - Tasks: scheduled / one-time / manual runs, enable/disable, duplicate, batch run, retries, notification policy
-- Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view; script library shown as a card grid with mode and parameters
+- Scripts: built-in HTTP/browser scripts, custom ESM scripts, trial runs, source view; script library shown as one row per script with mode, parameters, credentials and task usage
 - Credentials: AES-256-GCM encrypted, never returned by logs or MCP; detects credential expiry and estimates the next manual login time
 - Failure recovery: failed runs link to the target site and offer login recovery — with consent, an embedded login page captures username/password and Cookie and saves them encrypted; otherwise fill them in manually
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
-- UI: Chinese / English, light / dark themes, jade / champagne-gold button palette, scroll-wheel schedules, scenario-based prompts
+- UI: Chinese / English, light / dark themes, neutral white with pine-green accents, deep-green primary / leaf-green run / cinnabar-red danger buttons, scroll-wheel schedules, scenario-based prompts
 - Interfaces: web dashboard, MCP server (stdio), OpenCode plugin, DeepSeek Harness plugin
 
 ## Packages
@@ -153,16 +153,16 @@ Never expose port `8787` directly to the internet.
 
 1. **Overview**: today's successes/failures, running tasks, next run, 7-day chart, recent runs.
 2. **Tasks → New task**: a full-page workspace with the form on the left and the AI assistant on the right.
-   - 5 clickable steps: Task → Script → Credentials → Schedule → Success. Jump to any step from the top bar; entered values are kept. Every step has Back / Next buttons at the bottom. A local draft is saved and restored automatically.
+   - 5 clickable steps: Task → Script → Credentials → Schedule → Success. Jump to any step from the top bar; entered values are kept. Every step has Back / Next buttons at the bottom. New tasks save and restore a local draft automatically; editing an existing task always loads the configuration saved on the server.
    - Step 1 only requires "What should this task do?". Task name, site URL and extra notes are optional — leave them blank and AI will decide. Scenario templates (check-in, quota, daily tasks, balance, sync, monitor, reminder, other) can prefill a common example.
    - Choose an existing script or let AI generate one. In the right-hand assistant, click **Copy prompt** on the Prompt tab to send the text to any AI, then paste its whole reply into the **Paste script** tab; the dashboard recognizes it, creates the script and runs a trial automatically.
    - The prompt asks AI to do a real first run with its own terminal / browser tools: if login is required, AI opens the login page in its browser and walks the user through signing in once, then returns the captured credentials in `generatedSecrets`; the dashboard encrypts and attaches them to the task automatically, so users do not need to dig cookies out of devtools. If AI cannot actually run, it must leave them empty and say so.
    - **Browser mode**: browser scripts are fixed programs run by the built-in headless Chromium on the server. They are not an AI agent working on the fly, do not need the user's computer or browser to be open, and never read the user's local browser session. Provide credentials such as cookies or username/password when the site needs login; they are encrypted and attached on save.
    - Enabling a task checks that the required credentials for its script are filled and non-empty.
 3. **Runs**: filter by task/result, open a run to see actual result, expected goal, goal status and evidence.
-4. **Scripts**: two-column card grid with mode-specific color bars and icons; generate by scenario, write by hand, trial run, duplicate as a new script, view source.
+4. **Scripts**: one row per script showing mode, parameters, sign-in fields and task usage; generate by scenario, write by hand, trial run, duplicate as a new script, view source.
 5. **Credentials**: manage cookies, accounts and tokens; values are masked by default.
-6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. The default theme is a fresh white iridescent palette (Aura Prism); dark mode has its own adapted colors.
+6. **Settings**: Chinese / English, light/dark/system theme, dashboard URL and token status. The default theme uses a unified neutral-white and pine-green palette; dark mode has its own adapted colors.
 
 Schedules use a scroll wheel: once, daily, weekly, monthly, hourly, every N minutes, or a custom expression. A one-time task disables itself after it runs.
 
