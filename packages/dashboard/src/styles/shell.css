@@ -76,9 +76,9 @@
 }
 
 .btn-lang:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  color: var(--accent-text);
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  color: var(--ink);
+  background: var(--hover);
 }
 
 .brand-name {
@@ -125,7 +125,7 @@
 .nav-item svg {
   width: 19px;
   height: 19px;
-  color: color-mix(in srgb, var(--nav-accent) 72%, var(--muted));
+  color: var(--muted);
   opacity: 0.92;
   transition: color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
@@ -136,17 +136,17 @@
 }
 
 .nav-item:hover svg {
-  color: var(--nav-accent);
+  color: var(--ink);
   transform: translateX(1px);
 }
 
 .nav-item[aria-current="page"] {
-  background: linear-gradient(90deg, var(--nav-soft), color-mix(in srgb, var(--nav-soft) 28%, var(--surface)));
+  background: var(--bg-subtle);
   color: var(--ink);
 }
 
 .nav-item[aria-current="page"] svg {
-  color: var(--nav-accent);
+  color: var(--ink);
   opacity: 1;
 }
 
@@ -157,7 +157,7 @@
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background: var(--nav-accent);
+  background: var(--ink);
 }
 
 .nav-sub {
@@ -188,7 +188,7 @@
 }
 
 .conn--on .conn-dot {
-  background: var(--success);
+  background: var(--muted);
 }
 
 .conn--off .conn-dot {
@@ -274,9 +274,9 @@
 }
 
 .back-btn:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: var(--border-strong);
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .header-link {

@@ -140,7 +140,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -149,8 +149,8 @@
 }
 
 .studio-link:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  background: var(--hover);
 }
 
 .studio-topbar-actions {
@@ -306,23 +306,23 @@
 }
 
 .studio-step.is-done .studio-step-index {
-  border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 .studio-step.is-active {
   color: var(--ink);
-  border-color: var(color-mix(in srgb, var(--accent) 34%, var(--border)));
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
   box-shadow: var(--shadow-sm);
 }
 
 .studio-step.is-active .studio-step-index {
   border-color: transparent;
-  background: var(--grad-prism);
-  color: var(#FFFFFF);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 4px 10px -4px color-mix(in srgb, var(--accent) 50%, transparent);
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 10px -4px color-mix(in srgb, var(--ink) 35%, transparent);
 }
 
 .studio-step-note {
@@ -373,7 +373,7 @@
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--accent-2);
+  color: var(--muted);
 }
 
 .studio-stage-head h2 {
@@ -511,10 +511,10 @@
 .studio-template-toggle > span:last-child {
   margin-left: auto;
   padding: 5px 12px;
-  border: 1px solid var(color-mix(in srgb, var(--accent) 34%, var(--border)));
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--bg-subtle);
+  color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 600;
   box-shadow: inset 0 1px 0 var(--gloss-top), 0 1px 2px rgba(0, 0, 0, 0.03);
@@ -527,10 +527,10 @@
 
 .studio-q-card--goal {
   padding: 18px;
-  border: 1px solid var(color-mix(in srgb, var(--accent) 34%, var(--border)));
+  border: 1px solid var(--border);
   border-radius: 16px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 72%, var(--surface)) 0%, var(--surface) 62%);
-  box-shadow: 0 12px 28px -22px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 var(--gloss-top);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--gloss-top);
 }
 
 .studio-q {
@@ -552,8 +552,9 @@
   height: 36px;
   flex: none;
   border-radius: 11px;
-  color: #FFFFFF;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 4px 10px -4px rgba(0, 0, 0, 0.22);
+  background: var(--bg-subtle);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .studio-q-icon svg {
@@ -561,10 +562,12 @@
   height: 18px;
 }
 
-.studio-q-icon--prism { background: var(--grad-prism); }
-.studio-q-icon--indigo { background: linear-gradient(135deg, var(--accent-5-hover) 0%, var(--accent-5) 100%); }
-.studio-q-icon--cyan { background: linear-gradient(135deg, var(--accent-3-hover) 0%, var(--accent-3) 100%); }
-.studio-q-icon--pink { background: linear-gradient(135deg, var(--accent-4-hover) 0%, var(--accent-4) 100%); }
+.studio-q-icon--prism,
+.studio-q-icon--indigo,
+.studio-q-icon--cyan,
+.studio-q-icon--pink {
+  background: var(--bg-subtle);
+}
 
 .studio-q-copy {
   display: grid;
@@ -598,9 +601,9 @@
 }
 
 .studio-q-badge--required {
-  border-color: var(--border-info);
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 .studio-q-help {
@@ -682,10 +685,10 @@
   gap: 8px;
   margin: 22px 0 0;
   padding: 12px 14px;
-  border: 1px solid var(--border-info);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  background: var(--bg-subtle);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.65;
@@ -696,9 +699,9 @@
   gap: 6px;
   margin-top: 16px;
   padding: 14px 16px;
-  border: 1px solid var(--border-info);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--grad-tint-info);
+  background: var(--bg-subtle);
   color: var(--text);
   font-size: 12.5px;
   line-height: 1.7;
@@ -730,7 +733,7 @@
   height: 18px;
   flex: none;
   margin-top: 2px;
-  color: var(--accent-2);
+  color: var(--muted);
 }
 
 .studio-empty-note strong {
@@ -805,15 +808,15 @@
 }
 
 .mode-option.is-active {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), 0 1px 0 var(--gloss-top);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent), 0 1px 0 var(--gloss-top);
 }
 
 .mode-option.is-active .mode-option-icon {
-  background: var(--grad-prism);
-  color: var(#FFFFFF);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 4px 10px -4px color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 10px -4px color-mix(in srgb, var(--ink) 35%, transparent);
 }
 
 .studio-ai-hint {
@@ -834,8 +837,8 @@
   height: 36px;
   flex: none;
   border-radius: 50%;
-  background: var(--accent-2-soft);
-  color: var(--accent-2);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 .studio-ai-hint-icon svg {
@@ -868,9 +871,9 @@
   gap: 12px;
   margin-top: 18px;
   padding: 12px 14px;
-  border: 1px solid var(color-mix(in srgb, var(--accent) 34%, var(--border)));
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--accent-soft);
+  background: var(--bg-subtle);
 }
 
 .studio-edit-script-bar > span {
@@ -944,9 +947,9 @@
 }
 
 .studio-script-item.is-active {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .studio-script-item-head {
@@ -1009,8 +1012,8 @@
   height: 36px;
   flex: none;
   border-radius: 50%;
-  background: var(--accent-2-soft);
-  color: var(--accent-2);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 .studio-script-picked-icon svg {
@@ -1104,9 +1107,9 @@
 }
 
 .option-row.is-active {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .option-radio {
@@ -1119,7 +1122,7 @@
   border-radius: 50%;
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
-  color: var(--accent-ink);
+  color: var(--surface);
 }
 
 .option-radio svg {
@@ -1128,8 +1131,8 @@
 }
 
 .option-row.is-active .option-radio {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--ink);
+  background: var(--ink);
 }
 
 .option-copy {
@@ -1442,7 +1445,7 @@
 }
 
 .studio-hint-steps li::marker {
-  color: var(--accent-2);
+  color: var(--muted);
   font-weight: 700;
 }
 
@@ -1535,8 +1538,8 @@
 
 .studio-trial.is-success,
 .studio-trial.is-already {
-  border-color: var(--border-success);
-  background: var(--grad-tint-success);
+  border-color: var(--border);
+  background: var(--bg-subtle);
 }
 
 .studio-trial.is-failed,
@@ -1563,15 +1566,15 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--info);
-  background: var(--info-soft);
-  border-color: color-mix(in srgb, var(--info) 28%, transparent);
+  color: var(--ink);
+  background: var(--bg-subtle);
+  border-color: var(--border);
 }
 
 .studio-trial.is-running,
 .studio-trial.is-queued {
-  border-color: color-mix(in srgb, var(--info) 28%, transparent);
-  background: var(--info-soft);
+  border-color: var(--border);
+  background: var(--bg-subtle);
 }
 
 .studio-trial-head {

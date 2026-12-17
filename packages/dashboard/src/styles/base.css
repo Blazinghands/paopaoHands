@@ -77,7 +77,7 @@ button:disabled {
 }
 
 a {
-  color: var(--accent);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -140,7 +140,7 @@ kbd {
 
 .required {
   margin-left: 2px;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .mini-dot {
@@ -154,7 +154,7 @@ kbd {
 }
 
 .mini-dot.is-on {
-  background: var(--success);
+  background: var(--muted);
 }
 
 /* ---------- 按钮 ---------- */
@@ -728,8 +728,8 @@ kbd {
 }
 
 .status--success {
-  background: var(--grad-tint-success);
-  color: var(--text-success);
+  background: var(--bg-subtle);
+  color: var(--ink);
 }
 
 .status--failed {
@@ -738,8 +738,8 @@ kbd {
 }
 
 .status--running {
-  background: var(--grad-tint-info);
-  color: var(--text-info);
+  background: var(--bg-subtle);
+  color: var(--ink);
 }
 
 .status-dot {
