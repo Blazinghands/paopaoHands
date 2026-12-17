@@ -18,7 +18,7 @@ WORKDIR /app
 ARG APT_MIRROR=deb.debian.org
 RUN sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::ForceIPv4=true update \
-    && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends chromium fonts-liberation ca-certificates gosu \
+    && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends chromium fontconfig fonts-liberation fonts-noto-cjk ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /tmp --shell /usr/sbin/nologin app \
