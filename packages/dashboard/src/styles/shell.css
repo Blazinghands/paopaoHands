@@ -76,9 +76,9 @@
 }
 
 .btn-lang:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
-  color: var(--btn-action);
-  background: var(--btn-action-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 
 .brand-name {
@@ -274,9 +274,9 @@
 }
 
 .back-btn:hover {
-  border-color: color-mix(in srgb, var(--btn-action) 45%, var(--border));
-  background: var(--btn-action-soft);
-  color: var(--btn-action);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .header-link {

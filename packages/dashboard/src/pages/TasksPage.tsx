@@ -255,7 +255,7 @@ export function TasksPage({
                     <td>
                       <div className="cell-actions">
                         <button
-                          className="btn btn-sm btn-aurora run-cell"
+                          className="btn btn-sm btn-aurora btn-run-quiet run-cell"
                           type="button"
                           disabled={busyId === task.id}
                           onClick={() => void run(task)}

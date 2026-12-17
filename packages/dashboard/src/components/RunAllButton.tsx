@@ -21,7 +21,7 @@ export function RunAllButton({
   return (
     <div className="btn-group" ref={wrapRef}>
       <button
-        className="btn btn-aurora"
+        className="btn btn-aurora btn-run-quiet"
         type="button"
         disabled={busy}
         aria-expanded={open}

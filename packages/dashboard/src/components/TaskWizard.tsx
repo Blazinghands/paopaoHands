@@ -894,7 +894,7 @@ export function TaskWizard({
             <button className="btn btn-sm btn-secondary" type="button" onClick={() => onOpenLog({ trial: trialResult, title: t("试运行结果") })}>
               {t("查看完整日志")}
             </button>
-            <button className="btn btn-sm btn-aurora-soft" type="button" disabled={trialBusy || !chosenScriptId} onClick={() => void trial()}>
+            <button className="btn btn-sm btn-secondary" type="button" disabled={trialBusy || !chosenScriptId} onClick={() => void trial()}>
               {t("重新试运行")}
             </button>
           </div>
@@ -944,7 +944,7 @@ export function TaskWizard({
             {trialBusy ? t("试运行中…") : <><PlayIcon />{t("试运行")}</>}
           </button>
           <button
-            className="btn btn-tonal"
+            className="btn btn-secondary"
             type="button"
             disabled={saving || loading || !chosenScriptId}
             title={!chosenScriptId ? t("请先在「脚本」步骤准备好脚本") : undefined}
@@ -1168,7 +1168,7 @@ export function TaskWizard({
                         <strong>{t("右边已经准备好要发给 AI 的话")}</strong>
                         <p>{t("内容会自动跟着你的填写更新。点「复制提示词」发给 AI，再把 AI 的回复贴到右边「粘贴脚本」页。")}</p>
                       </div>
-                      <button className="btn btn-tonal" type="button" onClick={() => setSideTab("prompt")}>{t("去右边复制提示词")}</button>
+                      <button className="btn btn-secondary" type="button" onClick={() => setSideTab("prompt")}>{t("去右边复制提示词")}</button>
                     </div>
                   )}
 
@@ -1567,7 +1567,7 @@ export function TaskWizard({
                     <button className="btn btn-primary btn-attention" type="button" onClick={() => void copyPrompt()}>
                       {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t("已复制") : t("复制提示词")}
                     </button>
-                    <button className="btn btn-aurora-soft" type="button" onClick={exportPrompt}>
+                    <button className="btn btn-secondary" type="button" onClick={exportPrompt}>
                       <DownloadIcon />{t("导出 .md")}
                     </button>
                   </div>
@@ -1601,7 +1601,7 @@ export function TaskWizard({
                         onChange={(event) => { setPasteText(event.target.value); setParsed(null); setError("") }}
                       />
                       <div className="studio-side-actions">
-                        <button className="btn btn-tonal" type="button" disabled={!pasteText.trim() || parsing} onClick={parsePaste}>
+                        <button className="btn btn-secondary" type="button" disabled={!pasteText.trim() || parsing} onClick={parsePaste}>
                           {t("识别内容")}
                         </button>
                         <button className="btn btn-primary btn-attention" type="button" disabled={saving || !pasteText.trim()} onClick={() => void adoptParsed()}>

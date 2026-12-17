@@ -222,7 +222,7 @@ export function ScriptsPage({
                 </div>
                 <div className="script-row-actions">
                   <button
-                    className="btn btn-aurora-soft btn-sm"
+                    className="btn btn-secondary btn-sm"
                     type="button"
                     onClick={() => onOpenWizard({ initialScriptId: script.id, initialStep: 2 })}
                   >
@@ -320,7 +320,7 @@ export function ScriptsPage({
 
           <div className="drawer-sticky-actions">
             <button className="btn btn-danger-soft" type="button" onClick={() => { setDetail(null); setPending(detail) }}><TrashIcon />{t("删除脚本")}</button>
-            <button className="btn btn-aurora" type="button" onClick={() => void trial(detail)}><PlayIcon />{t("试运行")}</button>
+            <button className="btn btn-aurora btn-run-quiet" type="button" onClick={() => void trial(detail)}><PlayIcon />{t("试运行")}</button>
             <button className="btn btn-primary" type="button" onClick={() => { setDetail(null); onOpenWizard({ initialScriptId: detail.id, initialStep: 2 }) }}>{t("用此脚本新建任务")}</button>
           </div>
         </Drawer>

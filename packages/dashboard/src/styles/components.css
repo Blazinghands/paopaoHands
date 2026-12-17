@@ -134,7 +134,7 @@
 }
 
 .row-link:hover {
-  color: var(--btn-action);
+  color: var(--accent-text);
 }
 
 .cell-link {
@@ -592,8 +592,8 @@
 }
 
 .detail-tab.is-active {
-  color: var(--btn-action);
-  border-bottom-color: var(--btn-action);
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
 }
 
 /* ---------- 元信息 / 定义列表 ---------- */
@@ -1223,8 +1223,8 @@
 }
 
 .theme-option.is-active {
-  border-color: var(--btn-action);
-  background: var(--btn-action-soft);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .theme-option-icon {
