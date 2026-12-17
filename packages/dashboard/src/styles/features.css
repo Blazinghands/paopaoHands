@@ -704,8 +704,8 @@
   height: 32px;
   flex: none;
   border-radius: 9px;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .metric-icon svg {
@@ -713,10 +713,14 @@
   height: 17px;
 }
 
-.metric-card--indigo .metric-icon,
+.metric-card--indigo .metric-icon {
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
+}
+
 .metric-card--amber .metric-icon {
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-3-soft);
+  color: var(--accent-3);
 }
 
 .metric-card--danger .metric-icon {
@@ -940,8 +944,8 @@
   height: 36px;
   flex: none;
   border-radius: 10px;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-5-soft);
+  color: var(--accent-5);
 }
 
 .retention-icon svg {
@@ -1049,14 +1053,20 @@
   color: var(--muted);
 }
 
-.is-success .result-hero-icon,
-.is-already .result-hero-icon,
-.is-running .result-hero-icon {
-  color: var(--muted);
+.is-success .result-hero-icon {
+  color: var(--success);
 }
 
 .is-failed .result-hero-icon {
   color: var(--danger);
+}
+
+.is-already .result-hero-icon {
+  color: var(--accent-2);
+}
+
+.is-running .result-hero-icon {
+  color: var(--accent);
 }
 
 .is-warn .result-hero-icon {
@@ -1311,7 +1321,7 @@
 }
 
 .timeline-status.is-met {
-  background: var(--bg-subtle);
+  background: var(--success-soft);
   color: var(--ink);
 }
 
@@ -2268,8 +2278,8 @@
   height: 28px;
   flex: none;
   border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
 }
 
 .wizard-source-icon svg {
@@ -2346,8 +2356,8 @@
 }
 
 .source-card.is-recommended .source-card-icon {
-  background: var(--surface-2);
-  color: var(--muted);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
 }
 
 .source-card-icon svg {
@@ -2377,8 +2387,8 @@
   margin-left: auto;
   padding: 1px 8px;
   border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -2402,7 +2412,7 @@
 }
 
 .wizard-paste-link:hover {
-  color: var(--ink);
+  color: var(--accent-text);
 }
 
 .paste-input {
@@ -2572,7 +2582,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--accent);
 }
 
 .run-pulse::after {
@@ -2580,7 +2590,7 @@
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--accent);
   animation: run-pulse 1.6s ease-out infinite;
 }
 
@@ -2811,7 +2821,7 @@
 }
 
 .secret-expiry.is-valid .secret-expiry-main svg {
-  color: var(--muted);
+  color: var(--success);
 }
 
 .secret-expiry-value {
@@ -2987,8 +2997,8 @@
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
 }
 
 .login-done-icon svg {

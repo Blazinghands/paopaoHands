@@ -479,14 +479,15 @@
 }
 
 .is-active .step-index {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .is-done .step-index {
-  border-color: var(--border-strong);
-  color: var(--muted);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .step-arrow {
@@ -572,8 +573,8 @@
 }
 
 .tab[aria-selected="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
 }
 
 .detail-tabs {
@@ -592,8 +593,8 @@
 }
 
 .detail-tab.is-active {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
 }
 
 /* ---------- 元信息 / 定义列表 ---------- */
@@ -860,14 +861,14 @@
   height: 22px;
   padding: 0 var(--space-8);
   border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
+  background: var(--accent-soft);
   color: var(--ink);
   font-size: var(--text-xs);
   font-weight: 500;
 }
 
 .live-badge .conn-dot {
-  background: var(--muted);
+  background: var(--accent);
   animation: pulse 1.4s var(--ease) infinite;
 }
 
@@ -903,6 +904,11 @@
 
 .kpi:first-child {
   border-left: 0;
+  background: linear-gradient(150deg, var(--accent-soft), transparent 72%);
+}
+
+.kpi:first-child:hover {
+  background: linear-gradient(150deg, var(--accent-soft), transparent 60%);
 }
 
 .kpi-label {
@@ -919,11 +925,28 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.kpi:nth-child(2) .kpi-label::before {
+  background: var(--accent-4);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-4) 16%, transparent);
+}
+
+.kpi:nth-child(3) .kpi-label::before {
+  background: var(--accent-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 16%, transparent);
+}
+
+.kpi:nth-child(4) .kpi-label::before {
+  background: var(--accent-3);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-3) 16%, transparent);
 }
 
 .kpi--alert .kpi-label::before {
   background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
 .kpi-value {
@@ -1170,7 +1193,7 @@
 }
 
 .settings-badge--on {
-  background: var(--bg-subtle);
+  background: var(--success-soft);
   color: var(--ink);
 }
 
@@ -1203,12 +1226,12 @@
 }
 
 .theme-option.is-active {
-  border-color: var(--ink);
-  background: var(--bg-subtle);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .theme-option-icon {
-  color: var(--muted);
+  color: var(--accent);
 }
 
 .theme-option-icon svg {
@@ -1233,7 +1256,7 @@
 }
 
 .theme-option-check {
-  color: var(--ink);
+  color: var(--accent);
   font-size: var(--text-sm);
 }
 

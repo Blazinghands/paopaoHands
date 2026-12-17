@@ -125,7 +125,7 @@
 .nav-item svg {
   width: 19px;
   height: 19px;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--nav-accent) 72%, var(--muted));
   opacity: 0.92;
   transition: color var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
@@ -136,17 +136,17 @@
 }
 
 .nav-item:hover svg {
-  color: var(--ink);
+  color: var(--nav-accent);
   transform: translateX(1px);
 }
 
 .nav-item[aria-current="page"] {
-  background: var(--bg-subtle);
+  background: linear-gradient(90deg, var(--nav-soft), color-mix(in srgb, var(--nav-soft) 28%, var(--surface)));
   color: var(--ink);
 }
 
 .nav-item[aria-current="page"] svg {
-  color: var(--ink);
+  color: var(--nav-accent);
   opacity: 1;
 }
 
@@ -157,7 +157,7 @@
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background: var(--ink);
+  background: var(--nav-accent);
 }
 
 .nav-sub {

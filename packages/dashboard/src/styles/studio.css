@@ -306,23 +306,23 @@
 }
 
 .studio-step.is-done .studio-step-index {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
-  color: var(--muted);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .studio-step.is-active {
   color: var(--ink);
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  background: var(--accent-soft);
   box-shadow: var(--shadow-sm);
 }
 
 .studio-step.is-active .studio-step-index {
   border-color: transparent;
-  background: var(--ink);
-  color: var(--surface);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 10px -4px color-mix(in srgb, var(--ink) 35%, transparent);
+  background: var(--grad-prism);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 4px 10px -4px color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 .studio-step-note {
@@ -511,9 +511,9 @@
 .studio-template-toggle > span:last-child {
   margin-left: auto;
   padding: 5px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
+  background: var(--accent-soft);
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -527,10 +527,10 @@
 
 .studio-q-card--goal {
   padding: 18px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--gloss-top);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 72%, var(--surface)) 0%, var(--surface) 62%);
+  box-shadow: 0 12px 28px -22px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 var(--gloss-top);
 }
 
 .studio-q {
@@ -552,9 +552,8 @@
   height: 36px;
   flex: none;
   border-radius: 11px;
-  background: var(--bg-subtle);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--border);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 4px 10px -4px rgba(0, 0, 0, 0.22);
 }
 
 .studio-q-icon svg {
@@ -562,12 +561,10 @@
   height: 18px;
 }
 
-.studio-q-icon--prism,
-.studio-q-icon--indigo,
-.studio-q-icon--cyan,
-.studio-q-icon--pink {
-  background: var(--bg-subtle);
-}
+.studio-q-icon--prism { background: var(--grad-prism); }
+.studio-q-icon--indigo { background: linear-gradient(135deg, var(--accent-5-hover) 0%, var(--accent-5) 100%); }
+.studio-q-icon--cyan { background: linear-gradient(135deg, var(--accent-3-hover) 0%, var(--accent-3) 100%); }
+.studio-q-icon--pink { background: linear-gradient(135deg, var(--accent-4-hover) 0%, var(--accent-4) 100%); }
 
 .studio-q-copy {
   display: grid;
@@ -601,9 +598,9 @@
 }
 
 .studio-q-badge--required {
-  border-color: var(--border);
-  background: var(--bg-subtle);
-  color: var(--muted);
+  border-color: var(--border-info);
+  background: var(--grad-tint-info);
+  color: var(--ink);
 }
 
 .studio-q-help {
@@ -685,9 +682,9 @@
   gap: 8px;
   margin: 22px 0 0;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-info);
   border-radius: 12px;
-  background: var(--bg-subtle);
+  background: var(--grad-tint-info);
   color: var(--ink);
   font-size: 13px;
   font-weight: 500;
@@ -699,9 +696,9 @@
   gap: 6px;
   margin-top: 16px;
   padding: 14px 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-info);
   border-radius: 12px;
-  background: var(--bg-subtle);
+  background: var(--grad-tint-info);
   color: var(--text);
   font-size: 12.5px;
   line-height: 1.7;
@@ -808,15 +805,15 @@
 }
 
 .mode-option.is-active {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent), 0 1px 0 var(--gloss-top);
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), 0 1px 0 var(--gloss-top);
 }
 
 .mode-option.is-active .mode-option-icon {
-  background: var(--ink);
-  color: var(--surface);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 10px -4px color-mix(in srgb, var(--ink) 35%, transparent);
+  background: var(--grad-prism);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 4px 10px -4px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .studio-ai-hint {
@@ -837,8 +834,8 @@
   height: 36px;
   flex: none;
   border-radius: 50%;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
 }
 
 .studio-ai-hint-icon svg {
@@ -871,9 +868,9 @@
   gap: 12px;
   margin-top: 18px;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: 12px;
-  background: var(--bg-subtle);
+  background: var(--accent-soft);
 }
 
 .studio-edit-script-bar > span {
@@ -947,9 +944,9 @@
 }
 
 .studio-script-item.is-active {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .studio-script-item-head {
@@ -1012,8 +1009,8 @@
   height: 36px;
   flex: none;
   border-radius: 50%;
-  background: var(--bg-subtle);
-  color: var(--muted);
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
 }
 
 .studio-script-picked-icon svg {
@@ -1107,9 +1104,9 @@
 }
 
 .option-row.is-active {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .option-radio {
@@ -1122,7 +1119,7 @@
   border-radius: 50%;
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
-  color: var(--surface);
+  color: var(--accent-ink);
 }
 
 .option-radio svg {
@@ -1131,8 +1128,8 @@
 }
 
 .option-row.is-active .option-radio {
-  border-color: var(--ink);
-  background: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .option-copy {
@@ -1538,8 +1535,8 @@
 
 .studio-trial.is-success,
 .studio-trial.is-already {
-  border-color: var(--border);
-  background: var(--bg-subtle);
+  border-color: var(--border-success);
+  background: var(--grad-tint-success);
 }
 
 .studio-trial.is-failed,
@@ -1567,14 +1564,14 @@
   align-items: center;
   gap: 10px;
   color: var(--ink);
-  background: var(--bg-subtle);
-  border-color: var(--border);
+  background: var(--info-soft);
+  border-color: color-mix(in srgb, var(--info) 28%, transparent);
 }
 
 .studio-trial.is-running,
 .studio-trial.is-queued {
-  border-color: var(--border);
-  background: var(--bg-subtle);
+  border-color: color-mix(in srgb, var(--info) 28%, transparent);
+  background: var(--info-soft);
 }
 
 .studio-trial-head {
