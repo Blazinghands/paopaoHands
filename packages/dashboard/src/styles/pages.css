@@ -50,9 +50,9 @@
 }
 
 .filter-tab[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink);
   box-shadow: inset 0 1px 0 var(--gloss-top);
 }
 
@@ -176,16 +176,11 @@
 
 /* ---------- 状态与模式标签 ---------- */
 
-.mode-text--http {
-  border-color: color-mix(in srgb, var(--success) 26%, var(--border));
-  background: var(--success-soft);
-  color: var(--text-success);
-}
-
+.mode-text--http,
 .mode-text--browser {
-  border-color: color-mix(in srgb, var(--accent-2) 30%, var(--border));
-  background: var(--accent-2-soft);
-  color: var(--accent-2-text);
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
 }
 
 /* ---------- 脚本库列表 ---------- */
@@ -214,11 +209,7 @@
 }
 
 .script-row:hover {
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-subtle));
-}
-
-.script-row--browser:hover {
-  background: color-mix(in srgb, var(--accent-2-soft) 55%, var(--bg-subtle));
+  background: var(--bg-subtle);
 }
 
 .script-row-icon {
@@ -226,16 +217,10 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.script-row--browser .script-row-icon {
-  border-color: color-mix(in srgb, var(--accent-2) 28%, var(--border));
-  background: var(--accent-2-soft);
-  color: var(--accent-2-text);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 .script-row-icon svg {
@@ -266,7 +251,7 @@
 }
 
 .script-row-name:hover {
-  color: var(--accent-text);
+  color: var(--ink);
 }
 
 .btn-run-quiet.btn-aurora {
@@ -312,13 +297,9 @@
   color: var(--border-strong);
 }
 
-.script-row-meta-key {
-  color: var(--accent-6-text);
-}
-
+.script-row-meta-key,
 .script-row-meta-usage {
-  color: var(--accent-3-text);
-  font-weight: 500;
+  color: var(--muted);
 }
 
 .script-row-actions {
@@ -416,50 +397,24 @@
 
 /* ---------- 多彩点缀：概览、任务凭证、登录信息页 ---------- */
 
-.kpi:nth-child(2) {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-4-soft) 72%, var(--surface)), transparent 76%);
-}
-
-.kpi:nth-child(2):hover {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-4-soft) 86%, var(--surface)), transparent 64%);
-}
-
-.kpi:nth-child(3) {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2-soft) 78%, var(--surface)), transparent 76%);
-}
-
-.kpi:nth-child(3):hover {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-2-soft) 90%, var(--surface)), transparent 64%);
-}
-
-.kpi:nth-child(4) {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-3-soft) 72%, var(--surface)), transparent 76%);
-}
-
-.kpi:nth-child(4):hover {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent-3-soft) 86%, var(--surface)), transparent 64%);
-}
-
 /* 任务详情：登录凭证 */
 
 .task-cred {
-  --cred-accent: var(--accent-3);
-  --cred-soft: var(--accent-3-soft);
-  --cred-ink: var(--accent-3-text);
+  --cred-accent: var(--border-strong);
+  --cred-soft: var(--bg-subtle);
+  --cred-ink: var(--muted);
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--cred-accent) 22%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background:
-    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--cred-soft) 80%, transparent), transparent 62%),
-    var(--surface);
+  background: var(--surface);
 }
 
 .task-cred.is-soon {
-  --cred-accent: var(--accent-2);
-  --cred-soft: var(--accent-2-soft);
-  --cred-ink: var(--accent-2-text);
+  --cred-accent: var(--warning);
+  --cred-soft: var(--warning-soft);
+  --cred-ink: var(--warning);
 }
 
 .task-cred.is-expired {
@@ -469,9 +424,9 @@
 }
 
 .task-cred.is-unknown {
-  --cred-accent: var(--accent-5);
-  --cred-soft: var(--accent-5-soft);
-  --cred-ink: var(--accent-5-text);
+  --cred-accent: var(--border-strong);
+  --cred-soft: var(--bg-subtle);
+  --cred-ink: var(--muted);
 }
 
 .task-cred-head {
@@ -548,7 +503,7 @@
   line-height: 1.55;
 }
 
-.cred-inline.is-valid { color: var(--text-success); font-weight: 600; }
+.cred-inline.is-valid { color: var(--ink); font-weight: 600; }
 .cred-inline.is-soon { color: var(--warning); font-weight: 600; }
 .cred-inline.is-expired { color: var(--danger); font-weight: 600; }
 
@@ -568,9 +523,9 @@
 }
 
 .cred-state-pill.is-valid {
-  border-color: color-mix(in srgb, var(--success) 26%, var(--border));
-  background: var(--success-soft);
-  color: var(--text-success);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink);
 }
 
 .cred-state-pill.is-soon {
@@ -586,9 +541,9 @@
 }
 
 .cred-state-pill.is-unknown {
-  border-color: color-mix(in srgb, var(--accent-5) 24%, var(--border));
-  background: var(--accent-5-soft);
-  color: var(--accent-5-text);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 /* 登录信息页：顶部汇总条 */
@@ -621,7 +576,7 @@
 .secret-summary-item svg {
   width: 16px;
   height: 16px;
-  color: var(--sum-accent);
+  color: var(--muted);
 }
 
 .secret-summary-item strong {
@@ -638,7 +593,7 @@
 
 .secret-summary-item.is-attention,
 .secret-summary-item.is-attention strong {
-  color: var(--accent-2-text);
+  color: var(--warning);
 }
 
 .secret-summary-item + .secret-summary-item::before {
@@ -681,7 +636,7 @@
 }
 
 .secret-row:hover {
-  background: color-mix(in srgb, var(--card-soft) 42%, var(--bg-subtle));
+  background: var(--bg-subtle);
 }
 
 .secret-row.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
@@ -695,10 +650,10 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--card-soft);
-  color: var(--card-ink);
+  background: var(--bg-subtle);
+  color: var(--muted);
 }
 
 .secret-row-icon svg {
@@ -730,7 +685,7 @@
 }
 
 .secret-row-name:hover {
-  color: var(--card-ink);
+  color: var(--ink);
 }
 
 .secret-row-updated {
@@ -750,10 +705,10 @@
   align-items: center;
   height: 24px;
   padding: 0 9px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--card-soft) 64%, var(--surface));
-  color: var(--card-ink);
+  background: var(--bg-subtle);
+  color: var(--ink);
   font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -803,13 +758,13 @@
 }
 
 .secret-row-expiry.is-valid,
-.secret-row-expiry.is-valid strong,
-.secret-row-expiry.is-valid .secret-row-expiry-icon {
-  color: var(--text-success);
+.secret-row-expiry.is-valid .secret-row-expiry-icon,
+.secret-row-expiry.is-valid .secret-row-expiry-next {
+  color: var(--muted);
 }
 
-.secret-row-expiry.is-valid .secret-row-expiry-next {
-  color: color-mix(in srgb, var(--success) 68%, var(--text));
+.secret-row-expiry.is-valid strong {
+  color: var(--ink);
 }
 
 .secret-row-expiry.is-soon,
@@ -832,9 +787,12 @@
   color: color-mix(in srgb, var(--danger) 70%, var(--text));
 }
 
-.secret-row-expiry.is-unknown strong,
+.secret-row-expiry.is-unknown strong {
+  color: var(--ink);
+}
+
 .secret-row-expiry.is-unknown .secret-row-expiry-icon {
-  color: var(--accent-5-text);
+  color: var(--muted);
 }
 
 .secret-row-side {
@@ -858,8 +816,8 @@
 }
 
 .secret-row-actions .btn-icon:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--card-soft) 75%, var(--surface));
-  color: var(--card-ink);
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .secret-usage {
@@ -881,28 +839,29 @@
 }
 
 .secret-usage.is-used {
-  color: var(--accent-3-text);
+  color: var(--ink);
   font-weight: 500;
 }
 
 .secret-usage.is-used .secret-usage-dot {
-  background: var(--accent-3);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-3) 16%, transparent);
+  background: var(--muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 14%, transparent);
 }
 
 .secret-open-btn {
   height: 30px;
   padding: 0 12px;
-  border-color: color-mix(in srgb, var(--card-accent) 24%, var(--border));
-  background: color-mix(in srgb, var(--card-soft) 66%, var(--surface));
-  color: var(--card-ink);
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 600;
 }
 
 .secret-open-btn:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--card-accent) 46%, var(--border));
-  box-shadow: 0 4px 10px -5px color-mix(in srgb, var(--card-accent) 45%, transparent);
-  filter: brightness(1.02);
+  border-color: var(--border-strong);
+  background: var(--hover);
+  box-shadow: none;
+  filter: none;
 }
 
 @media (max-width: 900px) {
@@ -955,11 +914,9 @@
   gap: 12px;
   margin-bottom: 16px;
   padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 20%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 16px;
-  background:
-    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--card-soft) 80%, transparent), transparent 62%),
-    var(--surface);
+  background: var(--surface);
 }
 
 .secret-detail-hero.tone-amber { --card-accent: var(--accent-2); --card-soft: var(--accent-2-soft); --card-ink: var(--accent-2-text); }
@@ -981,9 +938,9 @@
   height: 42px;
   flex: none;
   border-radius: 12px;
-  background: var(--card-soft);
-  color: var(--card-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
+  background: var(--bg-subtle);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .secret-detail-icon svg {
@@ -1023,8 +980,8 @@
 }
 
 .secret-detail-expiry.is-valid {
-  border-color: color-mix(in srgb, var(--success) 24%, var(--border));
-  background: var(--success-soft);
+  border-color: var(--border);
+  background: var(--surface-2);
 }
 
 .secret-detail-expiry.is-soon {
@@ -1040,8 +997,8 @@
 }
 
 .secret-detail-expiry.is-unknown {
-  border-color: color-mix(in srgb, var(--accent-5) 18%, var(--border));
-  background: color-mix(in srgb, var(--accent-5-soft) 65%, var(--surface));
+  border-color: var(--border);
+  background: var(--surface-2);
 }
 
 .secret-detail-expiry-row {
@@ -1068,11 +1025,11 @@
 }
 
 .secret-detail-expiry.is-valid .secret-detail-expiry-row strong {
-  color: var(--text-success);
+  color: var(--ink);
 }
 
 .secret-detail-expiry.is-unknown .secret-detail-expiry-row strong {
-  color: var(--accent-5-text);
+  color: var(--muted);
 }
 
 .secret-detail-expiry-note {
