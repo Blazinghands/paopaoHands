@@ -259,8 +259,8 @@ export class LoginSessionManager {
       env: browserLaunchEnv(),
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"]
     }).catch((error: unknown) => {
-      const detail = error instanceof Error ? error.message : String(error)
-      throw new Error(`浏览器无法启动：${detail}。请确认服务器已安装 Chromium（或设置 CHROMIUM_PATH）。`)
+      console.warn("[login-session] Chromium launch failed:", error instanceof Error ? error.message : error)
+      throw new Error("浏览器无法启动，服务器 Chromium 进程异常退出。请稍后重试；如果持续失败，请检查服务器 Chromium 与临时目录权限。")
     })
 
     const context = await browser.newContext({
