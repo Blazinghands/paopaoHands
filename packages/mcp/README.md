@@ -2,11 +2,12 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/blazinghands/paopaohands)](https://m8ven.ai/mcp/blazinghands/paopaohands?s=readme)
 
-PaopaoHands（泡泡之手）的 Model Context Protocol 服务端。它把自托管签到引擎的 REST API 封装成 **22 个规范工具**，让 Claude Desktop、Claude Code、OpenCode、Cursor 等 MCP 客户端直接用自然语言管理任务、脚本和登录信息。
+PaopaoHands（泡泡之手）的 Model Context Protocol 服务端。它把自托管签到引擎的 REST API 封装成 **22 个规范工具**，让 Claude Desktop、Claude Code、OpenCode、Cursor 等 MCP 客户端直接用自然语言管理任务、脚本和登录信息，并内置一个可交互的 **MCP App 控制台**（仪表盘、图表、任务表单与运行日志）。
 
 - 只连接你自己的引擎，不经过任何共享服务。
 - 命名统一为 `paopao_<资源>_<动作>`，参数、分页、错误结构一致。
 - 所有工具同时返回可读摘要和 `structuredContent`，失败不会中断 MCP 会话。
+- 12 个任务 / 运行 / 统计工具带 `_meta.ui.resourceUri`，在支持 MCP Apps 的宿主里会渲染成可视化控制台。
 
 ## 前置条件
 
@@ -29,6 +30,8 @@ npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/
 ```
 
 > 该包尚未发布到 npm registry，`npm install -g paopao-hands-mcp` 目前会返回 404，请使用上面的 Release 或源码方式。
+>
+> 交互式 MCP App 控制台是 **0.4.0** 新增功能；如果 `mcp-v0.4.0` Release 还没有上传，请用下方源码方式构建（`npm run build -w paopao-hands-mcp` 会同时生成 `dist/paopao-app.html`）。
 
 或从源码构建：
 
@@ -124,6 +127,32 @@ claude mcp add paopao-hands \
 ```bash
 node packages/mcp/dist/index.js
 ```
+
+## 交互式控制台（MCP App）
+
+服务端按 [MCP Apps 扩展](https://github.com/modelcontextprotocol/ext-apps)（`io.modelcontextprotocol/ui`，资源类型 `text/html;profile=mcp-app`）注册了一体化界面资源 `ui://paopao-hands/console.html`，并把以下工具关联到该界面：
+
+- 总览：`paopao_system_status`、`paopao_stats_get`（每日趋势堆叠柱状图、结果分布环形图、任务表现横向条、核心指标）
+- 任务：`paopao_task_list`、`paopao_task_get`、`paopao_task_create`、`paopao_task_update`、`paopao_task_set_enabled`、`paopao_task_run`、`paopao_task_delete`
+- 运行：`paopao_run_list`、`paopao_run_get`（可展开查看日志末尾）
+- 定时：`paopao_cron_preview`（自动打开新建任务表单并回填 cron 与未来运行时间）
+
+界面支持：
+
+- **总览仪表盘**：7 / 14 / 30 天切换；每日运行堆叠柱状图（成功 / 已签到 / 失败，悬停或键盘聚焦显示明细）；完成率环形图；任务表现横向堆叠条；最近运行列表；可展开的每日数据表。
+- **任务列表**：单列行列表，可按状态筛选、搜索，直接运行、启用 / 停用或编辑任务。
+- **运行记录**：按结果筛选，展开后通过 `paopao_run_get` 读取日志末尾。
+- **任务表单**：新建或编辑任务；选择脚本后自动渲染脚本参数与登录信息提示；cron 输入实时调用 `paopao_cron_preview` 预览未来 3 次运行；支持周期 / 一次性任务与高级设置。
+- **主题与宿主**：跟随宿主 `hostcontextchanged` 的明暗主题，自动上报尺寸；宿主调用某个工具后，界面会按工具结果自动切到对应视图并通过 `app.callServerTool` 刷新其余数据。不支持 MCP Apps 的客户端会照常看到工具的文字摘要与 `structuredContent`。
+
+本地预览（不需要宿主或引擎，使用内置演示数据）：
+
+```bash
+# 用浏览器直接打开构建产物
+packages/mcp/dist/paopao-app.html?demo=1&theme=dark
+```
+
+前端源码在 `packages/mcp/web/`（TypeScript + 原生 SVG 图表 + CSS），由 `scripts/build-app.mjs`（esbuild）打包并内联成单文件 `dist/paopao-app.html`。`npm run build -w paopao-hands-mcp` 会先构建界面再编译服务端。
 
 ## 工具
 
@@ -234,6 +263,13 @@ node packages/mcp/dist/index.js
 - “看一下 AI.atyou 最近一次运行的日志末尾。”
 - “把这个脚本的 Cookie 更新一下，然后跑一次看看。”
 - “给我一份写签到脚本的规范。”
+
+## 0.4.0
+
+- 新增交互式 MCP App 控制台：总览仪表盘（趋势柱状图、结果环形图、任务表现条）、任务列表快捷操作、运行日志展开、新建 / 编辑任务表单与 cron 实时预览，支持明暗主题与响应式布局。
+- 服务端声明 `io.modelcontextprotocol/ui` 扩展能力，注册 `ui://paopao-hands/console.html`；12 个工具通过 `_meta.ui.resourceUri` 关联界面。
+- `paopao_stats_get` 的 `structuredContent.data` 新增 `daily`（按天统计）、`retentionDays`、`oldestRunAt`；任务对象新增 `scheduleType`、`runAt`、`retryDelayMs`、`notify`，供界面完整回显配置。
+- 构建流程新增 `build:app`（esbuild 单文件内联），`dist/paopao-app.html` 随包发布。
 
 ## 0.3.1
 

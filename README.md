@@ -29,7 +29,7 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 - 记录：每次运行的状态、耗时、实际结果、证据和日志
 - 统计：完成率、每日趋势、各脚本表现，按配置时区归日
 - 界面：中性瓷白底 + 黑色正文（浅色 / 深色 / 跟随系统）。正文与常规信息保持黑 / 深灰；图标、选中态、KPI 与卡片分区使用蓝、天蓝、琥珀、珊瑚、梅紫、玫瑰等点缀，失败 / 过期 / 即将到期等问题状态用醒目色提示；绿色只用于按钮（深松绿主按钮 / 淡绿描边运行按钮 / 朱砂红危险按钮）；中文 / English 切换、滚筒式运行计划、按场景生成脚本
-- 入口：Web 面板、MCP Server（Stdio）、OpenCode 插件、DeepSeek Harness 插件
+- 入口：Web 面板、MCP Server（Stdio + MCP App 交互控制台）、OpenCode 插件、DeepSeek Harness 插件
 
 ## 组成
 
@@ -37,7 +37,7 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 |---|---|
 | `packages/server` | 常驻引擎：Fastify REST API、cron 调度、执行器、SQLite、SSE、静态面板 |
 | `packages/dashboard` | Web 面板：React 19 + Vite 7，构建到 `packages/server/dist/public` |
-| `packages/mcp` | MCP Server：22 个工具，Stdio 传输，供 Agent 管理任务与脚本 |
+| `packages/mcp` | MCP Server：22 个工具 + 交互式 MCP App 控制台（仪表盘、图表、任务表单与运行日志），Stdio 传输 |
 | `packages/plugin` | OpenCode 插件：对话式工具与命令 |
 | `packages/dsh-plugin` | DeepSeek Harness 插件：把任务、脚本、记录与统计注册为原生工具 |
 | `packages/shared` | 共享类型与 API 路径常量 |
@@ -313,6 +313,8 @@ claude mcp add paopao-hands \
 npm run build -w paopao-hands-mcp
 node packages/mcp/dist/index.js
 ```
+
+构建会同时生成单文件控制台 `packages/mcp/dist/paopao-app.html`，在支持 MCP Apps 的宿主中由 12 个任务 / 运行 / 统计工具自动渲染；用浏览器直接打开 `packages/mcp/dist/paopao-app.html?demo=1` 可以用内置演示数据本地预览。
 
 ## 使用 DeepSeek Harness 插件
 

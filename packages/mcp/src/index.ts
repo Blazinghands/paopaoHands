@@ -2,7 +2,28 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import * as z from "zod/v4";
+
+/** 交互式控制台（图表 / 表单 / 仪表盘）的 MCP App 资源地址。 */
+const APP_RESOURCE_URI = "ui://paopao-hands/console.html";
+const APP_HTML_NAME = "paopao-app.html";
+const APP_HTML_PATH = findAppHtml();
+let cachedAppHtml: string | null = null;
+
+function findAppHtml(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [path.join(here, APP_HTML_NAME), path.join(here, "..", "dist", APP_HTML_NAME)];
+  return candidates.find((candidate) => existsSync(candidate)) || candidates[0]!;
+}
+
+function readAppHtml(): string {
+  if (cachedAppHtml === null) cachedAppHtml = readFileSync(APP_HTML_PATH, "utf8");
+  return cachedAppHtml;
+}
 
 const RAW_SERVER_URL = (process.env.PAOPAO_HANDS_SERVER_URL || "http://localhost:8787").replace(/\/+$/, "");
 const TOKEN = process.env.PAOPAO_HANDS_TOKEN || "";
@@ -457,6 +478,8 @@ function taskItem(task: Json): Json {
     name: task.name,
     scriptId: task.scriptId,
     mode: task.mode,
+    scheduleType: task.scheduleType === "once" ? "once" : "cron",
+    runAt: task.runAt || null,
     cron: task.cron,
     timezone: task.timezone,
     enabled: task.enabled,
@@ -469,7 +492,9 @@ function taskItem(task: Json): Json {
     targetKeyword: task.targetKeyword,
     params: task.params,
     timeoutMs: task.timeoutMs,
-    retries: task.retries
+    retries: task.retries,
+    retryDelayMs: task.retryDelayMs,
+    notify: task.notify
   };
 }
 
@@ -590,12 +615,64 @@ export default {
 /* 工具                                                                */
 /* ------------------------------------------------------------------ */
 
-const server = new McpServer({ name: "paopao-hands", version: "0.3.1" });
+const server = new McpServer(
+  { name: "paopao-hands", version: "0.4.0" },
+  {
+    capabilities: {
+      extensions: {
+        "io.modelcontextprotocol/ui": { mimeTypes: [RESOURCE_MIME_TYPE] }
+      }
+    }
+  }
+);
 
-server.registerTool(
+registerAppResource(
+  server,
+  "paopao-hands-console",
+  APP_RESOURCE_URI,
+  {
+    title: "泡泡之手控制台",
+    description: "交互式仪表盘、图表、任务表单与运行记录",
+    mimeType: RESOURCE_MIME_TYPE,
+    _meta: {
+      ui: {
+        prefersBorder: true,
+        availableDisplayModes: ["inline", "fullscreen"]
+      }
+    }
+  },
+  async () => {
+    let html: string;
+    try {
+      html = readAppHtml();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error("找不到控制台界面文件（" + APP_HTML_PATH + "）：" + reason + "。请先在 packages/mcp 运行 npm run build。");
+    }
+    return {
+      contents: [
+        {
+          uri: APP_RESOURCE_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: html,
+          _meta: {
+            ui: {
+              prefersBorder: true,
+              availableDisplayModes: ["inline", "fullscreen"]
+            }
+          }
+        }
+      ]
+    };
+  }
+);
+
+registerAppTool(
+  server,
   "paopao_system_status",
   {
     title: "引擎状态",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "查看泡泡之手引擎是否在线、任务总数、启用数、失败任务和下次运行时间。排查问题前先调用。",
     inputSchema: z.object({}),
     outputSchema: OUTPUT,
@@ -642,10 +719,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_list",
   {
     title: "列出任务",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "列出自动任务。可按名称搜索，或按启用状态筛选。返回任务 ID、定时、下次运行和最近结果。",
     inputSchema: z.object({
       query: z.string().optional().describe("按任务名称或脚本 ID 搜索"),
@@ -699,10 +778,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_get",
   {
     title: "查看任务详情",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "查看单个任务的完整配置、最近结果和下次运行时间。任务可用名称或 ID 指定。",
     inputSchema: z.object({
       task: z.string().min(1).describe("任务名称或 ID")
@@ -1035,10 +1116,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_run_list",
   {
     title: "查看运行记录",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "按任务和结果列出最近的运行。列表只给结果摘要；单次运行的完整日志请调用 paopao_run_get。",
     inputSchema: z.object({
       task: z.string().optional().describe("任务名称或 ID；不传则看所有任务"),
@@ -1097,10 +1180,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_run_get",
   {
     title: "查看单次运行",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "查看一次运行的完整结果、证据和日志末尾。日志过长时只保留最后 N 个字符。",
     inputSchema: z.object({
       runId: z.string().min(1).describe("运行 ID"),
@@ -1129,10 +1214,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_stats_get",
   {
     title: "运行统计",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "查看最近 N 天的完成率、成功/已签到/失败数量和每个脚本的表现。完成率 =（成功 + 已签到）/ 总运行。",
     inputSchema: z.object({
       days: z.number().int().min(1).max(365).optional().describe("统计天数，默认 7")
@@ -1145,6 +1232,15 @@ server.registerTool(
       const span = clampNumber(days ?? 7, 1, 365, 7);
       const stats = asJson(await api("GET", "/api/stats?days=" + span));
       const byScript = Array.isArray(stats.byScript) ? stats.byScript.filter(isJson) : [];
+      const daily = Array.isArray(stats.daily)
+        ? stats.daily.filter(isJson).map((day) => ({
+            date: stringValue(day.date),
+            total: Number(day.total) || 0,
+            success: Number(day.success) || 0,
+            failed: Number(day.failed) || 0,
+            already: Number(day.already) || 0
+          }))
+        : [];
       const total = Number(stats.totalRuns) || 0;
       const successCount = Number(stats.successRuns) || 0;
       const already = Number(stats.alreadyRuns) || 0;
@@ -1166,7 +1262,10 @@ server.registerTool(
           todayRuns: stats.todayRuns,
           todaySuccess: stats.todaySuccess,
           todayAlready: stats.todayAlready,
-          byScript
+          byScript,
+          daily,
+          retentionDays: stats.retentionDays,
+          oldestRunAt: stats.oldestRunAt ?? null
         },
         table: table(
           ["脚本", "运行", "成功", "已签到", "失败", "完成率"],
@@ -1183,10 +1282,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_cron_preview",
   {
     title: "预览定时",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "预览 cron 表达式未来几次运行时间。创建或修改任务前先用它校验，避免写错定时。",
     inputSchema: z.object({
       cron: z.string().min(1).describe("5 段 cron：分 时 日 月 周，例如 0 9 * * *"),
@@ -1206,10 +1307,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_create",
   {
     title: "创建任务",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description:
       "创建自动任务。先选脚本（ID 或名称），运行模式会从脚本自动取。周期任务填写 cron；一次性任务填写 scheduleType=once 和 runAt。会校验必填参数和登录信息，并自动匹配唯一登录信息。",
     inputSchema: z.object({
@@ -1280,10 +1383,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_update",
   {
     title: "修改任务",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description:
       "修改已有任务的名称、脚本、定时、登录信息、参数或目标值。只需传要改的字段；参数会与现有参数合并。改 cron 会先校验。",
     inputSchema: z.object({
@@ -1368,10 +1473,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_set_enabled",
   {
     title: "启用或停用任务",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "明确设置任务为启用或停用。与旧版盲目切换不同，重复调用不会把状态反转。",
     inputSchema: z.object({
       task: z.string().min(1).describe("任务名称或 ID"),
@@ -1398,10 +1505,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_run",
   {
     title: "立即运行任务",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description:
       "立即触发一次任务。默认只返回运行 ID；传 waitSeconds 会等待结果（最多 120 秒）。失败时返回日志末尾，便于直接诊断。",
     inputSchema: z.object({
@@ -1452,10 +1561,12 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAppTool(
+  server,
   "paopao_task_delete",
   {
     title: "删除任务",
+    _meta: { ui: { resourceUri: APP_RESOURCE_URI } },
     description: "删除一个任务，不可恢复。会先解析名称或 ID，并返回被删除任务的信息。",
     inputSchema: z.object({
       task: z.string().min(1).describe("任务名称或 ID")
