@@ -28,8 +28,40 @@ PaopaoHands is a self-hosted check-in and automation engine. It runs HTTP or bro
 - Failure recovery: failed runs link to the target site and offer login recovery — with consent, an embedded login page captures username/password and Cookie and saves them encrypted; otherwise fill them in manually
 - Runs: status, duration, actual result, evidence and logs
 - Stats: completion rate, daily trend, per-script performance, timezone-aware bucketing
-- UI: Chinese / English, light / dark themes. Body and normal text stay black/dark ink; icons, selected states, KPI tiles and card sections use restrained blue, sky, amber, coral, plum and rose accents, while failed/expired/expiring-soon states stand out clearly; green is reserved for buttons (deep-green primary / light-green outlined run / cinnabar-red danger); scroll-wheel schedules, scenario-based prompts
-- Interfaces: web dashboard, MCP server (stdio), OpenCode plugin, DeepSeek Harness plugin
+- UI: Chinese / English, light / dark themes. Body and normal text stay black/dark ink; icons, selected states, KPI tiles and card sections use restrained blue, sky, amber, coral, plum and rose accents, while failed/expired/expiring-soon states stand out clearly; green is reserved for buttons (deep-green primary / light-green outlined run / cinnabar-red danger); scroll-wheel schedules, scenario-based prompts; the MCP App console shares the same serif type, porcelain cards, pill buttons and table styling as the web dashboard
+- Interfaces: web dashboard, MCP server (stdio + interactive MCP App console), OpenCode plugin, DeepSeek Harness plugin
+
+## Preview
+
+Screenshots use local test data; sites, accounts and tokens are fictional.
+
+### Web dashboard
+
+| Home | Tasks |
+|---|---|
+| ![Home](docs/screenshots/overview-2026-12.png) | ![Tasks](docs/screenshots/tasks-2026-12.png) |
+
+| New task | Stats |
+|---|---|
+| ![New task](docs/screenshots/task-wizard-2026-12.png) | ![Stats](docs/screenshots/execution-stats-2026-12.png) |
+
+| Scroll-wheel schedule | Credentials |
+|---|---|
+| ![Schedule](docs/screenshots/task-schedule-2026-12.png) | ![Credentials](docs/screenshots/credentials-2026-12.png) |
+
+### MCP App console
+
+In hosts that support MCP Apps, the 12 task / run / stats tools render as an interactive console with the same visual language as the web dashboard: serif type, porcelain cards with pearl top borders, pill buttons, KPI ribbon and data tables. Preview locally with `packages/mcp/dist/paopao-app.html?demo=1`.
+
+| Overview (light) | Overview (dark) |
+|---|---|
+| ![MCP App overview light](docs/screenshots/mcp-app-overview-2026-12.png) | ![MCP App overview dark](docs/screenshots/mcp-app-dark-2026-12.png) |
+
+| Tasks | Run logs |
+|---|---|
+| ![MCP App tasks](docs/screenshots/mcp-app-tasks-2026-12.png) | ![MCP App runs](docs/screenshots/mcp-app-runs-2026-12.png) |
+
+![MCP App new task](docs/screenshots/mcp-app-form-2026-12.png)
 
 ## Packages
 
@@ -194,7 +226,7 @@ The plugin only returns credential field names, never values. See [packages/dsh-
 
 ## MCP server
 
-The package is not published to the npm registry yet. The examples below run the tarball attached to the GitHub release, so nothing needs to be preinstalled; alternatively run `npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz` and use `paopao-hands-mcp` as the command.
+The package is not published to the npm registry yet. The examples below run the tarball attached to the GitHub release (`mcp-v0.4.0`), so nothing needs to be preinstalled; alternatively run `npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz` and use `paopao-hands-mcp` as the command. In hosts that support MCP Apps, task, run and stats tools render as an interactive console matching the web dashboard (see "MCP App console" above).
 
 ### Environment variables
 
@@ -210,7 +242,7 @@ The package is not published to the npm registry yet. The examples below run the
 claude mcp add paopao-hands \
   --env PAOPAO_HANDS_SERVER_URL=http://localhost:8787 \
   --env PAOPAO_HANDS_TOKEN=your-token \
-  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
+  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz
 ```
 
 ### Claude Desktop / Cursor
@@ -220,7 +252,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "your-token"
@@ -238,7 +270,7 @@ claude mcp add paopao-hands \
   "mcp": {
     "paopao-hands": {
       "type": "local",
-      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "environment": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "your-token"

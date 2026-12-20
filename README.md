@@ -28,7 +28,7 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 - 失败恢复：运行失败时提供目标网站链接；经用户同意后在内嵌登录页完成登录并自动抓取账号密码和 Cookie 加密保存，不同意也可手动填写
 - 记录：每次运行的状态、耗时、实际结果、证据和日志
 - 统计：完成率、每日趋势、各脚本表现，按配置时区归日
-- 界面：中性瓷白底 + 黑色正文（浅色 / 深色 / 跟随系统）。正文与常规信息保持黑 / 深灰；图标、选中态、KPI 与卡片分区使用蓝、天蓝、琥珀、珊瑚、梅紫、玫瑰等点缀，失败 / 过期 / 即将到期等问题状态用醒目色提示；绿色只用于按钮（深松绿主按钮 / 淡绿描边运行按钮 / 朱砂红危险按钮）；中文 / English 切换、滚筒式运行计划、按场景生成脚本
+- 界面：中性瓷白底 + 黑色正文（浅色 / 深色 / 跟随系统）。正文与常规信息保持黑 / 深灰；图标、选中态、KPI 与卡片分区使用蓝、天蓝、琥珀、珊瑚、梅紫、玫瑰等点缀，失败 / 过期 / 即将到期等问题状态用醒目色提示；绿色只用于按钮（深松绿主按钮 / 淡绿描边运行按钮 / 朱砂红危险按钮）；中文 / English 切换、滚筒式运行计划、按场景生成脚本；MCP App 控制台与 Web 面板共用同一套衬线字体、瓷白卡片、胶囊按钮与表格样式
 - 入口：Web 面板、MCP Server（Stdio + MCP App 交互控制台）、OpenCode 插件、DeepSeek Harness 插件
 
 ## 组成
@@ -58,9 +58,11 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 
 截图来自本地测试实例，使用模拟数据；站点、账号和令牌均为虚构。
 
-| 总览 | 自动任务 |
+### Web 面板
+
+| 首页 | 自动任务 |
 |---|---|
-| ![总览](docs/screenshots/overview-2026-12.png) | ![自动任务](docs/screenshots/tasks-2026-12.png) |
+| ![首页](docs/screenshots/overview-2026-12.png) | ![自动任务](docs/screenshots/tasks-2026-12.png) |
 
 | 新建任务 | 执行统计 |
 |---|---|
@@ -69,6 +71,20 @@ PaopaoHands 是一个自托管的网页签到与自动化任务引擎。它按�
 | 滚筒式运行计划 | 登录信息 |
 |---|---|
 | ![运行计划](docs/screenshots/task-schedule-2026-12.png) | ![登录信息](docs/screenshots/credentials-2026-12.png) |
+
+### MCP App 控制台
+
+在支持 MCP Apps 的宿主里，12 个任务 / 运行 / 统计工具会直接渲染成可交互控制台；界面与 Web 面板共用同一套衬线字体、瓷白卡片与珠光顶线、胶囊按钮、KPI 丝带和表格行，字体分片内联在单文件资源中。也可以直接打开 `packages/mcp/dist/paopao-app.html?demo=1` 本地预览。
+
+| 总览（浅色） | 总览（深色） |
+|---|---|
+| ![MCP App 总览（浅色）](docs/screenshots/mcp-app-overview-2026-12.png) | ![MCP App 总览（深色）](docs/screenshots/mcp-app-dark-2026-12.png) |
+
+| 自动任务 | 运行日志 |
+|---|---|
+| ![MCP App 自动任务](docs/screenshots/mcp-app-tasks-2026-12.png) | ![MCP App 运行日志](docs/screenshots/mcp-app-runs-2026-12.png) |
+
+![MCP App 新建任务](docs/screenshots/mcp-app-form-2026-12.png)
 
 ## 环境要求
 
@@ -230,7 +246,7 @@ location /paopao/ {
 
 ## 使用 MCP Server
 
-MCP Server 通过 Stdio 启动，每个使用者连接自己的引擎。包尚未发布到 npm registry，下面的示例直接用 GitHub Release 的打包文件运行，无需预装；也可以先 `npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz`，再把命令换成 `paopao-hands-mcp`。
+MCP Server 通过 Stdio 启动，每个使用者连接自己的引擎。包尚未发布到 npm registry，下面的示例直接用 GitHub Release（`mcp-v0.4.0`）的打包文件运行，无需预装；也可以先 `npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz`，再把命令换成 `paopao-hands-mcp`。在支持 MCP Apps 的宿主里，任务、运行与统计相关工具会渲染成可交互控制台（界面与 Web 面板一致，见上方「MCP App 控制台」）。
 
 ### 环境变量
 
@@ -246,7 +262,7 @@ MCP Server 通过 Stdio 启动，每个使用者连接自己的引擎。包尚�
 claude mcp add paopao-hands \
   --env PAOPAO_HANDS_SERVER_URL=http://localhost:8787 \
   --env PAOPAO_HANDS_TOKEN=你的令牌 \
-  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
+  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz
 ```
 
 ### Claude Desktop
@@ -258,7 +274,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -278,7 +294,7 @@ claude mcp add paopao-hands \
   "mcp": {
     "paopao-hands": {
       "type": "local",
-      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "environment": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -297,7 +313,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
