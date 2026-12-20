@@ -6,8 +6,7 @@ import {
   renderMiniLegend,
   renderMixLegend,
   renderScriptBars,
-  renderTrendChart,
-  trendRangeText
+  renderTrendChart
 } from "./charts";
 import {
   asNumber,
@@ -608,6 +607,54 @@ function spinner(size = 16): string {
   return '<span class="spinner" style="width:' + size + "px;height:" + size + 'px" aria-hidden="true"></span>';
 }
 
+/** 与网页端 StatusLabel 一致的状态胶囊：成功/已签到蓝色、失败危险色、运行中信息色。 */
+function statusPill(status: unknown): string {
+  const value = asString(status);
+  const info = statusInfo(value);
+  let icon = ic("pause", 13);
+  let tone = "status--idle";
+  if (value === "success") {
+    icon = ic("check", 13);
+    tone = "status--success";
+  } else if (value === "already") {
+    icon = ic("minus", 13);
+    tone = "status--success";
+  } else if (value === "failed") {
+    icon = ic("x", 13);
+    tone = "status--failed";
+  } else if (value === "running") {
+    icon = ic("play", 13);
+    tone = "status--running";
+  } else if (value === "queued") {
+    icon = '<i class="status-dot"></i>';
+    tone = "status--running";
+  }
+  return '<span class="status ' + tone + '">' + icon + "<span>" + esc(info.label) + "</span></span>";
+}
+
+/** 把常见 5 段 cron 转成网页端「每天 08:05」的简短描述，无法识别时保留原表达式。 */
+function scheduleText(task: TaskItem): string {
+  const once = task.scheduleType === "once" || (!task.cron && !!task.runAt);
+  if (once) return "一次性 · " + formatShortDateTime(task.runAt || task.nextRunAt, task.timezone);
+  const parts = task.cron.trim().split(/\s+/);
+  if (parts.length !== 5) return task.cron;
+  const min = parts[0] || "";
+  const hour = parts[1] || "";
+  const dom = parts[2] || "";
+  const mon = parts[3] || "";
+  const dow = parts[4] || "";
+  const digits = (value: string): boolean => /^\d+$/.test(value);
+  if (digits(min) && digits(hour) && dom === "*" && mon === "*") {
+    const hm = hour.padStart(2, "0") + ":" + min.padStart(2, "0");
+    if (dow === "*") return "每天 " + hm;
+    if (dow === "1-5") return "工作日 " + hm;
+    const weekdays: Record<string, string> = { "0": "周日", "1": "周一", "2": "周二", "3": "周三", "4": "周四", "5": "周五", "6": "周六", "7": "周日" };
+    if (weekdays[dow]) return "每" + weekdays[dow] + " " + hm;
+  }
+  if (min === "0" && hour === "*" && dom === "*" && mon === "*" && dow === "*") return "每小时整点";
+  return task.cron;
+}
+
 /* ------------------------------------------------------------------ */
 /* 视图渲染：总览仪表盘                                                */
 /* ------------------------------------------------------------------ */
@@ -631,24 +678,27 @@ function renderDashboard(): string {
     )
     .join("");
 
+  const maxDay = daily.reduce((highest, day) => Math.max(highest, day.total), 0);
   const kpis =
     '<section class="kpi-grid" aria-label="核心指标">' +
-    '<div class="kpi"><div class="kpi-top"><span class="kpi-icon tone-accent">' + ic("activity", 18) + '</span><span class="kpi-label">运行总数</span></div>' +
-    '<div class="kpi-value">' + formatCount(stats.totalRuns) + '</div><div class="kpi-sub">日均 ' + avg + " 次 · 最近 " + stats.days + " 天</div></div>" +
-    '<div class="kpi"><div class="kpi-top"><span class="kpi-icon tone-accent">' + ic("checkCircle", 18) + '</span><span class="kpi-label">完成率</span></div>' +
+    '<div class="kpi"><div class="kpi-label">运行总数</div>' +
+    '<div class="kpi-value">' + formatCount(stats.totalRuns) + '</div><div class="kpi-note">日均 ' + avg + " 次 · 最近 " + stats.days + " 天</div></div>" +
+    '<div class="kpi"><div class="kpi-label">完成率</div>' +
     '<div class="kpi-value">' + completion + '<span class="kpi-unit">%</span></div>' +
-    '<div class="kpi-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + completion + '" aria-label="完成率"><span style="width:' + completion + '%"></span></div>' +
-    '<div class="kpi-sub">成功 ' + stats.successRuns + " · 已签到 " + stats.alreadyRuns + "</div></div>" +
-    '<div class="kpi"><div class="kpi-top"><span class="kpi-icon ' + (failed > 0 ? "tone-danger" : "tone-muted") + '">' + ic("alert", 18) + '</span><span class="kpi-label">失败次数</span></div>' +
+    '<div class="kpi-note">成功 ' + stats.successRuns + " · 已签到 " + stats.alreadyRuns + "</div></div>" +
+    '<div class="kpi' + (failed > 0 ? " kpi--alert" : "") + '"><div class="kpi-label">失败次数</div>' +
     '<div class="kpi-value">' + formatCount(failed) + "</div>" +
-    (failed > 0
-      ? '<div class="kpi-sub kpi-sub--action"><button type="button" class="kpi-link" data-action="view-failed-runs">查看失败记录' + ic("arrowRight", 12) + "</button></div>"
-      : '<div class="kpi-sub">最近没有失败记录</div>') +
-    "</div>" +
-    '<div class="kpi"><div class="kpi-top"><span class="kpi-icon tone-amber">' + ic("calendar", 18) + '</span><span class="kpi-label">今日运行</span></div>' +
-    '<div class="kpi-value">' + formatCount(stats.todayRuns) + '</div><div class="kpi-sub">成功 ' + stats.todaySuccess + " · 已签到 " + stats.todayAlready +
+    '<div class="kpi-note">' + (failed > 0 ? "最近 " + stats.days + " 天有失败记录" : "最近没有失败记录") + "</div></div>" +
+    '<div class="kpi"><div class="kpi-label">今日运行</div>' +
+    '<div class="kpi-value">' + formatCount(stats.todayRuns) + '</div><div class="kpi-note">成功 ' + stats.todaySuccess + " · 已签到 " + stats.todayAlready +
     (todayFailed > 0 ? " · 失败 " + todayFailed : "") + "</div></div>" +
     "</section>";
+  const failureBanner = failed > 0
+    ? '<div class="failure-banner" role="status">' +
+      '<span class="failure-icon">' + ic("alert", 15) + "</span>" +
+      '<div class="failure-copy"><strong>有 ' + formatCount(failed) + " 次运行失败</strong><span>失败的任务不会影响其它任务，查看记录定位登录信息或脚本问题。</span></div>" +
+      '<button type="button" class="btn btn-secondary btn-sm" data-action="view-failed-runs">查看失败记录' + ic("arrowRight", 14) + "</button></div>"
+    : "";
 
   const tableRows = daily
     .slice()
@@ -660,54 +710,62 @@ function renderDashboard(): string {
     )
     .join("");
   const dataTable =
-    '<details class="data-details"><summary>查看每天的数据表' + ic("chevronDown", 14) + "</summary>" +
+    '<details class="stat-panel-data data-details"><summary>查看每天的数据表' + ic("chevronDown", 14) + "</summary>" +
     '<div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">日期</th><th scope="col">运行</th><th scope="col">成功</th><th scope="col">已签到</th><th scope="col">失败</th></tr></thead>' +
     "<tbody>" + (tableRows || '<tr><td colspan="5">暂无数据</td></tr>') + "</tbody></table></div></details>";
 
   const trendCard =
-    '<section class="card card--full"><header class="card-head">' +
-    '<div><h3 class="card-title">每日运行趋势</h3><p class="card-sub">' + esc(trendRangeText(stats.days, daily)) + "</p></div>" +
-    renderMiniLegend() +
-    "</header>" +
+    '<section class="stat-panel stat-panel--trend">' +
+    '<header class="stat-panel-head"><div><div class="stat-kicker">最近 ' + stats.days + " 天</div>" +
+    '<h3 class="stat-panel-title">共 ' + formatCount(stats.totalRuns) + " 次运行</h3></div>" +
+    '<div class="stat-panel-facts"><span><b>' + avg + "</b>日均</span><span><b>" + formatCount(maxDay) +
+    "</b>单日最高</span><span><b>" + formatCount(stats.todayRuns) + "</b>今天</span></div></header>" +
+    '<div class="stat-panel-legend">' + renderMiniLegend() + "</div>" +
     '<div id="trend-chart" class="trend-chart"></div>' +
     dataTable +
     "</section>";
 
-  const totalOutcomes = stats.successRuns + stats.alreadyRuns + stats.failedRuns;
   const mixCard =
-    '<section class="card"><header class="card-head"><div><h3 class="card-title">结果分布</h3>' +
-    '<p class="card-sub">完成 ' + (stats.successRuns + stats.alreadyRuns) + " 次 · 共 " + totalOutcomes + " 次</p></div></header>" +
-    '<div class="mix-body">' +
+    '<section class="stat-panel stat-panel--mix"><header class="stat-panel-head"><div>' +
+    '<div class="stat-kicker">结果分布</div><h3 class="stat-panel-title">完成 ' + (stats.successRuns + stats.alreadyRuns) + " 次</h3></div></header>" +
+    '<div class="stat-mix-body">' +
     '<div class="donut-wrap">' + renderDonutSvg(stats) +
     '<div class="donut-center"><strong>' + completion + '<span>%</span></strong><span>完成率</span></div></div>' +
     renderMixLegend(stats) +
     "</div></section>";
 
   const scriptCard =
-    '<section class="card"><header class="card-head"><div><h3 class="card-title">任务表现</h3>' +
-    '<p class="card-sub">各任务的运行次数与完成率</p></div></header>' +
+    '<section class="stat-panel stat-panel--perf"><header class="stat-panel-head"><div>' +
+    '<div class="stat-kicker">各脚本表现</div><h3 class="stat-panel-title">脚本完成率</h3>' +
+    '<p class="stat-panel-note">使用同一脚本的任务合并统计；条形长度表示结果占比，右侧是完成率。</p></div></header>' +
     renderScriptBars(stats.byScript, 6) +
-    '<p class="card-foot">完成率 =（成功 + 已签到）÷ 总运行次数</p></section>';
+    "</section>";
 
   const recent = state.runs.slice(0, 5);
   const recentRows = recent
     .map((run) => {
-      const info = statusInfo(run.status);
+      const message = run.achievedValue || run.message || statusInfo(run.status).label;
       return (
-        '<div class="mini-run"><i class="status-dot status-dot--' + info.tone + '" title="' + esc(info.label) + '"></i>' +
-        '<span class="mini-run-name">' + esc(run.taskName) + "</span>" +
-        '<span class="mini-run-msg">' + esc(run.achievedValue || run.message || info.label) + "</span>" +
-        '<span class="mini-run-time">' + esc(formatRelative(run.startedAt)) + "</span></div>"
+        "<tr>" +
+        '<td class="cell-name"><span class="row-link">' + esc(run.taskName) + "</span>" +
+        '<span class="cell-sub">' + esc(formatShortDateTime(run.startedAt)) + " · " + esc(durationText(run.durationMs)) + "</span></td>" +
+        '<td><div class="result-line">' + statusPill(run.status) +
+        '<span class="result-text' + (run.status === "failed" ? " is-danger" : "") + '">' + esc(message) + "</span></div></td>" +
+        '<td class="cell-time">' + esc(formatRelative(run.startedAt)) + "</td>" +
+        "</tr>"
       );
     })
     .join("");
   const recentCard =
-    '<section class="card card--full"><header class="card-head">' +
-    '<div><h3 class="card-title">最近运行</h3><p class="card-sub">' +
-    (recent.length ? "最新 " + recent.length + " 条运行结果" : "还没有运行记录") + "</p></div>" +
-    '<button type="button" class="btn btn-ghost btn-sm" data-action="tab" data-view="runs">查看全部' + ic("arrowRight", 14) + "</button>" +
+    '<section class="table-card recent-card"><header class="table-card-head">' +
+    '<div><div class="stat-kicker">最近运行</div><h3 class="section-title">' +
+    (recent.length ? "最新 " + recent.length + " 条结果" : "还没有运行记录") + "</h3></div>" +
+    '<button type="button" class="btn btn-text btn-sm" data-action="tab" data-view="runs">查看全部' + ic("arrowRight", 13) + "</button>" +
     "</header>" +
-    (recent.length ? '<div class="mini-runs">' + recentRows + "</div>" : '<div class="empty-line">运行一次任务后，结果会出现在这里。</div>') +
+    (recent.length
+      ? '<div class="table-wrap"><table class="data-table data-table--recent"><thead><tr><th scope="col">任务</th><th scope="col">结果</th><th scope="col" class="cell-right">时间</th></tr></thead><tbody>' +
+        recentRows + "</tbody></table></div>"
+      : '<div class="empty-line">运行一次任务后，结果会出现在这里。</div>') +
     "</section>";
 
   return (
@@ -715,8 +773,9 @@ function renderDashboard(): string {
     (stats.retentionDays ? " 天 · 运行记录保留 " + stats.retentionDays + " 天" : " 天") + "</p></div>" +
     '<div class="segmented" role="group" aria-label="统计范围">' + rangeButtons + "</div></div>" +
     kpis +
-    trendCard +
-    '<div class="dash-pair">' + mixCard + scriptCard + "</div>" +
+    failureBanner +
+    '<div class="stat-overview">' + trendCard + mixCard + "</div>" +
+    scriptCard +
     recentCard
   );
 }
@@ -753,69 +812,39 @@ function filteredTasks(): TaskItem[] {
 }
 
 function renderTaskRows(items: TaskItem[]): string {
-  if (state.tasks.length === 0) {
-    return renderEmptyState(
-      "还没有自动任务",
-      "选择脚本并设置定时，泡泡之手会按时替你完成签到。",
-      '<button type="button" class="btn btn-primary" data-action="new-task">' + ic("plus", 15) + "新建任务</button>",
-      "inbox"
-    );
-  }
-  if (items.length === 0) {
-    return renderEmptyState(
-      "没有符合条件的任务",
-      "换个关键词，或者清除筛选条件后再看。",
-      '<button type="button" class="btn btn-secondary" data-action="clear-task-filter">清除筛选</button>',
-      "search"
-    );
-  }
   return items
     .map((task) => {
       const failed = task.status === "failed";
-      const running = task.status === "running";
-      const once = task.scheduleType === "once" || (!task.cron && !!task.runAt);
-      let iconName = "checkCircle";
-      let tone = "tone-accent";
-      if (running) iconName = "activity";
-      else if (failed) {
-        iconName = "alert";
-        tone = "tone-danger";
-      } else if (!task.enabled) {
-        iconName = "pause";
-        tone = "tone-muted";
-      }
       const runBusy = state.busy.has("run:" + task.id);
       const toggleBusy = state.busy.has("toggle:" + task.id);
-      const schedule = once
-        ? "一次性 · " + esc(formatShortDateTime(task.runAt || task.nextRunAt, task.timezone))
-        : '<code class="cron-code">' + esc(task.cron) + "</code>";
       const nextText = task.enabled
-        ? "下次 " + esc(formatNextRun(task.nextRunAt, task.timezone))
+        ? "下次 " + formatNextRun(task.nextRunAt, task.timezone)
         : "已停用，不再排期";
-      const lastWhen = task.lastRunAt ? " · " + esc(formatRelative(task.lastRunAt)) : "";
+      const rawSchedule = scheduleText(task);
+      const scheduleHtml = rawSchedule === task.cron
+        ? '<code class="schedule-cron">' + esc(rawSchedule) + "</code>"
+        : esc(rawSchedule);
       return (
-        '<article class="row task-row" data-task-id="' + esc(task.id) + '">' +
-        '<span class="row-icon ' + tone + (running ? " is-pulsing" : "") + '">' + ic(iconName, 17) + "</span>" +
-        '<div class="task-main">' +
-        '<div class="task-title-line"><h3 class="task-name">' + esc(task.name) + "</h3>" +
-        (!task.enabled ? '<span class="tag">已停用</span>' : "") +
-        (failed ? '<span class="tag tag--danger">最近失败</span>' : "") +
-        "</div>" +
-        '<div class="task-meta"><span class="meta-item">' + ic("clock", 13) + schedule + "</span>" +
-        '<span class="meta-sep">·</span><span class="meta-item">' + ic("calendar", 13) + esc(nextText) + "</span></div>" +
-        "</div>" +
-        '<div class="task-last"><span class="task-last-label">最近结果' + lastWhen + '</span>' +
-        '<span class="task-last-msg' + (failed ? " is-failed" : "") + '" title="' + esc(task.lastMessage) + '">' +
-        esc(task.lastMessage || "还没有运行记录") + "</span></div>" +
-        '<div class="task-actions">' +
+        '<tr data-task-id="' + esc(task.id) + '">' +
+        '<td class="cell-name"><button type="button" class="row-link" data-action="edit-task" data-id="' + esc(task.id) + '">' +
+        esc(task.name) + "</button>" +
+        '<span class="cell-sub"><i class="mini-dot' + (task.enabled ? " is-on" : "") + '"></i>' +
+        (task.enabled ? "使用中" : "已停用") + " · " + esc(task.scriptId) + "</span></td>" +
+        '<td><div class="result-line">' + statusPill(task.status) +
+        '<span class="result-text' + (failed ? " is-danger" : "") + '" title="' + esc(task.lastMessage) + '">' +
+        esc(task.lastMessage || "还没有运行记录") + "</span>" +
+        (task.lastRunAt ? '<span class="cell-sub">最近 ' + esc(formatRelative(task.lastRunAt)) + "</span>" : "") +
+        "</div></td>" +
+        '<td class="cell-schedule"><span class="schedule-main">' + scheduleHtml + '</span><span class="cell-sub">' + esc(nextText) + "</span></td>" +
+        '<td class="cell-right"><div class="cell-actions">' +
         '<button type="button" class="btn btn-run btn-sm" data-action="run-task" data-id="' + esc(task.id) + '"' + (runBusy ? " disabled" : "") + ">" +
-        (runBusy ? spinner(13) + "运行中" : ic("play", 13) + "运行") + "</button>" +
+        (runBusy ? spinner(12) + "运行中" : ic("play", 12) + "运行") + "</button>" +
         '<button type="button" class="icon-btn icon-btn--sm" data-action="edit-task" data-id="' + esc(task.id) + '" aria-label="编辑任务「' + esc(task.name) + '" title="编辑任务">' +
         ic("edit", 15) + "</button>" +
         '<button type="button" class="switch' + (task.enabled ? " is-on" : "") + '" role="switch" aria-checked="' + task.enabled +
         '" aria-label="' + (task.enabled ? "停用" : "启用") + "任务「" + esc(task.name) + '" title="' + (task.enabled ? "点击停用" : "点击启用") +
         '" data-action="toggle-task" data-id="' + esc(task.id) + '"' + (toggleBusy ? " disabled" : "") + '><span class="switch-thumb"></span></button>' +
-        "</div></article>"
+        "</div></td></tr>"
       );
     })
     .join("");
@@ -830,16 +859,15 @@ function renderTasks(): string {
   };
   const chips: Array<{ key: TaskFilter; label: string; count: number }> = [
     { key: "all", label: "全部", count: counts.all },
-    { key: "enabled", label: "已启用", count: counts.enabled },
-    { key: "disabled", label: "已停用", count: counts.disabled },
-    { key: "failed", label: "失败", count: counts.failed }
+    { key: "enabled", label: "正在使用", count: counts.enabled },
+    { key: "disabled", label: "已暂停", count: counts.disabled },
+    { key: "failed", label: "上次失败", count: counts.failed }
   ];
   const chipHtml = chips
     .map(
       (chip) =>
-        '<button type="button" class="chip' + (state.taskFilter === chip.key ? " is-active" : "") + '" aria-pressed="' +
-        (state.taskFilter === chip.key) + '" data-action="task-filter" data-filter="' + chip.key + '">' + chip.label +
-        '<span class="chip-count">' + chip.count + "</span></button>"
+        '<button type="button" class="filter-tab" aria-pressed="' + (state.taskFilter === chip.key) + '" data-action="task-filter" data-filter="' + chip.key + '">' +
+        chip.label + '<span class="filter-count">' + chip.count + "</span></button>"
     )
     .join("");
   const items = filteredTasks();
@@ -847,17 +875,37 @@ function renderTasks(): string {
     state.tasksTotal > state.tasks.length
       ? '<p class="list-note">共 ' + state.tasksTotal + " 个任务，这里显示前 " + state.tasks.length + ' 个；更多任务可以在对话里让 AI 分页查询。</p>'
       : "";
+  let tableBody: string;
+  if (state.tasks.length === 0) {
+    tableBody = renderEmptyState(
+      "还没有自动任务",
+      "选择脚本并设置定时，泡泡之手会按时替你完成签到。",
+      '<button type="button" class="btn btn-primary" data-action="new-task">' + ic("plus", 15) + "新建任务</button>",
+      "inbox"
+    );
+  } else if (items.length === 0) {
+    tableBody = renderEmptyState(
+      "没有符合条件的任务",
+      "换个关键词，或者清除筛选条件后再看。",
+      '<button type="button" class="btn btn-secondary" data-action="clear-task-filter">清除筛选</button>',
+      "search"
+    );
+  } else {
+    tableBody =
+      '<div class="table-wrap"><table class="data-table data-table--tasks">' +
+      '<thead><tr><th scope="col">任务</th><th scope="col">上次结果</th><th scope="col">运行计划</th><th scope="col" class="cell-right">操作</th></tr></thead>' +
+      '<tbody id="task-rows">' + renderTaskRows(items) + "</tbody></table></div>";
+  }
   return (
-    '<div class="view-head"><div><h2 class="view-title">自动任务</h2><p class="view-sub">共 ' + state.tasksTotal + " 个任务，" + counts.enabled +
-    " 个已启用" + (counts.failed > 0 ? "，" + counts.failed + " 个最近失败" : "") + "</p></div>" +
-    '<button type="button" class="btn btn-primary" data-action="new-task">' + ic("plus", 15) + "新建任务</button></div>" +
-    '<div class="toolbar">' +
-    '<label class="search-box">' + ic("search", 16) +
+    '<div class="view-head"><div><h2 class="view-title">自动任务</h2><p class="view-sub">' + state.tasksTotal + " 个任务 · " + counts.enabled +
+    " 个已启用" + (counts.failed > 0 ? " · " + counts.failed + " 个上次失败" : "") + "</p></div>" +
+    '<div class="view-actions">' +
+    '<label class="search-box">' + ic("search", 15) +
     '<input type="search" data-role="task-search" placeholder="搜索任务名称或脚本" value="' + esc(state.taskQuery) +
     '" autocomplete="off" spellcheck="false" aria-label="搜索任务"></label>' +
-    '<div class="chips" role="group" aria-label="任务筛选">' + chipHtml + "</div>" +
-    "</div>" +
-    '<div class="rows-card"><div class="rows" id="task-rows">' + renderTaskRows(items) + "</div></div>" +
+    '<button type="button" class="btn btn-primary" data-action="new-task">' + ic("plus", 15) + "新建任务</button></div></div>" +
+    '<div class="filter-tabs" role="group" aria-label="任务筛选">' + chipHtml + "</div>" +
+    '<section class="table-card tasks-card">' + tableBody + "</section>" +
     limitNote
   );
 }
@@ -876,8 +924,8 @@ function renderRuns(): string {
   const chipHtml = filters
     .map(
       (filter) =>
-        '<button type="button" class="chip' + (state.runFilter === filter.key ? " is-active" : "") + '" aria-pressed="' +
-        (state.runFilter === filter.key) + '" data-action="run-filter" data-filter="' + filter.key + '">' + filter.label + "</button>"
+        '<button type="button" class="filter-tab" aria-pressed="' + (state.runFilter === filter.key) +
+        '" data-action="run-filter" data-filter="' + filter.key + '">' + filter.label + "</button>"
     )
     .join("");
   const items = state.runs.filter((run) => state.runFilter === "all" || run.status === state.runFilter);
@@ -895,7 +943,6 @@ function renderRuns(): string {
   } else {
     listHtml = items
       .map((run) => {
-        const info = statusInfo(run.status);
         const expanded = state.expandedRun === run.id;
         const detail = state.runDetails.get(run.id);
         let detailHtml = "";
@@ -917,13 +964,13 @@ function renderRuns(): string {
         return (
           '<article class="row run-row' + (expanded ? " is-open" : "") + '" data-run-id="' + esc(run.id) + '">' +
           '<div class="run-head">' +
-          '<span class="status-chip status-chip--' + info.tone + '"><i class="status-dot status-dot--' + info.tone + '"></i>' + esc(info.label) + "</span>" +
+          statusPill(run.status) +
           '<div class="run-main"><h3 class="run-task">' + esc(run.taskName) + "</h3>" +
           '<p class="run-msg"' + (run.message ? ' title="' + esc(run.message) + '"' : "") + ">" + esc(run.achievedValue || run.message || "—") + "</p></div>" +
           '<div class="run-right"><div class="run-when"><span class="run-time" title="' + esc(formatDateTime(run.startedAt)) + '">' +
           esc(formatRelative(run.startedAt)) + '</span><span class="run-dur">' + esc(durationText(run.durationMs)) + "</span></div>" +
-          '<button type="button" class="btn btn-ghost btn-sm" data-action="toggle-run" data-id="' + esc(run.id) + '" aria-expanded="' + expanded + '">' +
-          ic("terminal", 14) + (expanded ? "收起" : "日志") + "</button></div>" +
+          '<button type="button" class="btn btn-text btn-sm" data-action="toggle-run" data-id="' + esc(run.id) + '" aria-expanded="' + expanded + '">' +
+          ic("terminal", 13) + (expanded ? "收起" : "日志") + "</button></div>" +
           "</div>" +
           (expanded ? '<div class="run-detail">' + detailHtml + "</div>" : "") +
           "</article>"
@@ -933,10 +980,13 @@ function renderRuns(): string {
   }
 
   const totalNote = state.runsTotal > state.runs.length ? " · 共 " + state.runsTotal + " 次，这里显示最近 " + state.runs.length + " 次" : "";
+  const hasItems = state.runs.length > 0 && items.length > 0;
   return (
     '<div class="view-head"><div><h2 class="view-title">运行记录</h2><p class="view-sub">最近 ' + state.runs.length + " 次运行" + totalNote + "</p></div></div>" +
-    '<div class="toolbar toolbar--runs"><div class="chips" role="group" aria-label="运行结果筛选">' + chipHtml + "</div></div>" +
-    '<div class="rows-card"><div class="rows">' + listHtml + "</div></div>"
+    '<div class="filter-tabs" role="group" aria-label="运行结果筛选">' + chipHtml + "</div>" +
+    '<section class="table-card runs-card">' +
+    (hasItems ? '<div class="run-table-head" aria-hidden="true"><span>结果</span><span>任务</span><span class="run-head-end">时间与日志</span></div>' : "") +
+    '<div class="rows">' + listHtml + "</div></section>"
   );
 }
 
