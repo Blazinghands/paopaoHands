@@ -231,7 +231,6 @@ export function renderScriptBars(byScript: ScriptStat[], maxRows = 6): string {
     rows = [...head, other];
   }
 
-  const maxTotal = rows.reduce((max, item) => Math.max(max, item.total), 1);
   const completionOf = (item: ScriptBarGroup): number => {
     const computed = (item.success + item.already) / item.total;
     return item.isOther || !Number.isFinite(item.completionRate) || item.completionRate === 0
@@ -240,27 +239,35 @@ export function renderScriptBars(byScript: ScriptStat[], maxRows = 6): string {
   };
 
   const html = rows
-    .map((item) => {
-      const widthPct = Math.max(4, (item.total / maxTotal) * 100);
+    .map((item, index) => {
       const rate = Math.round(completionOf(item) * 100);
       const parts: string[] = [];
-      if (item.success > 0) parts.push('<span class="sb-seg sb-seg--success" style="flex:' + item.success + ' 1 0"></span>');
-      if (item.already > 0) parts.push('<span class="sb-seg sb-seg--already" style="flex:' + item.already + ' 1 0"></span>');
-      if (item.failed > 0) parts.push('<span class="sb-seg sb-seg--failed" style="flex:' + item.failed + ' 1 0"></span>');
+      if (item.success > 0) parts.push('<span class="task-stat-seg task-stat-seg--success" style="flex:' + item.success + ' 1 0"></span>');
+      if (item.already > 0) parts.push('<span class="task-stat-seg task-stat-seg--already" style="flex:' + item.already + ' 1 0"></span>');
+      if (item.failed > 0) parts.push('<span class="task-stat-seg task-stat-seg--failed" style="flex:' + item.failed + ' 1 0"></span>');
       const tip =
         "运行 " + item.total + " 次 · 完成率 " + rate + "%\n成功 " + item.success + " · 已签到 " + item.already + " · 失败 " + item.failed;
       const safeName = esc(item.scriptName);
+      const rankClass = index < 3 ? " is-rank-" + (index + 1) : "";
       return (
-        '<div class="script-row" tabindex="0" data-tip-title="' + safeName + '" data-tip="' + esc(tip) + '" aria-label="' + safeName + "，" + esc(tip.replace(/\n/g, "，")) + '">' +
-        '<span class="script-name" title="' + safeName + '">' + safeName + "</span>" +
-        '<span class="script-track"><span class="script-bar" style="width:' + num(widthPct) + '%">' + parts.join("") + "</span></span>" +
-        '<span class="script-fig"><b>' + rate + '%</b><small>' + item.total + " 次</small></span>" +
+        '<div class="perf-card" tabindex="0" data-tip-title="' + safeName + '" data-tip="' + esc(tip) + '" aria-label="' + safeName + "，" + esc(tip.replace(/\n/g, "，")) + '">' +
+        '<div class="perf-head">' +
+        '<span class="perf-rank' + rankClass + '">' + (index + 1) + "</span>" +
+        '<span class="perf-title"><span class="perf-name" title="' + safeName + '">' + safeName + '</span><span class="perf-total">' + item.total + " 次运行</span></span>" +
+        '<span class="perf-rate"><b class="rate">' + rate + '%</b><span>完成率</span></span>' +
+        "</div>" +
+        '<div class="task-stat-bar">' + parts.join("") + "</div>" +
+        '<div class="task-stat-counts">' +
+        '<span><i class="swatch swatch--success"></i>成功 ' + item.success + "</span>" +
+        '<span><i class="swatch swatch--already"></i>已签到 ' + item.already + "</span>" +
+        '<span><i class="swatch swatch--failed"></i>失败 ' + item.failed + "</span>" +
+        "</div>" +
         "</div>"
       );
     })
     .join("");
 
-  return '<div class="script-bars">' + html + "</div>";
+  return '<div class="perf-grid">' + html + "</div>";
 }
 
 export function renderMiniLegend(): string {

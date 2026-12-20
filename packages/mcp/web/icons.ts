@@ -24,6 +24,7 @@ const PATHS: Record<string, string> = {
     '<rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 9l3 3-3 3"/><path d="M13 15h4"/>',
   power: '<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  minus: '<path d="M5 12h14"/>',
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
   chevronRight: '<path d="M9 6l6 6-6 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
@@ -50,14 +51,14 @@ export function ic(name: string, size = 16): string {
   );
 }
 
-/** 品牌标记：深松绿圆角方块里的三枚气泡与一道勾。 */
+/** 品牌标记：与网页端 favicon 一致的渐变圆角方块、对话气泡、对勾与星芒。 */
 export const BRAND_MARK =
-  '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" focusable="false">' +
+  '<svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
   '<defs><linearGradient id="ph-brand" x1="0" y1="0" x2="1" y2="1">' +
-  '<stop offset="0" stop-color="#0B5E46"/><stop offset="0.55" stop-color="#157A59"/><stop offset="1" stop-color="#1C8A7A"/>' +
+  '<stop offset="0" stop-color="#147A69"/><stop offset="0.55" stop-color="#2C8C92"/><stop offset="1" stop-color="#4E63C8"/>' +
   "</linearGradient></defs>" +
-  '<rect width="34" height="34" rx="10" fill="url(#ph-brand)"/>' +
-  '<circle cx="11.5" cy="21.5" r="4.6" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.5"/>' +
-  '<circle cx="22.5" cy="11" r="2.8" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"/>' +
-  '<path d="M11.2 16.2l3.3 3.3 7.6-8.1" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<rect width="64" height="64" rx="16" fill="url(#ph-brand)"/>' +
+  '<path d="M32 12.5c-11.3 0-20.5 7.8-20.5 17.4 0 5.3 2.9 10 7.5 13.1L17 51l10.2-3.3c1.6.2 3.2.3 4.8.3 11.3 0 20.5-7.8 20.5-17.4S43.3 12.5 32 12.5Z" fill="#F7F8F4"/>' +
+  '<path d="m24.2 29.7 5.2 5.2 10.6-10.4" fill="none" stroke="#147A69" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<path d="M50 7.5c.4 2.1 1.4 3.1 3.5 3.5-2.1.4-3.1 1.4-3.5 3.5-.4-2.1-1.4-3.1-3.5-3.5 2.1-.4 3.1-1.4 3.5-3.5Z" fill="#F4C27A"/>' +
   "</svg>";
