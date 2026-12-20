@@ -9,6 +9,20 @@ PaopaoHands（泡泡之手）的 Model Context Protocol 服务端。它把自托
 - 所有工具同时返回可读摘要和 `structuredContent`，失败不会中断 MCP 会话。
 - 12 个任务 / 运行 / 统计工具带 `_meta.ui.resourceUri`，在支持 MCP Apps 的宿主里会渲染成可视化控制台。
 
+## 界面预览
+
+MCP App 控制台与网页端使用同一套设计语言：衬线字体、瓷白卡片与珠光顶线、胶囊按钮、KPI 丝带和表格行；界面所需的 Noto Serif SC 字体分片会内联进单文件资源，在宿主 iframe 中离线渲染也能保持一致。以下截图使用内置演示数据（`?demo=1`）。
+
+| 总览（浅色） | 总览（深色） |
+|---|---|
+| ![MCP App 总览（浅色）](../../docs/screenshots/mcp-app-overview-2026-12.png) | ![MCP App 总览（深色）](../../docs/screenshots/mcp-app-dark-2026-12.png) |
+
+| 自动任务 | 运行日志 |
+|---|---|
+| ![MCP App 自动任务](../../docs/screenshots/mcp-app-tasks-2026-12.png) | ![MCP App 运行日志](../../docs/screenshots/mcp-app-runs-2026-12.png) |
+
+![MCP App 新建任务](../../docs/screenshots/mcp-app-form-2026-12.png)
+
 ## 前置条件
 
 - Node.js >= 22.5
@@ -20,18 +34,18 @@ PaopaoHands（泡泡之手）的 Model Context Protocol 服务端。它把自托
 推荐直接用 GitHub Release 的打包文件，无需克隆仓库：
 
 ```bash
-npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
+npm install -g https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz
 ```
 
 安装后命令为 `paopao-hands-mcp`。也可以不安装，让 MCP 客户端通过 `npx` 直接运行同一个文件：
 
 ```bash
-npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
+npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz
 ```
 
 > 该包尚未发布到 npm registry，`npm install -g paopao-hands-mcp` 目前会返回 404，请使用上面的 Release 或源码方式。
 >
-> 交互式 MCP App 控制台是 **0.4.0** 新增功能；如果 `mcp-v0.4.0` Release 还没有上传，请用下方源码方式构建（`npm run build -w paopao-hands-mcp` 会同时生成 `dist/paopao-app.html`）。
+> `mcp-v0.4.0` Release 的打包文件已包含交互式 MCP App 控制台（`dist/paopao-app.html`）与全部 22 个工具；也可以从下方源码方式构建（`npm run build -w paopao-hands-mcp` 会先构建界面再编译服务端）。
 
 或从源码构建：
 
@@ -61,7 +75,7 @@ node packages/mcp/dist/index.js
 claude mcp add paopao-hands \
   --env PAOPAO_HANDS_SERVER_URL=http://localhost:8787 \
   --env PAOPAO_HANDS_TOKEN=你的令牌 \
-  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz
+  -- npx -y https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz
 ```
 
 ### Claude Desktop
@@ -73,7 +87,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -93,7 +107,7 @@ claude mcp add paopao-hands \
   "mcp": {
     "paopao-hands": {
       "type": "local",
-      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "command": ["npx", "-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "environment": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -112,7 +126,7 @@ claude mcp add paopao-hands \
   "mcpServers": {
     "paopao-hands": {
       "command": "npx",
-      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.3.1/paopao-hands-mcp-0.3.1.tgz"],
+      "args": ["-y", "https://github.com/Blazinghands/paopaoHands/releases/download/mcp-v0.4.0/paopao-hands-mcp-0.4.0.tgz"],
       "env": {
         "PAOPAO_HANDS_SERVER_URL": "http://localhost:8787",
         "PAOPAO_HANDS_TOKEN": "你的令牌"
@@ -139,11 +153,11 @@ node packages/mcp/dist/index.js
 
 界面支持：
 
-- **总览仪表盘**：7 / 14 / 30 天切换；每日运行堆叠柱状图（成功 / 已签到 / 失败，悬停或键盘聚焦显示明细）；完成率环形图；任务表现横向堆叠条；最近运行列表；可展开的每日数据表。
-- **任务列表**：单列行列表，可按状态筛选、搜索，直接运行、启用 / 停用或编辑任务。
-- **运行记录**：按结果筛选，展开后通过 `paopao_run_get` 读取日志末尾。
+- **总览仪表盘**：7 / 14 / 30 天切换；KPI 丝带展示运行总数、完成率、失败次数与今日运行；失败时显示提示条并可一键查看失败记录；趋势面板包含每日运行堆叠柱状图（成功 / 已签到 / 失败，悬停或键盘聚焦显示明细）、日均 / 单日最高 / 今天三项概览与可展开的数据表；结果分布面板包含完成率环形图与图例；各脚本表现以排名卡片展示完成率与结果占比；最近运行以表格列出最新 5 条结果。
+- **任务列表**：与网页端一致的表格行（任务 / 上次结果 / 运行计划 / 操作），支持按状态筛选（全部 / 正在使用 / 已暂停 / 上次失败）与搜索；每行可直接运行、编辑或启用 / 停用任务。
+- **运行记录**：按结果筛选，表格行展示状态胶囊、任务、实际结果、时间与耗时；展开后通过 `paopao_run_get` 读取日志末尾。
 - **任务表单**：新建或编辑任务；选择脚本后自动渲染脚本参数与登录信息提示；cron 输入实时调用 `paopao_cron_preview` 预览未来 3 次运行；支持周期 / 一次性任务与高级设置。
-- **主题与宿主**：跟随宿主 `hostcontextchanged` 的明暗主题，自动上报尺寸；宿主调用某个工具后，界面会按工具结果自动切到对应视图并通过 `app.callServerTool` 刷新其余数据。不支持 MCP Apps 的客户端会照常看到工具的文字摘要与 `structuredContent`。
+- **主题与宿主**：跟随宿主 `hostcontextchanged` 的明暗主题，自动上报尺寸；字体、配色与组件样式和网页端保持一致；宿主调用某个工具后，界面会按工具结果自动切到对应视图并通过 `app.callServerTool` 刷新其余数据。不支持 MCP Apps 的客户端会照常看到工具的文字摘要与 `structuredContent`。
 
 本地预览（不需要宿主或引擎，使用内置演示数据）：
 
@@ -152,7 +166,7 @@ node packages/mcp/dist/index.js
 packages/mcp/dist/paopao-app.html?demo=1&theme=dark
 ```
 
-前端源码在 `packages/mcp/web/`（TypeScript + 原生 SVG 图表 + CSS），由 `scripts/build-app.mjs`（esbuild）打包并内联成单文件 `dist/paopao-app.html`。`npm run build -w paopao-hands-mcp` 会先构建界面再编译服务端。
+前端源码在 `packages/mcp/web/`（TypeScript + 原生 SVG 图表 + CSS），由 `scripts/build-app.mjs`（esbuild）打包并内联成单文件 `dist/paopao-app.html`；构建时会把界面用到的 Noto Serif SC 分片以 data URI 内联，避免宿主沙箱里缺少字体导致字形不一致。`npm run build -w paopao-hands-mcp` 会先构建界面再编译服务端。
 
 ## 工具
 
@@ -266,7 +280,8 @@ packages/mcp/dist/paopao-app.html?demo=1&theme=dark
 
 ## 0.4.0
 
-- 新增交互式 MCP App 控制台：总览仪表盘（趋势柱状图、结果环形图、任务表现条）、任务列表快捷操作、运行日志展开、新建 / 编辑任务表单与 cron 实时预览，支持明暗主题与响应式布局。
+- 新增交互式 MCP App 控制台：总览仪表盘（KPI 丝带、失败提示条、趋势柱状图、结果环形图、脚本表现卡片、最近运行表格）、任务表格快捷操作、运行日志展开、新建 / 编辑任务表单与 cron 实时预览，支持明暗主题与响应式布局。
+- 界面视觉与网页端统一：同一套衬线字体栈、明暗 tokens、环境背景、瓷白卡片与珠光顶线、胶囊按钮、状态胶囊和表格行；品牌标记与站点 favicon 一致；构建时内联界面用到的 Noto Serif SC 字体分片，在宿主 iframe 中离线渲染也能保持字形一致。
 - 服务端声明 `io.modelcontextprotocol/ui` 扩展能力，注册 `ui://paopao-hands/console.html`；12 个工具通过 `_meta.ui.resourceUri` 关联界面。
 - `paopao_stats_get` 的 `structuredContent.data` 新增 `daily`（按天统计）、`retentionDays`、`oldestRunAt`；任务对象新增 `scheduleType`、`runAt`、`retryDelayMs`、`notify`，供界面完整回显配置。
 - 构建流程新增 `build:app`（esbuild 单文件内联），`dist/paopao-app.html` 随包发布。
