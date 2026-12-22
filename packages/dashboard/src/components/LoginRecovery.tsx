@@ -31,7 +31,9 @@ export function LoginRecoveryActions({
   notify,
   onRecovered,
   onRerun,
-  small = false
+  small = false,
+  variant = "recover",
+  triggerClassName
 }: {
   taskId: string
   taskName?: string
@@ -40,7 +42,10 @@ export function LoginRecoveryActions({
   onRecovered?: () => void
   onRerun?: () => void
   small?: boolean
+  variant?: "recover" | "extend"
+  triggerClassName?: string
 }) {
+  const extend = variant === "extend"
   const [open, setOpen] = useState(false)
   const openRef = useRef(false)
   const [phase, setPhase] = useState<Phase>("consent")
@@ -147,7 +152,7 @@ export function LoginRecoveryActions({
       if (task.secretId !== saved.id) {
         await api.updateTask(task.id, { secretId: saved.id })
       }
-      notify(t("登录信息已更新，可以重新运行任务了"))
+      notify(extend ? t("登录信息已更新") : t("登录信息已更新，可以重新运行任务了"))
       onRecovered?.()
       close()
     } catch (cause) {
@@ -160,7 +165,7 @@ export function LoginRecoveryActions({
   const handleCaptured = (result: LoginCaptureResult) => {
     setCaptureResult(result)
     setPhase("done")
-    notify(t("已自动获取并保存登录凭证"))
+    notify(extend ? t("登录凭证已更新，有效期已刷新") : t("已自动获取并保存登录凭证"))
     onRecovered?.()
   }
 
@@ -170,7 +175,7 @@ export function LoginRecoveryActions({
   return (
     <>
       <span className="login-recovery-actions" onClick={(event) => event.stopPropagation()}>
-        {resolvedTargetUrl ? (
+        {!extend && resolvedTargetUrl ? (
           <a
             className={"btn" + sizeClass + " btn-secondary login-site-link"}
             href={resolvedTargetUrl}
@@ -180,15 +185,21 @@ export function LoginRecoveryActions({
             <ExternalIcon />{t("前往目标网站")}
           </a>
         ) : null}
-        <button className={"btn" + sizeClass + " btn-primary"} type="button" onClick={openNow}>
-          <KeyIcon />{t("修复登录信息")}
-        </button>
+        {extend ? (
+          <button className={triggerClassName ?? "btn" + sizeClass + " btn-secondary"} type="button" onClick={openNow}>
+            <RefreshIcon />{t("手动延长登录")}
+          </button>
+        ) : (
+          <button className={"btn" + sizeClass + " btn-primary"} type="button" onClick={openNow}>
+            <KeyIcon />{t("修复登录信息")}
+          </button>
+        )}
       </span>
 
       {open ? (
         <span className="login-recovery-modal" onClick={(event) => event.stopPropagation()}>
         <Modal
-          title={t("修复登录信息")}
+          title={extend ? t("手动延长登录") : t("修复登录信息")}
           onClose={close}
           wide
           className={"dialog--login" + (phase === "auto" ? " dialog--login-auto" : "")}
@@ -196,7 +207,9 @@ export function LoginRecoveryActions({
           {phase === "consent" ? (
             <div className="login-recovery">
               <p className="login-recovery-lead">
-                {t("本次运行失败，可能是登录信息过期或缺失。可以先打开目标网站确认，再选择让泡泡之手自动获取新的登录凭证，或自己手动填写。")}
+                {extend
+                  ? t("在内置浏览器里打开目标网站登录页，完成登录后会重新读取并保存这个登录信息的账号密码和 Cookie，并更新凭证过期时间。")
+                  : t("本次运行失败，可能是登录信息过期或缺失。可以先打开目标网站确认，再选择让泡泡之手自动获取新的登录凭证，或自己手动填写。")}
               </p>
 
               <div className="login-target-card">
@@ -215,7 +228,9 @@ export function LoginRecoveryActions({
               <section className="login-consent">
                 <h3 className="section-title">{t("是否允许泡泡之手自动获取账号密码和 Cookie？")}</h3>
                 <p className="section-note">
-                  {t("同意后，泡泡之手会在服务器里的浏览器打开目标网站登录页，并把页面画面显示在这里。你完成登录（输入账号密码或扫码）后，系统会自动读取账号、密码和 Cookie，加密保存到该任务的登录信息。账号密码和 Cookie 只保存在你自己的服务器里。")}
+                  {extend
+                    ? t("同意后，泡泡之手会在服务器里的浏览器打开目标网站登录页，并把页面画面显示在这里。你完成登录（输入账号密码或扫码）后，系统会自动读取账号、密码和 Cookie，加密保存到这个登录信息。账号密码和 Cookie 只保存在你自己的服务器里。")
+                    : t("同意后，泡泡之手会在服务器里的浏览器打开目标网站登录页，并把页面画面显示在这里。你完成登录（输入账号密码或扫码）后，系统会自动读取账号、密码和 Cookie，加密保存到该任务的登录信息。账号密码和 Cookie 只保存在你自己的服务器里。")}
                 </p>
                 <ul className="login-consent-list">
                   <li>{t("同意自动获取：在面板里完成登录，点一下按钮就自动读取并保存凭证。")}</li>
@@ -237,7 +252,9 @@ export function LoginRecoveryActions({
           {phase === "manual" ? (
             <div className="login-recovery">
               <p className="login-recovery-lead">
-                {t("已关闭自动获取。请在下面手动填写这个任务的登录信息（例如 Cookie、账号密码），保存后会关联到这个任务。")}
+                {extend
+                  ? t("已关闭自动获取。请在下面手动更新这个登录信息（例如 Cookie、账号密码），保存后会同步到关联任务。")
+                  : t("已关闭自动获取。请在下面手动填写这个任务的登录信息（例如 Cookie、账号密码），保存后会关联到这个任务。")}
               </p>
               {error ? <p className="form-error" role="alert">{error}</p> : null}
               {task ? (
@@ -271,7 +288,7 @@ export function LoginRecoveryActions({
                 <span className="login-done-icon" aria-hidden="true"><CheckIcon /></span>
                 <div>
                   <h3>{t("已自动获取并保存登录凭证")}</h3>
-                  <p>{t("新的登录信息已经加密保存到这个任务，下次自动运行会直接使用。")}</p>
+                  <p>{extend ? t("新的登录凭证已经加密保存，有效期已刷新，之后运行任务会直接使用。") : t("新的登录信息已经加密保存到这个任务，下次自动运行会直接使用。")}</p>
                 </div>
               </div>
               <dl className="result-facts">

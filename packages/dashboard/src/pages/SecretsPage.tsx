@@ -3,13 +3,14 @@ import { useEffect, useState } from "react"
 import { api, errorMessage } from "../api"
 import { ConfirmDialog, Drawer } from "../components/Dialog"
 import { DetailTabs } from "../components/DetailTabs"
+import { LoginRecoveryActions } from "../components/LoginRecovery"
 import { SecretForm } from "../components/SecretForm"
 import { EmptyState, ErrorState, TableSkeleton } from "../components/States"
 import { PageHeader } from "../components/TopBar"
-import { CalendarIcon, ClockIcon, CopyIcon, EyeIcon, EyeOffIcon, KeyIcon, LinkIcon, PencilIcon, PlusIcon, TrashIcon } from "../icons"
+import { CalendarIcon, ClockIcon, CopyIcon, EyeIcon, EyeOffIcon, KeyIcon, LinkIcon, PencilIcon, PlusIcon, RefreshIcon, TrashIcon } from "../icons"
 import { describeSecretKey, maskSecretValue } from "../secretFields"
 import type { Navigate, Notify, SecretMeta, Task } from "../types"
-import { credentialExpiryInfo, formatTime } from "../utils"
+import { credentialExpiryInfo, formatTime, taskSiteUrl } from "../utils"
 
 type ExpiryInfo = ReturnType<typeof credentialExpiryInfo>
 const SECRET_TONES = ["green", "amber", "teal", "coral", "violet", "rose"] as const
@@ -163,7 +164,7 @@ export function SecretsPage({
         <span>{t("网站要求的 Cookie、账号密码或访问令牌。新建任务时直接填写也会自动存到这里，之后可以重复使用；内容加密保存，不会写进运行日志。")}</span>
       </div>
 
-      {loading ? <TableSkeleton columns={[2, 2, 2]} rows={4} /> : error ? (
+      {loading && secrets.length === 0 ? <TableSkeleton columns={[2, 2, 2]} rows={4} /> : error ? (
         <ErrorState text={error} onRetry={onRefresh} />
       ) : secrets.length === 0 ? (
         <EmptyState text={t("还没有保存登录信息")} actionLabel={t("添加登录信息")} onAction={() => setEditing("new")} />
@@ -230,6 +231,26 @@ export function SecretsPage({
                       {used.length > 0 ? t("{count} 个任务在用", { count: used.length }) : t("未被任务引用")}
                     </span>
                     <div className="secret-row-actions">
+                      {used[0] ? (
+                        <LoginRecoveryActions
+                          variant="extend"
+                          triggerClassName="btn btn-sm secret-open-btn secret-extend-btn"
+                          taskId={used[0].id}
+                          taskName={used[0].name}
+                          targetUrl={taskSiteUrl(used[0])}
+                          notify={notify}
+                          onRecovered={onRefresh}
+                        />
+                      ) : (
+                        <button
+                          className="btn btn-sm secret-open-btn secret-extend-btn"
+                          type="button"
+                          disabled
+                          title={t("需要先让任务使用这个登录信息，才能通过内置浏览器打开目标网站登录页。")}
+                        >
+                          <RefreshIcon />{t("手动延长登录")}
+                        </button>
+                      )}
                       <button className="btn btn-sm secret-open-btn" type="button" onClick={() => void openDetail(secret)}>{t("查看详情")}</button>
                       <button className="btn btn-icon" type="button" aria-label={t("编辑登录信息")} title={t("编辑登录信息")} onClick={() => setEditing(secret.id)}><PencilIcon /></button>
                       <button className="btn btn-icon" type="button" aria-label={t("删除登录信息")} title={t("删除登录信息")} disabled={busyId === secret.id} onClick={() => setPending(secret)}><TrashIcon /></button>
