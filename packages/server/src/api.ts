@@ -835,6 +835,16 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     return undefined
   })
 
+  app.post("/api/login-sessions/:id/stream-settings", async (request, reply) => {
+    try {
+      const body = isObject(request.body) ? request.body : {}
+      const quality = loginSessions.setStreamQuality((request.params as { id: string }).id, body.quality)
+      return { ok: true, quality }
+    } catch (error) {
+      return fail(reply, 400, errorMessage(error))
+    }
+  })
+
   app.post("/api/login-sessions/:id/action", async (request, reply) => {
     try {
       return await loginSessions.action((request.params as { id: string }).id, request.body)
