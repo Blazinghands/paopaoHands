@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core"
+import type { ServerResponse } from "node:http"
+import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright-core"
 import type { Task } from "@oac/shared"
 import { browserLaunchEnv } from "./browserEnv.js"
 import type { Config } from "./config.js"
@@ -12,6 +13,10 @@ import type { ScriptRegistry } from "./scripts/registry.js"
 const VIEWPORT = { width: 1240, height: 780 }
 const SESSION_TTL_MS = 10 * 60_000
 const MAX_SESSIONS = 3
+const SCREENCAST_QUALITY = 65
+const SCREENCAST_EVERY_NTH_FRAME = 4
+const STREAM_HEARTBEAT_MS = 15_000
+const META_REFRESH_MS = 800
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
 export interface LoginSessionDeps {
@@ -52,6 +57,18 @@ export interface LoginCaptureResult {
   cookieCount: number
 }
 
+interface StreamClient {
+  res: ServerResponse
+  closed: boolean
+  congested: boolean
+  pending: string | null
+}
+
+interface ScreencastFrameParams {
+  data?: string
+  sessionId?: number
+}
+
 interface LoginSession {
   id: string
   taskId: string
@@ -64,6 +81,14 @@ interface LoginSession {
   closed: boolean
   createdAt: number
   lastUsedAt: number
+  latestFrame: LoginFrameResult | null
+  cdp: CDPSession | null
+  screencastPage: Page | null
+  screencastChain: Promise<void>
+  streamClients: Set<StreamClient>
+  metaBusy: boolean
+  metaPending: boolean
+  lastMetaAt: number
 }
 
 function delay(ms: number): Promise<void> {
@@ -203,7 +228,6 @@ function extractCredentialsFromPostData(memory: { username: string; password: st
 
 export class LoginSessionManager {
   private readonly sessions = new Map<string, LoginSession>()
-  private readonly frameCache = new Map<string, LoginFrameResult>()
   private readonly frameTasks = new Map<string, Promise<LoginFrameResult>>()
   private readonly cleanupTimer: NodeJS.Timeout
 
@@ -227,6 +251,18 @@ export class LoginSessionManager {
 
   private attachPage(session: LoginSession, page: Page): void {
     page.on("dialog", (dialog) => { void dialog.dismiss().catch(() => undefined) })
+    page.on("close", () => {
+      if (session.closed || session.streamClients.size === 0) return
+      if (session.screencastPage === page) void this.queueScreencastSync(session)
+    })
+    page.on("framenavigated", (frame) => {
+      if (session.closed || session.screencastPage !== page) return
+      if (frame === page.mainFrame()) this.refreshMeta(session, page)
+    })
+    page.on("load", () => {
+      if (session.closed || session.screencastPage !== page) return
+      this.refreshMeta(session, page)
+    })
     page.on("request", (request) => {
       if (session.closed || request.method() !== "POST") return
       try {
@@ -290,7 +326,15 @@ export class LoginSessionManager {
       snapshotBusy: false,
       closed: false,
       createdAt: now,
-      lastUsedAt: now
+      lastUsedAt: now,
+      latestFrame: null,
+      cdp: null,
+      screencastPage: null,
+      screencastChain: Promise.resolve(),
+      streamClients: new Set(),
+      metaBusy: false,
+      metaPending: false,
+      lastMetaAt: 0
     }
     this.sessions.set(session.id, session)
     this.attachPage(session, page)
@@ -298,6 +342,7 @@ export class LoginSessionManager {
       if (session.closed) return
       session.pages.push(newPage)
       this.attachPage(session, newPage)
+      if (session.streamClients.size > 0) void this.queueScreencastSync(session)
     })
 
     try {
@@ -401,6 +446,196 @@ export class LoginSessionManager {
     })
   }
 
+  private writeToClient(client: StreamClient, payload: string): void {
+    if (client.closed) return
+    if (client.congested) {
+      client.pending = payload
+      return
+    }
+    try {
+      const ok = client.res.write(payload)
+      if (!ok) {
+        client.congested = true
+        client.pending = payload
+      }
+    } catch {
+      client.closed = true
+    }
+  }
+
+  private broadcastFrame(session: LoginSession): void {
+    const frame = session.latestFrame
+    if (!frame || session.streamClients.size === 0) return
+    const payload = `event: frame\ndata: ${JSON.stringify(frame)}\n\n`
+    for (const client of session.streamClients) this.writeToClient(client, payload)
+  }
+
+  private refreshMeta(session: LoginSession, page: Page): void {
+    if (session.closed) return
+    if (session.metaBusy) {
+      session.metaPending = true
+      return
+    }
+    session.metaBusy = true
+    session.lastMetaAt = Date.now()
+    void page.title().catch(() => "").then((title) => {
+      if (session.closed || session.screencastPage !== page) return
+      const latest = session.latestFrame
+      if (!latest) return
+      const url = page.url()
+      if (latest.title === title && latest.url === url) return
+      session.latestFrame = { ...latest, url, title }
+      this.broadcastFrame(session)
+    }).finally(() => {
+      session.metaBusy = false
+      if (session.metaPending) {
+        session.metaPending = false
+        if (!session.closed && session.screencastPage === page) this.refreshMeta(session, page)
+      }
+    })
+  }
+
+  private queueScreencastSync(session: LoginSession): Promise<void> {
+    session.screencastChain = session.screencastChain
+      .then(() => this.syncScreencast(session))
+      .catch((error: unknown) => {
+        console.warn("[login-session] screencast error:", error instanceof Error ? error.message : error)
+      })
+    return session.screencastChain
+  }
+
+  private async syncScreencast(session: LoginSession): Promise<void> {
+    if (session.closed || session.streamClients.size === 0) {
+      await this.stopScreencast(session)
+      return
+    }
+    const page = this.activePage(session)
+    if (!page) {
+      await this.stopScreencast(session)
+      return
+    }
+    if (session.screencastPage === page && session.cdp) return
+    await this.stopScreencast(session)
+    if (session.closed || session.streamClients.size === 0 || this.activePage(session) !== page) return
+    const cdp = await session.context.newCDPSession(page).catch(() => null)
+    if (!cdp) return
+    if (session.closed || session.streamClients.size === 0 || this.activePage(session) !== page) {
+      await cdp.detach().catch(() => undefined)
+      return
+    }
+    session.cdp = cdp
+    session.screencastPage = page
+    cdp.on("Page.screencastFrame", (params: ScreencastFrameParams) => {
+      this.handleScreencastFrame(session, page, cdp, params)
+    })
+    await cdp.send("Page.startScreencast", {
+      format: "jpeg",
+      quality: SCREENCAST_QUALITY,
+      maxWidth: VIEWPORT.width,
+      maxHeight: VIEWPORT.height,
+      everyNthFrame: SCREENCAST_EVERY_NTH_FRAME
+    })
+    this.refreshMeta(session, page)
+  }
+
+  private handleScreencastFrame(session: LoginSession, page: Page, cdp: CDPSession, params: ScreencastFrameParams): void {
+    if (session.closed || session.cdp !== cdp || session.screencastPage !== page) return
+    if (typeof params.sessionId === "number") {
+      void cdp.send("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined)
+    }
+    if (session.streamClients.size === 0) return
+    if (typeof params.data !== "string" || !params.data) return
+    const now = Date.now()
+    const url = page.url()
+    const previous = session.latestFrame
+    const frame: LoginFrameResult = {
+      id: session.id,
+      url,
+      title: previous?.title ?? "",
+      image: "data:image/jpeg;base64," + params.data,
+      width: VIEWPORT.width,
+      height: VIEWPORT.height,
+      updatedAt: new Date(now).toISOString()
+    }
+    session.latestFrame = frame
+    this.broadcastFrame(session)
+    if (now - session.lastMetaAt >= META_REFRESH_MS || (previous && previous.url !== url)) {
+      this.refreshMeta(session, page)
+    }
+  }
+
+  private async stopScreencast(session: LoginSession): Promise<void> {
+    const cdp = session.cdp
+    const page = session.screencastPage
+    session.cdp = null
+    session.screencastPage = null
+    session.metaPending = false
+    if (!cdp) return
+    if (page && !page.isClosed()) {
+      await cdp.send("Page.stopScreencast").catch(() => undefined)
+    }
+    await cdp.detach().catch(() => undefined)
+  }
+
+  assertOpen(id: string): void {
+    this.require(id)
+  }
+
+  attachStream(id: string, res: ServerResponse): void {
+    const session = this.require(id)
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no"
+    })
+    res.write(": connected\n\n")
+    const client: StreamClient = { res, closed: false, congested: false, pending: null }
+    session.streamClients.add(client)
+    const heartbeat = setInterval(() => {
+      if (client.closed || client.congested) return
+      try {
+        client.res.write(": ping\n\n")
+      } catch {
+        /* 连接已断开，等待 close 事件清理 */
+      }
+    }, STREAM_HEARTBEAT_MS)
+    heartbeat.unref?.()
+    const cleanup = () => {
+      if (client.closed) return
+      client.closed = true
+      clearInterval(heartbeat)
+      session.streamClients.delete(client)
+      session.lastUsedAt = Date.now()
+      if (session.streamClients.size === 0) void this.queueScreencastSync(session)
+    }
+    res.on("close", cleanup)
+    res.on("error", cleanup)
+    res.on("drain", () => {
+      if (client.closed) return
+      client.congested = false
+      const pending = client.pending
+      client.pending = null
+      if (!pending) return
+      try {
+        // 写入后即使返回 false 也已进入发送缓冲，不能再次排队重放；后续帧会在拥塞时覆盖 pending。
+        if (!client.res.write(pending)) client.congested = true
+      } catch {
+        client.closed = true
+      }
+    })
+    if (session.latestFrame) {
+      this.writeToClient(client, `event: frame\ndata: ${JSON.stringify(session.latestFrame)}\n\n`)
+    }
+    void this.queueScreencastSync(session).then(() => {
+      if (client.closed || session.closed || session.screencastPage) return
+      void this.frame(id).then((frame) => {
+        if (client.closed || session.closed) return
+        this.writeToClient(client, `event: frame\ndata: ${JSON.stringify(frame)}\n\n`)
+      }).catch(() => undefined)
+    })
+  }
+
   private async captureFrame(session: LoginSession): Promise<LoginFrameResult> {
     const page = this.activePage(session)
     if (!page) throw new Error("登录页面已关闭，请重新打开登录助手")
@@ -422,12 +657,13 @@ export class LoginSessionManager {
       height: VIEWPORT.height,
       updatedAt: new Date().toISOString()
     }
-    this.frameCache.set(session.id, frame)
+    session.latestFrame = frame
     return frame
   }
 
   async frame(id: string): Promise<LoginFrameResult> {
     const session = this.require(id)
+    if (session.screencastPage && session.latestFrame) return session.latestFrame
     const running = this.frameTasks.get(id)
     if (running) return running
     const task = this.captureFrame(session).finally(() => {
@@ -469,7 +705,7 @@ export class LoginSessionManager {
         const text = String(body.text ?? "")
         if (!text) return { ok: true, url: page.url(), title: await page.title().catch(() => "") }
         if (text.length > 5_000) throw new Error("一次输入的文字过长")
-        await page.keyboard.type(text, { delay: 12 })
+        await page.keyboard.type(text)
         break
       }
       case "key": {
@@ -498,7 +734,7 @@ export class LoginSessionManager {
         throw new Error("不支持的操作")
     }
 
-    await delay(80)
+    await delay(15)
     this.triggerSnapshot(session, page)
     return { ok: true, url: page.url(), title: await page.title().catch(() => "") }
   }
@@ -614,7 +850,16 @@ export class LoginSessionManager {
     if (!session) return false
     session.closed = true
     this.sessions.delete(id)
-    this.frameCache.delete(id)
+    for (const client of session.streamClients) {
+      client.closed = true
+      try {
+        client.res.end()
+      } catch {
+        /* 连接可能已经断开 */
+      }
+    }
+    session.streamClients.clear()
+    await this.stopScreencast(session)
     await session.context.close().catch(() => undefined)
     await session.browser.close().catch(() => undefined)
     return true

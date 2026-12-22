@@ -816,6 +816,25 @@ export async function registerApi(app: FastifyInstance, deps: ApiDeps): Promise<
     }
   })
 
+  app.get("/api/login-sessions/:id/stream", (request, reply) => {
+    const id = (request.params as { id: string }).id
+    try {
+      loginSessions.assertOpen(id)
+    } catch (error) {
+      return fail(reply, 400, errorMessage(error))
+    }
+    reply.hijack()
+    try {
+      loginSessions.attachStream(id, reply.raw)
+    } catch (error) {
+      if (!reply.raw.headersSent) {
+        reply.raw.writeHead(400, { "Content-Type": "application/json; charset=utf-8" })
+        reply.raw.end(JSON.stringify({ error: errorMessage(error) }))
+      }
+    }
+    return undefined
+  })
+
   app.post("/api/login-sessions/:id/action", async (request, reply) => {
     try {
       return await loginSessions.action((request.params as { id: string }).id, request.body)

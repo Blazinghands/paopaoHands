@@ -73,6 +73,7 @@ const API = {
   taskLoginSession: (taskId: string) => "/api/tasks/" + encodeURIComponent(taskId) + "/login-session",
   loginSession: (id: string) => "/api/login-sessions/" + encodeURIComponent(id),
   loginFrame: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/frame",
+  loginStream: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/stream",
   loginAction: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/action",
   loginCapture: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/capture",
   settings: "/api/settings",
@@ -637,6 +638,103 @@ export function subscribeEvents(
     closed = true
     if (timer !== undefined) window.clearTimeout(timer)
     cleanup()
+  }
+}
+
+export interface LoginStreamHandlers {
+  onFrame: (frame: LoginFrame) => void
+  onError?: (message: string) => void
+}
+
+/** 通过 fetch 流读取内嵌登录浏览器的实时画面（可携带 Authorization 头），断开后自动重连。 */
+export function subscribeLoginFrames(id: string, handlers: LoginStreamHandlers): () => void {
+  let closed = false
+  let controller: AbortController | null = null
+  let timer: number | undefined
+
+  const scheduleReconnect = (ms: number) => {
+    if (closed) return
+    timer = window.setTimeout(() => void connect(), ms)
+  }
+
+  const connect = async () => {
+    if (closed) return
+    controller = new AbortController()
+    const headers = new Headers({ Accept: "text/event-stream" })
+    const token = readToken()
+    if (token) headers.set("Authorization", "Bearer " + token)
+    try {
+      const response = await fetch(withBase(API.loginStream(id)), {
+        headers,
+        signal: controller.signal,
+        cache: "no-store"
+      })
+      if (!response.ok || !response.body) {
+        let detail = ""
+        try {
+          const text = await response.text()
+          if (text) {
+            try {
+              const parsed = JSON.parse(text) as { error?: unknown }
+              if (typeof parsed.error === "string") detail = parsed.error.trim()
+            } catch {
+              /* 非 JSON 响应 */
+            }
+          }
+        } catch {
+          /* 读取错误详情失败 */
+        }
+        if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
+          if (!closed) handlers.onError?.(detail || t("登录会话已关闭，请重新打开登录助手"))
+          return
+        }
+        throw new ApiError(detail || t("登录画面连接失败，正在重试…"), response.status)
+      }
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ""
+      let dataLines: string[] = []
+      while (!closed) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let newline = buffer.indexOf("\n")
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).replace(/\r$/, "")
+          buffer = buffer.slice(newline + 1)
+          newline = buffer.indexOf("\n")
+          if (line === "") {
+            if (dataLines.length > 0) {
+              const payload = dataLines.join("\n")
+              dataLines = []
+              try {
+                const frame = JSON.parse(payload) as LoginFrame
+                if (frame && typeof frame.image === "string" && frame.image) handlers.onFrame(frame)
+              } catch {
+                /* 忽略无法解析的帧 */
+              }
+            }
+            continue
+          }
+          if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart())
+        }
+      }
+    } catch (cause) {
+      if (closed || (cause instanceof DOMException && cause.name === "AbortError")) return
+      if (cause instanceof ApiError && cause.status !== undefined && (cause.status === 400 || cause.status === 401 || cause.status === 403 || cause.status === 404)) {
+        handlers.onError?.(cause.message)
+        return
+      }
+    }
+    scheduleReconnect(400)
+  }
+
+  void connect()
+
+  return () => {
+    closed = true
+    if (timer !== undefined) window.clearTimeout(timer)
+    controller?.abort()
   }
 }
 
