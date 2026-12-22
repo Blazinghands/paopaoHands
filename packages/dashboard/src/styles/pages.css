@@ -846,8 +846,11 @@
 
 .secret-row-actions {
   display: flex;
+  flex: none;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 3px;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .secret-row-actions .btn-icon {
@@ -903,6 +906,17 @@
   background: var(--hover);
   box-shadow: none;
   filter: none;
+}
+
+.secret-extend-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.secret-extend-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 @media (max-width: 900px) {

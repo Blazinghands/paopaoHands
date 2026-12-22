@@ -1193,4 +1193,12 @@ const EN: Record<string, string> = {
   "登录凭证": "Sign-in credential",
   "这个任务不使用登录信息。": "This task does not use sign-in info.",
   "找不到对应的登录信息，可能已被删除。": "The linked sign-in info was not found; it may have been deleted.",
+  "手动延长登录": "Extend login manually",
+  "登录信息已更新": "Sign-in info updated",
+  "登录凭证已更新，有效期已刷新": "Sign-in credentials updated; expiry has been refreshed",
+  "在内置浏览器里打开目标网站登录页，完成登录后会重新读取并保存这个登录信息的账号密码和 Cookie，并更新凭证过期时间。": "Open the target website's login page in the built-in browser. After you finish signing in, the username, password and cookies for this sign-in info are read and saved again, and the credential expiry is refreshed.",
+  "同意后，泡泡之手会在服务器里的浏览器打开目标网站登录页，并把页面画面显示在这里。你完成登录（输入账号密码或扫码）后，系统会自动读取账号、密码和 Cookie，加密保存到这个登录信息。账号密码和 Cookie 只保存在你自己的服务器里。": "If you agree, PaopaoHands opens the target website's login page in a browser on your server and shows it here. After you sign in (with a password or QR code), the username, password and cookies are read automatically and saved encrypted to this sign-in info. They stay on your own server.",
+  "已关闭自动获取。请在下面手动更新这个登录信息（例如 Cookie、账号密码），保存后会同步到关联任务。": "Automatic capture is off. Update this sign-in info manually below (for example cookies, username and password). Saving it will sync it to the linked tasks.",
+  "新的登录凭证已经加密保存，有效期已刷新，之后运行任务会直接使用。": "The new credentials are saved encrypted and the expiry has been refreshed. Future task runs will use them directly.",
+  "需要先让任务使用这个登录信息，才能通过内置浏览器打开目标网站登录页。": "Link this sign-in info to a task first so the built-in browser knows which website login page to open.",
 }
