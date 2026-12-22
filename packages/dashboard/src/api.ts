@@ -16,6 +16,7 @@ import type {
   LoginCaptureResult,
   LoginFrame,
   LoginSessionInfo,
+  LoginStreamFrame,
   ParamsSchemaLike,
   RunRecord,
   ScriptDescriptor,
@@ -74,6 +75,7 @@ const API = {
   loginSession: (id: string) => "/api/login-sessions/" + encodeURIComponent(id),
   loginFrame: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/frame",
   loginStream: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/stream",
+  loginStreamSettings: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/stream-settings",
   loginAction: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/action",
   loginCapture: (id: string) => "/api/login-sessions/" + encodeURIComponent(id) + "/capture",
   settings: "/api/settings",
@@ -560,6 +562,12 @@ export const api = {
 
   loginFrame: (id: string) => request<LoginFrame>(API.loginFrame(id)),
 
+  setLoginStreamQuality: (id: string, quality: number) =>
+    request<{ ok: boolean; quality: number }>(API.loginStreamSettings(id), {
+      method: "POST",
+      body: jsonBody({ quality })
+    }),
+
   loginAction: (id: string, action: Record<string, unknown>) =>
     request<{ ok: boolean; url?: string; title?: string }>(API.loginAction(id), {
       method: "POST",
@@ -642,11 +650,26 @@ export function subscribeEvents(
 }
 
 export interface LoginStreamHandlers {
-  onFrame: (frame: LoginFrame) => void
+  onFrame: (frame: LoginStreamFrame) => void
   onError?: (message: string) => void
 }
 
-/** 通过 fetch 流读取内嵌登录浏览器的实时画面（可携带 Authorization 头），断开后自动重连。 */
+interface StreamPacketMeta {
+  id: string
+  url: string
+  title: string
+  width: number
+  height: number
+  updatedAt: string
+  sentAt: number
+  quality: number
+}
+
+const STREAM_FRAME_HEADER_BYTES = 8
+const STREAM_META_MAX_BYTES = 64 * 1024
+const STREAM_IMAGE_MAX_BYTES = 4 * 1024 * 1024
+
+/** 通过 fetch 流读取内嵌登录浏览器的二进制 JPEG 帧（可携带 Authorization 头），断开后自动重连。 */
 export function subscribeLoginFrames(id: string, handlers: LoginStreamHandlers): () => void {
   let closed = false
   let controller: AbortController | null = null
@@ -660,7 +683,7 @@ export function subscribeLoginFrames(id: string, handlers: LoginStreamHandlers):
   const connect = async () => {
     if (closed) return
     controller = new AbortController()
-    const headers = new Headers({ Accept: "text/event-stream" })
+    const headers = new Headers({ Accept: "application/octet-stream" })
     const token = readToken()
     if (token) headers.set("Authorization", "Bearer " + token)
     try {
@@ -692,31 +715,39 @@ export function subscribeLoginFrames(id: string, handlers: LoginStreamHandlers):
       }
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
-      let buffer = ""
-      let dataLines: string[] = []
+      let buffer = new Uint8Array(0)
       while (!closed) {
         const { value, done } = await reader.read()
         if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        let newline = buffer.indexOf("\n")
-        while (newline >= 0) {
-          const line = buffer.slice(0, newline).replace(/\r$/, "")
-          buffer = buffer.slice(newline + 1)
-          newline = buffer.indexOf("\n")
-          if (line === "") {
-            if (dataLines.length > 0) {
-              const payload = dataLines.join("\n")
-              dataLines = []
-              try {
-                const frame = JSON.parse(payload) as LoginFrame
-                if (frame && typeof frame.image === "string" && frame.image) handlers.onFrame(frame)
-              } catch {
-                /* 忽略无法解析的帧 */
-              }
-            }
-            continue
+        if (!value || value.length === 0) continue
+        const merged = new Uint8Array(buffer.length + value.length)
+        merged.set(buffer)
+        merged.set(value, buffer.length)
+        buffer = merged
+        while (buffer.length >= STREAM_FRAME_HEADER_BYTES) {
+          const view = new DataView(buffer.buffer, buffer.byteOffset, STREAM_FRAME_HEADER_BYTES)
+          const metaLength = view.getUint32(0)
+          const imageLength = view.getUint32(4)
+          if (metaLength > STREAM_META_MAX_BYTES || imageLength > STREAM_IMAGE_MAX_BYTES) {
+            throw new ApiError(t("登录画面数据异常，请重新打开登录助手"))
           }
-          if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart())
+          const total = STREAM_FRAME_HEADER_BYTES + metaLength + imageLength
+          if (buffer.length < total) break
+          const meta = JSON.parse(decoder.decode(buffer.subarray(STREAM_FRAME_HEADER_BYTES, STREAM_FRAME_HEADER_BYTES + metaLength))) as StreamPacketMeta
+          const jpeg = buffer.slice(STREAM_FRAME_HEADER_BYTES + metaLength, total)
+          buffer = buffer.slice(total)
+          if (!meta || typeof meta.url !== "string" || typeof meta.width !== "number" || typeof meta.height !== "number") continue
+          handlers.onFrame({
+            id: String(meta.id ?? ""),
+            url: meta.url,
+            title: String(meta.title ?? ""),
+            width: meta.width,
+            height: meta.height,
+            updatedAt: String(meta.updatedAt ?? ""),
+            sentAt: Number(meta.sentAt) || Date.now(),
+            quality: Number(meta.quality) || 40,
+            jpeg
+          })
         }
       }
     } catch (cause) {

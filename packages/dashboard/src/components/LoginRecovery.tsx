@@ -5,10 +5,21 @@ import { api, errorMessage, subscribeLoginFrames } from "../api"
 import { Modal } from "./Dialog"
 import { SecretForm } from "./SecretForm"
 import { CheckIcon, ChevronLeftIcon, ExternalIcon, KeyIcon, RefreshIcon, SpinnerIcon } from "../icons"
-import type { LoginCaptureResult, LoginFrame, LoginSessionInfo, Notify, Task } from "../types"
+import type { LoginCaptureResult, LoginFrame, LoginSessionInfo, LoginStreamFrame, Notify, Task } from "../types"
 import { credentialExpiryInfo, formatTime, taskSiteUrl } from "../utils"
 
 type Phase = "consent" | "auto" | "manual" | "done"
+
+interface LoginScreenMeta {
+  width: number
+  height: number
+  url: string
+  title: string
+}
+
+const STREAM_QUALITY_DEFAULT = 40
+const STREAM_QUALITY_MIN = 28
+const STREAM_QUALITY_MAX = 40
 
 // 延迟关闭登录会话：React 严格模式会立刻重挂载，立即关闭会把刚创建的会话误关掉。
 const pendingSessionCloses = new Map<string, number>()
@@ -317,15 +328,13 @@ function RemoteLogin({
   notify: Notify
   onCaptured: (result: LoginCaptureResult) => void
 }) {
-  const [frame, setFrame] = useState<LoginFrame | null>(null)
+  const [screen, setScreen] = useState<LoginScreenMeta | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState<"" | "capture" | "nav">("")
   const [textInput, setTextInput] = useState("")
   const [viewerReady, setViewerReady] = useState(false)
   const viewerRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLCanvasElement>(null)
-  const drawSeqRef = useRef(0)
-  const lastDrawnRef = useRef(0)
   const dragRef = useRef<{ startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null)
   const actionQueueRef = useRef<Promise<void>>(Promise.resolve())
   const pendingTextRef = useRef("")
@@ -333,18 +342,111 @@ function RemoteLogin({
   const streamFrameSeenRef = useRef(false)
   const wheelPendingRef = useRef<{ x: number; y: number; deltaY: number } | null>(null)
   const wheelTimerRef = useRef<number | undefined>(undefined)
+  const qualityRef = useRef(STREAM_QUALITY_DEFAULT)
+  const offsetRef = useRef<number | null>(null)
+  const latencyEmaRef = useRef(0)
+  const lastQualityAtRef = useRef(0)
+  const goodStreakRef = useRef(0)
 
   useEffect(() => {
+    let active = true
+    let decoding = false
+    let pending: LoginStreamFrame | null = null
     streamFrameSeenRef.current = false
-    drawSeqRef.current = 0
-    lastDrawnRef.current = 0
-    const applyFrame = (next: LoginFrame, fromStream: boolean) => {
-      if (fromStream) streamFrameSeenRef.current = true
-      const seq = ++drawSeqRef.current
+    qualityRef.current = STREAM_QUALITY_DEFAULT
+    offsetRef.current = null
+    latencyEmaRef.current = 0
+    lastQualityAtRef.current = 0
+    goodStreakRef.current = 0
+
+    const updateScreen = (next: LoginScreenMeta) => {
+      setScreen((prev) => (
+        prev && prev.width === next.width && prev.height === next.height && prev.url === next.url && prev.title === next.title
+          ? prev
+          : { width: next.width, height: next.height, url: next.url, title: next.title }
+      ))
+    }
+
+    const drawBitmap = async (next: LoginStreamFrame): Promise<boolean> => {
+      const bytes = next.jpeg
+      const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "image/jpeg" })
+      const bitmap = await createImageBitmap(blob)
+      try {
+        const canvas = screenRef.current
+        if (!canvas || !active) return false
+        if (canvas.width !== next.width || canvas.height !== next.height) {
+          canvas.width = next.width
+          canvas.height = next.height
+        }
+        const ctx = canvas.getContext("2d")
+        if (!ctx) return false
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+        return true
+      } finally {
+        bitmap.close()
+      }
+    }
+
+    // 用帧的发送时间估算真实排队延迟，网络拥塞时自动降低画质
+    const reportLatency = (next: LoginStreamFrame) => {
+      const now = Date.now()
+      const sample = now - next.sentAt
+      if (offsetRef.current === null || sample < offsetRef.current) offsetRef.current = sample
+      const latency = Math.max(0, sample - offsetRef.current)
+      latencyEmaRef.current = latencyEmaRef.current === 0 ? latency : latencyEmaRef.current * 0.8 + latency * 0.2
+      if (now - lastQualityAtRef.current < 2000) return
+      const current = qualityRef.current
+      let target = current
+      if (latencyEmaRef.current > 200 && current > STREAM_QUALITY_MIN) {
+        target = Math.max(STREAM_QUALITY_MIN, current - 8)
+        goodStreakRef.current = 0
+      } else if (latencyEmaRef.current < 70 && current < STREAM_QUALITY_MAX) {
+        goodStreakRef.current += 1
+        // 连续几个窗口都顺畅才缓慢恢复画质，避免频繁重启画面流
+        if (goodStreakRef.current >= 4) {
+          target = Math.min(STREAM_QUALITY_MAX, current + 4)
+          goodStreakRef.current = 0
+        }
+      } else {
+        goodStreakRef.current = 0
+      }
+      if (target === current) return
+      qualityRef.current = target
+      lastQualityAtRef.current = now
+      void api.setLoginStreamQuality(session.id, target).catch(() => undefined)
+    }
+
+    // 逐帧顺序解码，解码来不及时只保留最新一帧，避免旧帧堆积造成延迟
+    const pump = async () => {
+      if (decoding) return
+      decoding = true
+      try {
+        while (active && pending) {
+          const next = pending
+          pending = null
+          let drawn = false
+          try {
+            drawn = await drawBitmap(next)
+          } catch {
+            drawn = false
+          }
+          if (!active) return
+          if (!drawn) continue
+          updateScreen(next)
+          setError("")
+          reportLatency(next)
+        }
+      } finally {
+        decoding = false
+        if (active && pending) void pump()
+      }
+    }
+
+    const applyFallbackFrame = (next: LoginFrame) => {
       const loader = new Image()
       loader.decoding = "async"
       loader.onload = () => {
-        if (seq < lastDrawnRef.current) return
+        if (!active) return
         const canvas = screenRef.current
         if (!canvas) return
         const ctx = canvas.getContext("2d")
@@ -353,15 +455,20 @@ function RemoteLogin({
           canvas.width = next.width
           canvas.height = next.height
         }
-        lastDrawnRef.current = seq
         ctx.drawImage(loader, 0, 0, canvas.width, canvas.height)
+        updateScreen({ width: next.width, height: next.height, url: next.url, title: next.title })
+        setError("")
       }
       loader.src = next.image
-      setFrame(next)
-      setError("")
     }
+
     const unsubscribe = subscribeLoginFrames(session.id, {
-      onFrame: (next) => applyFrame(next, true),
+      onFrame: (next) => {
+        streamFrameSeenRef.current = true
+        qualityRef.current = next.quality
+        pending = next
+        void pump()
+      },
       onError: (message) => setError(message)
     })
     // 画面流迟迟没有画面时退化为轮询，流恢复后自动停止
@@ -369,14 +476,14 @@ function RemoteLogin({
     const fallback = window.setInterval(() => {
       if (streamFrameSeenRef.current || Date.now() - startedAt < 1200) return
       void api.loginFrame(session.id).then((next) => {
-        if (!streamFrameSeenRef.current) applyFrame(next, false)
+        if (active && !streamFrameSeenRef.current) applyFallbackFrame(next)
       }).catch(() => undefined)
     }, 1000)
     return () => {
+      active = false
+      pending = null
       unsubscribe()
       window.clearInterval(fallback)
-      drawSeqRef.current += 1
-      lastDrawnRef.current = drawSeqRef.current
     }
   }, [session.id])
 
@@ -436,8 +543,8 @@ function RemoteLogin({
     if (!screen) return null
     const rect = screen.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return null
-    const width = frame?.width ?? 1240
-    const height = frame?.height ?? 780
+    const width = screen?.width ?? 960
+    const height = screen?.height ?? 600
     return {
       x: Math.round(Math.max(0, Math.min(width, ((clientX - rect.left) / rect.width) * width))),
       y: Math.round(Math.max(0, Math.min(height, ((clientY - rect.top) / rect.height) * height)))
@@ -583,8 +690,8 @@ function RemoteLogin({
     }
   }
 
-  const currentUrl = frame?.url || session.url || siteUrl
-  const title = frame?.title || session.title || t("登录页面")
+  const currentUrl = screen?.url || session.url || siteUrl
+  const title = screen?.title || session.title || t("登录页面")
   const inputDisabled = busy === "capture"
 
   return (
@@ -620,26 +727,26 @@ function RemoteLogin({
         onBlur={() => setViewerReady(false)}
         aria-label={t("目标网站登录画面")}
       >
-        {frame ? (
-          <canvas
-            ref={screenRef}
-            className="remote-login-screen"
-            aria-label={t("目标网站登录画面")}
-            width={frame.width}
-            height={frame.height}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={() => { dragRef.current = null }}
-            onWheel={onWheel}
-          />
-        ) : (
+        <canvas
+          ref={screenRef}
+          className="remote-login-screen"
+          aria-label={t("目标网站登录画面")}
+          width={screen?.width ?? 960}
+          height={screen?.height ?? 600}
+          style={screen ? undefined : { display: "none" }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => { dragRef.current = null }}
+          onWheel={onWheel}
+        />
+        {!screen ? (
           <div className="remote-login-loading">
             <SpinnerIcon />
             <span>{t("正在打开目标网站登录页…")}</span>
           </div>
-        )}
-        {!viewerReady && frame ? (
+        ) : null}
+        {!viewerReady && screen ? (
           <span className="remote-login-focus-hint">{t("点一下画面即可用键盘输入")}</span>
         ) : null}
       </div>
@@ -668,7 +775,7 @@ function RemoteLogin({
         <span className="remote-login-tip">
           {t("登录后请确认画面已经进入登录后的页面，再点右侧按钮。")}
         </span>
-        <button className="btn btn-primary" type="button" disabled={busy === "capture" || !frame} onClick={() => void saveCaptured()}>
+        <button className="btn btn-primary" type="button" disabled={busy === "capture" || !screen} onClick={() => void saveCaptured()}>
           {busy === "capture" ? <><SpinnerIcon />{t("正在读取并保存…")}</> : <><KeyIcon />{t("我已完成登录，读取并保存登录凭证")}</>}
         </button>
       </div>

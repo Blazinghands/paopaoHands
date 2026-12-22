@@ -10,12 +10,13 @@ import type { EventBus } from "./events.js"
 import type { Scheduler } from "./scheduler.js"
 import type { ScriptRegistry } from "./scripts/registry.js"
 
-const VIEWPORT = { width: 1240, height: 780 }
+const VIEWPORT = { width: 960, height: 600 }
 const SESSION_TTL_MS = 10 * 60_000
 const MAX_SESSIONS = 3
-const SCREENCAST_QUALITY = 65
-const SCREENCAST_EVERY_NTH_FRAME = 4
-const STREAM_HEARTBEAT_MS = 15_000
+const SCREENCAST_QUALITY_DEFAULT = 40
+const SCREENCAST_QUALITY_MIN = 28
+const SCREENCAST_QUALITY_MAX = 60
+const SCREENCAST_EVERY_NTH_FRAME = 6
 const META_REFRESH_MS = 800
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
@@ -61,8 +62,10 @@ interface StreamClient {
   res: ServerResponse
   closed: boolean
   congested: boolean
-  pending: string | null
+  pending: Buffer | null
 }
+
+type StreamPacketMeta = Omit<LoginFrameResult, "image"> & { sentAt: number; quality: number }
 
 interface ScreencastFrameParams {
   data?: string
@@ -82,6 +85,8 @@ interface LoginSession {
   createdAt: number
   lastUsedAt: number
   latestFrame: LoginFrameResult | null
+  latestJpeg: Buffer | null
+  streamQuality: number
   cdp: CDPSession | null
   screencastPage: Page | null
   screencastChain: Promise<void>
@@ -328,6 +333,8 @@ export class LoginSessionManager {
       createdAt: now,
       lastUsedAt: now,
       latestFrame: null,
+      latestJpeg: null,
+      streamQuality: SCREENCAST_QUALITY_DEFAULT,
       cdp: null,
       screencastPage: null,
       screencastChain: Promise.resolve(),
@@ -446,7 +453,28 @@ export class LoginSessionManager {
     })
   }
 
-  private writeToClient(client: StreamClient, payload: string): void {
+  private buildStreamPacket(session: LoginSession): Buffer | null {
+    const frame = session.latestFrame
+    const jpeg = session.latestJpeg
+    if (!frame || !jpeg) return null
+    const meta: StreamPacketMeta = {
+      id: frame.id,
+      url: frame.url,
+      title: frame.title,
+      width: frame.width,
+      height: frame.height,
+      updatedAt: frame.updatedAt,
+      sentAt: Date.now(),
+      quality: session.streamQuality
+    }
+    const metaBytes = Buffer.from(JSON.stringify(meta), "utf8")
+    const header = Buffer.allocUnsafe(8)
+    header.writeUInt32BE(metaBytes.length, 0)
+    header.writeUInt32BE(jpeg.length, 4)
+    return Buffer.concat([header, metaBytes, jpeg])
+  }
+
+  private writeToClient(client: StreamClient, payload: Buffer): void {
     if (client.closed) return
     if (client.congested) {
       client.pending = payload
@@ -464,10 +492,10 @@ export class LoginSessionManager {
   }
 
   private broadcastFrame(session: LoginSession): void {
-    const frame = session.latestFrame
-    if (!frame || session.streamClients.size === 0) return
-    const payload = `event: frame\ndata: ${JSON.stringify(frame)}\n\n`
-    for (const client of session.streamClients) this.writeToClient(client, payload)
+    if (session.streamClients.size === 0) return
+    const packet = this.buildStreamPacket(session)
+    if (!packet) return
+    for (const client of session.streamClients) this.writeToClient(client, packet)
   }
 
   private refreshMeta(session: LoginSession, page: Page): void {
@@ -530,7 +558,7 @@ export class LoginSessionManager {
     })
     await cdp.send("Page.startScreencast", {
       format: "jpeg",
-      quality: SCREENCAST_QUALITY,
+      quality: session.streamQuality,
       maxWidth: VIEWPORT.width,
       maxHeight: VIEWPORT.height,
       everyNthFrame: SCREENCAST_EVERY_NTH_FRAME
@@ -548,6 +576,7 @@ export class LoginSessionManager {
     const now = Date.now()
     const url = page.url()
     const previous = session.latestFrame
+    const jpeg = Buffer.from(params.data, "base64")
     const frame: LoginFrameResult = {
       id: session.id,
       url,
@@ -558,10 +587,35 @@ export class LoginSessionManager {
       updatedAt: new Date(now).toISOString()
     }
     session.latestFrame = frame
+    session.latestJpeg = jpeg
     this.broadcastFrame(session)
     if (now - session.lastMetaAt >= META_REFRESH_MS || (previous && previous.url !== url)) {
       this.refreshMeta(session, page)
     }
+  }
+
+  private queueScreencastRestart(session: LoginSession): void {
+    session.screencastChain = session.screencastChain
+      .then(async () => {
+        if (session.closed || session.streamClients.size === 0) return
+        if (!session.screencastPage) return
+        await this.stopScreencast(session)
+        await this.syncScreencast(session)
+      })
+      .catch((error: unknown) => {
+        console.warn("[login-session] screencast restart error:", error instanceof Error ? error.message : error)
+      })
+  }
+
+  setStreamQuality(id: string, rawQuality: unknown): number {
+    const session = this.require(id)
+    const quality = Number(rawQuality)
+    if (!Number.isFinite(quality)) throw new Error("画质参数无效")
+    const next = Math.round(clamp(quality, SCREENCAST_QUALITY_MIN, SCREENCAST_QUALITY_MAX))
+    if (next === session.streamQuality) return next
+    session.streamQuality = next
+    if (session.screencastPage) this.queueScreencastRestart(session)
+    return next
   }
 
   private async stopScreencast(session: LoginSession): Promise<void> {
@@ -584,27 +638,16 @@ export class LoginSessionManager {
   attachStream(id: string, res: ServerResponse): void {
     const session = this.require(id)
     res.writeHead(200, {
-      "Content-Type": "text/event-stream; charset=utf-8",
+      "Content-Type": "application/octet-stream",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no"
     })
-    res.write(": connected\n\n")
     const client: StreamClient = { res, closed: false, congested: false, pending: null }
     session.streamClients.add(client)
-    const heartbeat = setInterval(() => {
-      if (client.closed || client.congested) return
-      try {
-        client.res.write(": ping\n\n")
-      } catch {
-        /* 连接已断开，等待 close 事件清理 */
-      }
-    }, STREAM_HEARTBEAT_MS)
-    heartbeat.unref?.()
     const cleanup = () => {
       if (client.closed) return
       client.closed = true
-      clearInterval(heartbeat)
       session.streamClients.delete(client)
       session.lastUsedAt = Date.now()
       if (session.streamClients.size === 0) void this.queueScreencastSync(session)
@@ -624,14 +667,14 @@ export class LoginSessionManager {
         client.closed = true
       }
     })
-    if (session.latestFrame) {
-      this.writeToClient(client, `event: frame\ndata: ${JSON.stringify(session.latestFrame)}\n\n`)
-    }
+    const initial = this.buildStreamPacket(session)
+    if (initial) this.writeToClient(client, initial)
     void this.queueScreencastSync(session).then(() => {
       if (client.closed || session.closed || session.screencastPage) return
-      void this.frame(id).then((frame) => {
+      void this.frame(id).then(() => {
         if (client.closed || session.closed) return
-        this.writeToClient(client, `event: frame\ndata: ${JSON.stringify(frame)}\n\n`)
+        const packet = this.buildStreamPacket(session)
+        if (packet) this.writeToClient(client, packet)
       }).catch(() => undefined)
     })
   }
@@ -641,7 +684,7 @@ export class LoginSessionManager {
     if (!page) throw new Error("登录页面已关闭，请重新打开登录助手")
     let buffer: Buffer
     try {
-      buffer = await page.screenshot({ type: "jpeg", quality: 62, timeout: 8_000 })
+      buffer = await page.screenshot({ type: "jpeg", quality: session.streamQuality, timeout: 8_000 })
     } catch (error) {
       const detail = error instanceof Error ? error.message.split("\n")[0] : String(error)
       throw new Error(`读取登录画面失败：${detail}`)
@@ -658,6 +701,7 @@ export class LoginSessionManager {
       updatedAt: new Date().toISOString()
     }
     session.latestFrame = frame
+    session.latestJpeg = buffer
     return frame
   }
 

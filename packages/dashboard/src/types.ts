@@ -118,6 +118,18 @@ export interface LoginFrame {
   updatedAt: string
 }
 
+export interface LoginStreamFrame {
+  id: string
+  url: string
+  title: string
+  width: number
+  height: number
+  updatedAt: string
+  sentAt: number
+  quality: number
+  jpeg: Uint8Array
+}
+
 export interface LoginCaptureResult {
   ok: boolean
   taskId: string
