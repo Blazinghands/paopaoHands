@@ -1147,6 +1147,8 @@ const EN: Record<string, string> = {
   "先点击画面里的输入框，再直接用键盘输入英文、数字和密码；扫码登录直接用手机扫描画面里的二维码；粘贴或输入中文可用下方输入框。登录成功后点最下面的「读取并保存登录凭证」。": "Click an input field in the image, then type letters, numbers, and passwords directly with your keyboard. For QR login, scan the QR code in the image with your phone. To paste or type Chinese, use the input box below. After logging in, click \"Read and save login credentials\" at the bottom.",
   "目标网站登录画面": "Target website login view",
   "正在打开目标网站登录页…": "Opening the target website login page…",
+  "登录画面连接失败，正在重试…": "Could not connect to the live login view. Retrying…",
+  "登录会话已关闭，请重新打开登录助手": "The login session has ended. Please reopen the login assistant.",
   "点一下画面即可用键盘输入": "Click the view to type with your keyboard",
   "粘贴或输入中文、手机号、长文本，再点「发送到页面」": "Paste or type Chinese, a phone number, or long text, then click \"Send to page\"",
   "输入要发送到登录页面的文字": "Text to send to the login page",

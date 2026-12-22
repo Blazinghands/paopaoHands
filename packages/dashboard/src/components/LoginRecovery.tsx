@@ -1,7 +1,7 @@
 import { t } from "../i18n"
 import { useEffect, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent, WheelEvent as ReactWheelEvent, ClipboardEvent as ReactClipboardEvent } from "react"
-import { api, errorMessage } from "../api"
+import { api, errorMessage, subscribeLoginFrames } from "../api"
 import { Modal } from "./Dialog"
 import { SecretForm } from "./SecretForm"
 import { CheckIcon, ChevronLeftIcon, ExternalIcon, KeyIcon, RefreshIcon, SpinnerIcon } from "../icons"
@@ -323,33 +323,60 @@ function RemoteLogin({
   const [textInput, setTextInput] = useState("")
   const [viewerReady, setViewerReady] = useState(false)
   const viewerRef = useRef<HTMLDivElement>(null)
-  const imgRef = useRef<HTMLImageElement>(null)
+  const screenRef = useRef<HTMLCanvasElement>(null)
+  const drawSeqRef = useRef(0)
+  const lastDrawnRef = useRef(0)
   const dragRef = useRef<{ startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null)
-  const wheelLockRef = useRef(0)
   const actionQueueRef = useRef<Promise<void>>(Promise.resolve())
   const pendingTextRef = useRef("")
   const textTimerRef = useRef<number | undefined>(undefined)
+  const streamFrameSeenRef = useRef(false)
+  const wheelPendingRef = useRef<{ x: number; y: number; deltaY: number } | null>(null)
+  const wheelTimerRef = useRef<number | undefined>(undefined)
 
   useEffect(() => {
-    let active = true
-    let timer: number | undefined
-    const tick = async () => {
-      if (!active) return
-      try {
-        const next = await api.loginFrame(session.id)
-        if (!active) return
-        setFrame(next)
-        setError("")
-      } catch (cause) {
-        if (active) setError(errorMessage(cause))
-      } finally {
-        if (active) timer = window.setTimeout(() => { void tick() }, 650)
+    streamFrameSeenRef.current = false
+    drawSeqRef.current = 0
+    lastDrawnRef.current = 0
+    const applyFrame = (next: LoginFrame, fromStream: boolean) => {
+      if (fromStream) streamFrameSeenRef.current = true
+      const seq = ++drawSeqRef.current
+      const loader = new Image()
+      loader.decoding = "async"
+      loader.onload = () => {
+        if (seq < lastDrawnRef.current) return
+        const canvas = screenRef.current
+        if (!canvas) return
+        const ctx = canvas.getContext("2d")
+        if (!ctx) return
+        if (canvas.width !== next.width || canvas.height !== next.height) {
+          canvas.width = next.width
+          canvas.height = next.height
+        }
+        lastDrawnRef.current = seq
+        ctx.drawImage(loader, 0, 0, canvas.width, canvas.height)
       }
+      loader.src = next.image
+      setFrame(next)
+      setError("")
     }
-    void tick()
+    const unsubscribe = subscribeLoginFrames(session.id, {
+      onFrame: (next) => applyFrame(next, true),
+      onError: (message) => setError(message)
+    })
+    // 画面流迟迟没有画面时退化为轮询，流恢复后自动停止
+    const startedAt = Date.now()
+    const fallback = window.setInterval(() => {
+      if (streamFrameSeenRef.current || Date.now() - startedAt < 1200) return
+      void api.loginFrame(session.id).then((next) => {
+        if (!streamFrameSeenRef.current) applyFrame(next, false)
+      }).catch(() => undefined)
+    }, 1000)
     return () => {
-      active = false
-      if (timer !== undefined) window.clearTimeout(timer)
+      unsubscribe()
+      window.clearInterval(fallback)
+      drawSeqRef.current += 1
+      lastDrawnRef.current = drawSeqRef.current
     }
   }, [session.id])
 
@@ -361,6 +388,7 @@ function RemoteLogin({
     }
     return () => {
       if (textTimerRef.current !== undefined) window.clearTimeout(textTimerRef.current)
+      if (wheelTimerRef.current !== undefined) window.clearTimeout(wheelTimerRef.current)
       const timer = window.setTimeout(() => {
         pendingSessionCloses.delete(session.id)
         void api.closeLoginSession(session.id)
@@ -404,9 +432,9 @@ function RemoteLogin({
   }
 
   const pointFromEvent = (clientX: number, clientY: number): { x: number; y: number } | null => {
-    const image = imgRef.current
-    if (!image) return null
-    const rect = image.getBoundingClientRect()
+    const screen = screenRef.current
+    if (!screen) return null
+    const rect = screen.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return null
     const width = frame?.width ?? 1240
     const height = frame?.height ?? 780
@@ -416,9 +444,10 @@ function RemoteLogin({
     }
   }
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLImageElement>) => {
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const point = pointFromEvent(event.clientX, event.clientY)
     if (!point) return
+    flushWheel()
     viewerRef.current?.focus()
     dragRef.current = { startX: point.x, startY: point.y, lastX: point.x, lastY: point.y, moved: false }
     try {
@@ -429,7 +458,7 @@ function RemoteLogin({
     event.preventDefault()
   }
 
-  const onPointerMove = (event: ReactPointerEvent<HTMLImageElement>) => {
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current
     if (!drag) return
     const point = pointFromEvent(event.clientX, event.clientY)
@@ -439,7 +468,7 @@ function RemoteLogin({
     if (Math.hypot(point.x - drag.startX, point.y - drag.startY) > 8) drag.moved = true
   }
 
-  const onPointerUp = (event: ReactPointerEvent<HTMLImageElement>) => {
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current
     dragRef.current = null
     if (!drag) return
@@ -452,13 +481,31 @@ function RemoteLogin({
     }
   }
 
-  const onWheel = (event: ReactWheelEvent<HTMLImageElement>) => {
-    const now = Date.now()
-    if (now - wheelLockRef.current < 220) return
-    wheelLockRef.current = now
+  const flushWheel = () => {
+    if (wheelTimerRef.current !== undefined) {
+      window.clearTimeout(wheelTimerRef.current)
+      wheelTimerRef.current = undefined
+    }
+    const pending = wheelPendingRef.current
+    wheelPendingRef.current = null
+    if (!pending) return
+    runAction({ type: "wheel", x: pending.x, y: pending.y, deltaY: Math.round(pending.deltaY) })
+  }
+
+  const onWheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
     const point = pointFromEvent(event.clientX, event.clientY)
     if (!point) return
-    runAction({ type: "wheel", x: point.x, y: point.y, deltaY: event.deltaY })
+    const pending = wheelPendingRef.current
+    if (pending) {
+      pending.x = point.x
+      pending.y = point.y
+      pending.deltaY = Math.max(-2000, Math.min(2000, pending.deltaY + event.deltaY))
+    } else {
+      wheelPendingRef.current = { x: point.x, y: point.y, deltaY: Math.max(-2000, Math.min(2000, event.deltaY)) }
+    }
+    if (wheelTimerRef.current === undefined) {
+      wheelTimerRef.current = window.setTimeout(flushWheel, 50)
+    }
   }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -476,7 +523,12 @@ function RemoteLogin({
       ArrowUp: "ArrowUp",
       ArrowDown: "ArrowDown",
       ArrowLeft: "ArrowLeft",
-      ArrowRight: "ArrowRight"
+      ArrowRight: "ArrowRight",
+      Home: "Home",
+      End: "End",
+      Escape: "Escape",
+      PageUp: "PageUp",
+      PageDown: "PageDown"
     }
     const mapped = keys[event.key]
     if (mapped) {
@@ -569,14 +621,12 @@ function RemoteLogin({
         aria-label={t("目标网站登录画面")}
       >
         {frame ? (
-          <img
-            ref={imgRef}
+          <canvas
+            ref={screenRef}
             className="remote-login-screen"
-            src={frame.image}
-            alt={t("目标网站登录画面")}
+            aria-label={t("目标网站登录画面")}
             width={frame.width}
             height={frame.height}
-            draggable={false}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
