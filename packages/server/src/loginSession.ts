@@ -789,6 +789,28 @@ export class LoginSessionManager {
         await page.mouse.move(clamp(fromX, 0, VIEWPORT.width), clamp(fromY, 0, VIEWPORT.height))
         await page.mouse.down()
         await page.mouse.move(clamp(toX, 0, VIEWPORT.width), clamp(toY, 0, VIEWPORT.height), { steps: 18 })
+        await delay(80)
+        await page.mouse.up()
+        break
+      }
+      case "dragStart": {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("拖动坐标无效")
+        await page.mouse.move(clamp(x, 0, VIEWPORT.width), clamp(y, 0, VIEWPORT.height))
+        await delay(12)
+        await page.mouse.down()
+        await delay(12)
+        return { ok: true, url: page.url(), title: session.latestFrame?.title ?? "" }
+      }
+      case "dragMove": {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("拖动坐标无效")
+        await page.mouse.move(clamp(x, 0, VIEWPORT.width), clamp(y, 0, VIEWPORT.height))
+        return { ok: true, url: page.url(), title: session.latestFrame?.title ?? "" }
+      }
+      case "dragEnd": {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("拖动坐标无效")
+        await page.mouse.move(clamp(x, 0, VIEWPORT.width), clamp(y, 0, VIEWPORT.height), { steps: 4 })
+        // 停留一下再抬起，让滑块验证码读取最终位置，避免瞬间抬起被当成未拖动。
+        await delay(80)
         await page.mouse.up()
         break
       }
@@ -827,7 +849,7 @@ export class LoginSessionManager {
 
     await delay(15)
     this.triggerSnapshot(session, page)
-    if (body.type === "click" || body.type === "drag") this.queueFreshFrame(session)
+    if (body.type === "click" || body.type === "drag" || body.type === "dragEnd") this.queueFreshFrame(session)
     return { ok: true, url: page.url(), title: await page.title().catch(() => "") }
   }
 

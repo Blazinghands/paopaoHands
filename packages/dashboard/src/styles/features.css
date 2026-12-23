@@ -3075,6 +3075,30 @@
   line-height: 1.55;
 }
 
+.remote-login-drag-line {
+  position: absolute;
+  z-index: 3;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+  pointer-events: none;
+  transform-origin: 0 50%;
+}
+
+.remote-login-drag-dot {
+  position: absolute;
+  z-index: 4;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
 .remote-login-click-marker {
   position: absolute;
   z-index: 4;

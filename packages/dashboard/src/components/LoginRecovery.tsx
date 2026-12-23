@@ -29,6 +29,36 @@ interface ClickMarker {
   createdAt: number
 }
 
+type DragPhase = "idle" | "dragging" | "sending" | "executed" | "rendered" | "failed"
+
+interface DragStatus {
+  phase: DragPhase
+  startFrameSeq: number
+}
+
+interface DragGuide {
+  startLeft: number
+  startTop: number
+  left: number
+  top: number
+}
+
+interface DragSession {
+  startX: number
+  startY: number
+  lastX: number
+  lastY: number
+  moved: boolean
+  markerId: number
+  startLeft: number
+  startTop: number
+  ended: boolean
+  aborted: boolean
+  finalPoint: { x: number; y: number } | null
+  pendingPoint: { x: number; y: number } | null
+  wake: (() => void) | null
+}
+
 const STREAM_QUALITY_DEFAULT = 40
 const STREAM_QUALITY_MIN = 28
 const STREAM_QUALITY_MAX = 40
@@ -375,13 +405,16 @@ function RemoteLogin({
   const [textInput, setTextInput] = useState("")
   const [viewerReady, setViewerReady] = useState(false)
   const [clickMarkers, setClickMarkers] = useState<ClickMarker[]>([])
+  const [dragGuide, setDragGuide] = useState<DragGuide | null>(null)
+  const [dragStatus, setDragStatus] = useState<DragStatus>({ phase: "idle", startFrameSeq: 0 })
   const [pendingActions, setPendingActions] = useState(0)
   const markerIdRef = useRef(0)
   const clickOrderRef = useRef({ seq: 0, at: 0 })
   const frameSeqRef = useRef(0)
   const viewerRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLCanvasElement>(null)
-  const dragRef = useRef<{ startX: number; startY: number; lastX: number; lastY: number; moved: boolean; markerId: number } | null>(null)
+  const dragRef = useRef<DragSession | null>(null)
+  const dragLoopRef = useRef<DragSession | null>(null)
   const actionQueueRef = useRef<Promise<void>>(Promise.resolve())
   const pendingTextRef = useRef("")
   const textTimerRef = useRef<number | undefined>(undefined)
@@ -402,6 +435,8 @@ function RemoteLogin({
     frameSeqRef.current = 0
     clickOrderRef.current = { seq: 0, at: 0 }
     setClickMarkers([])
+    setDragGuide(null)
+    setDragStatus({ phase: "idle", startFrameSeq: 0 })
     qualityRef.current = STREAM_QUALITY_DEFAULT
     offsetRef.current = null
     latencyEmaRef.current = 0
@@ -479,6 +514,11 @@ function RemoteLogin({
         })
         return changed ? next : current
       })
+      setDragStatus((current) => (
+        current.phase === "executed" && current.startFrameSeq < seq
+          ? { ...current, phase: "rendered" }
+          : current
+      ))
     }
 
     // 逐帧顺序解码，解码来不及时只保留最新一帧，避免旧帧堆积造成延迟
@@ -563,6 +603,15 @@ function RemoteLogin({
     return () => {
       if (textTimerRef.current !== undefined) window.clearTimeout(textTimerRef.current)
       if (wheelTimerRef.current !== undefined) window.clearTimeout(wheelTimerRef.current)
+      for (const drag of [dragRef.current, dragLoopRef.current]) {
+        if (!drag) continue
+        drag.aborted = true
+        drag.ended = true
+        drag.pendingPoint = null
+        drag.finalPoint = null
+        drag.wake?.()
+      }
+      dragRef.current = null
       const timer = window.setTimeout(() => {
         pendingSessionCloses.delete(session.id)
         void api.closeLoginSession(session.id)
@@ -570,6 +619,12 @@ function RemoteLogin({
       pendingSessionCloses.set(session.id, timer)
     }
   }, [session.id])
+
+  useEffect(() => {
+    if (dragStatus.phase !== "rendered" && dragStatus.phase !== "failed") return
+    const timer = window.setTimeout(() => setDragStatus({ phase: "idle", startFrameSeq: 0 }), 2600)
+    return () => window.clearTimeout(timer)
+  }, [dragStatus.phase])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -651,15 +706,72 @@ function RemoteLogin({
     })
   }
 
+  const viewerPointFromEvent = (clientX: number, clientY: number): { left: number; top: number } | null => {
+    const viewer = viewerRef.current
+    if (!viewer) return null
+    const rect = viewer.getBoundingClientRect()
+    return { left: clientX - rect.left, top: clientY - rect.top }
+  }
+
+  const startDragLoop = (drag: DragSession) => {
+    dragLoopRef.current = drag
+    const previous = actionQueueRef.current
+    // 整个拖动过程占用同一个队列：按住、合并移动、松开严格有序，且移动不会在队列里堆积。
+    actionQueueRef.current = (async () => {
+      await previous
+      try {
+        await withActionTimeout(api.loginAction(session.id, { type: "dragStart", x: drag.startX, y: drag.startY }), LOGIN_ACTION_TIMEOUT_MS)
+        while (!drag.aborted) {
+          const next = drag.pendingPoint
+          if (next && !drag.ended) {
+            drag.pendingPoint = null
+            await withActionTimeout(api.loginAction(session.id, { type: "dragMove", x: next.x, y: next.y }), LOGIN_ACTION_TIMEOUT_MS)
+            continue
+          }
+          if (drag.ended) break
+          drag.pendingPoint = null
+          await new Promise<void>((resolve) => { drag.wake = resolve })
+          drag.wake = null
+        }
+        if (drag.aborted || !drag.ended) return
+        const finalPoint = drag.finalPoint ?? { x: drag.lastX, y: drag.lastY }
+        const endFrameSeq = frameSeqRef.current
+        setDragStatus({ phase: "sending", startFrameSeq: endFrameSeq })
+        await withActionTimeout(api.loginAction(session.id, { type: "dragEnd", x: finalPoint.x, y: finalPoint.y }), LOGIN_ACTION_TIMEOUT_MS)
+        if (drag.aborted) return
+        setDragStatus({ phase: frameSeqRef.current > endFrameSeq ? "rendered" : "executed", startFrameSeq: endFrameSeq })
+      } catch (cause) {
+        if (!drag.aborted) {
+          setError(errorMessage(cause))
+          setDragStatus({ phase: "failed", startFrameSeq: frameSeqRef.current })
+        }
+      } finally {
+        if (dragLoopRef.current === drag) dragLoopRef.current = null
+      }
+    })()
+  }
+
+  const finishDragSession = (drag: DragSession, point: { x: number; y: number }) => {
+    drag.ended = true
+    drag.finalPoint = point
+    drag.lastX = point.x
+    drag.lastY = point.y
+    drag.pendingPoint = null
+    drag.wake?.()
+    setDragGuide(null)
+    setDragStatus({ phase: "sending", startFrameSeq: frameSeqRef.current })
+  }
+
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const point = pointFromEvent(event.clientX, event.clientY)
     if (!point) return
     flushWheel()
     viewerRef.current?.focus()
-    const viewer = viewerRef.current
+    setDragStatus({ phase: "idle", startFrameSeq: 0 })
+    setDragGuide(null)
+    const local = viewerPointFromEvent(event.clientX, event.clientY)
     let markerId = 0
-    if (viewer) {
-      const rect = viewer.getBoundingClientRect()
+    if (local) {
       const now = Date.now()
       const seq = now - clickOrderRef.current.at > 2500 ? 1 : clickOrderRef.current.seq + 1
       clickOrderRef.current = { seq, at: now }
@@ -667,15 +779,29 @@ function RemoteLogin({
       const marker: ClickMarker = {
         id: markerId,
         seq,
-        left: event.clientX - rect.left,
-        top: event.clientY - rect.top,
+        left: local.left,
+        top: local.top,
         status: "sending",
         startFrameSeq: frameSeqRef.current,
         createdAt: now
       }
       setClickMarkers((current) => [...current.slice(-4), marker])
     }
-    dragRef.current = { startX: point.x, startY: point.y, lastX: point.x, lastY: point.y, moved: false, markerId }
+    dragRef.current = {
+      startX: point.x,
+      startY: point.y,
+      lastX: point.x,
+      lastY: point.y,
+      moved: false,
+      markerId,
+      startLeft: local?.left ?? 0,
+      startTop: local?.top ?? 0,
+      ended: false,
+      aborted: false,
+      finalPoint: null,
+      pendingPoint: null,
+      wake: null
+    }
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -691,16 +817,29 @@ function RemoteLogin({
     if (!point) return
     drag.lastX = point.x
     drag.lastY = point.y
+    const local = viewerPointFromEvent(event.clientX, event.clientY)
     if (!drag.moved && Math.hypot(point.x - drag.startX, point.y - drag.startY) > CLICK_DRAG_THRESHOLD) {
       drag.moved = true
       if (drag.markerId > 0) removeClickMarker(drag.markerId)
+      if (local) setDragGuide({ startLeft: drag.startLeft, startTop: drag.startTop, left: local.left, top: local.top })
+      setDragStatus({ phase: "dragging", startFrameSeq: 0 })
+      startDragLoop(drag)
     }
+    if (!drag.moved) return
+    if (local) setDragGuide({ startLeft: drag.startLeft, startTop: drag.startTop, left: local.left, top: local.top })
+    drag.pendingPoint = point
+    drag.wake?.()
   }
 
   const onPointerCancel = () => {
     const drag = dragRef.current
     dragRef.current = null
-    if (drag && !drag.moved && drag.markerId > 0) removeClickMarker(drag.markerId)
+    if (!drag) return
+    if (!drag.moved) {
+      if (drag.markerId > 0) removeClickMarker(drag.markerId)
+      return
+    }
+    finishDragSession(drag, { x: drag.lastX, y: drag.lastY })
   }
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -710,7 +849,7 @@ function RemoteLogin({
     const point = pointFromEvent(event.clientX, event.clientY) ?? { x: drag.lastX, y: drag.lastY }
     flushText()
     if (drag.moved) {
-      runAction({ type: "drag", fromX: drag.startX, fromY: drag.startY, toX: point.x, toY: point.y })
+      finishDragSession(drag, point)
     } else {
       runAction({ type: "click", x: point.x, y: point.y }, drag.markerId || undefined)
     }
@@ -824,7 +963,22 @@ function RemoteLogin({
   const latestMarker = clickMarkers.length > 0 ? clickMarkers[clickMarkers.length - 1] : null
   let actionStatus = ""
   let actionStatusTone: ClickMarkerStatus | "busy" = "busy"
-  if (pendingActions > 0 && (!latestMarker || latestMarker.status === "rendered" || latestMarker.status === "failed")) {
+  if (dragStatus.phase === "dragging") {
+    actionStatusTone = "sending"
+    actionStatus = t("正在拖动，松开后提交")
+  } else if (dragStatus.phase === "sending") {
+    actionStatusTone = "sending"
+    actionStatus = t("拖动已提交，等待响应")
+  } else if (dragStatus.phase === "executed") {
+    actionStatusTone = "executed"
+    actionStatus = t("拖动已执行，等待画面刷新")
+  } else if (dragStatus.phase === "rendered") {
+    actionStatusTone = "rendered"
+    actionStatus = t("拖动已生效，画面已更新")
+  } else if (dragStatus.phase === "failed") {
+    actionStatusTone = "failed"
+    actionStatus = t("拖动发送失败")
+  } else if (pendingActions > 0 && (!latestMarker || latestMarker.status === "rendered" || latestMarker.status === "failed")) {
     actionStatus = t("正在同步操作…")
   } else if (latestMarker) {
     actionStatusTone = latestMarker.status
@@ -833,6 +987,18 @@ function RemoteLogin({
     else if (latestMarker.status === "rendered") actionStatus = t("点击 #{seq} 已生效，画面已更新", { seq: latestMarker.seq })
     else actionStatus = t("点击 #{seq} 发送失败", { seq: latestMarker.seq })
   }
+  const dragGeometry = dragGuide ? (() => {
+    const dx = dragGuide.left - dragGuide.startLeft
+    const dy = dragGuide.top - dragGuide.startTop
+    return {
+      left: dragGuide.startLeft,
+      top: dragGuide.startTop,
+      length: Math.hypot(dx, dy),
+      angle: Math.atan2(dy, dx),
+      dotLeft: dragGuide.left,
+      dotTop: dragGuide.top
+    }
+  })() : null
 
   return (
     <div className="remote-login">
@@ -855,7 +1021,7 @@ function RemoteLogin({
         {t("先点击画面里的输入框，再直接用键盘输入英文、数字和密码；扫码登录直接用手机扫描画面里的二维码；粘贴或输入中文可用下方输入框。登录成功后点最下面的「读取并保存登录凭证」。")}
       </p>
       <p className="remote-login-captcha-tip">
-        {t("遇到图形或文字点选验证：按提示依次点击图中的图形或文字，点击位置会显示序号和状态；等「确定」按钮变亮后再点确定，点错后会自动换一题。")}
+        {t("遇到图形或文字点选验证：按提示依次点击图中的图形或文字，点击位置会显示序号和状态；等「确定」按钮变亮后再点确定，点错后会自动换一题。滑块验证可直接按住拖动，画面会显示跟手轨迹，松开后自动提交。")}
       </p>
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -896,6 +1062,25 @@ function RemoteLogin({
             </span>
           </span>
         ))}
+        {dragGeometry ? (
+          <>
+            <span
+              className="remote-login-drag-line"
+              style={{
+                left: dragGeometry.left,
+                top: dragGeometry.top,
+                width: dragGeometry.length,
+                transform: `rotate(${dragGeometry.angle}rad)`
+              }}
+              aria-hidden="true"
+            />
+            <span
+              className="remote-login-drag-dot"
+              style={{ left: dragGeometry.dotLeft, top: dragGeometry.dotTop }}
+              aria-hidden="true"
+            />
+          </>
+        ) : null}
         {actionStatus && screen ? (
           <span className={`remote-login-pending remote-login-pending--${actionStatusTone}`} role="status">{actionStatus}</span>
         ) : null}
