@@ -16,7 +16,8 @@ const MAX_SESSIONS = 3
 const SCREENCAST_QUALITY_DEFAULT = 40
 const SCREENCAST_QUALITY_MIN = 28
 const SCREENCAST_QUALITY_MAX = 60
-const SCREENCAST_EVERY_NTH_FRAME = 6
+const SCREENCAST_EVERY_NTH_FRAME = 1
+const FRESH_FRAME_DELAY_MS = 35
 const META_REFRESH_MS = 800
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
@@ -94,6 +95,8 @@ interface LoginSession {
   metaBusy: boolean
   metaPending: boolean
   lastMetaAt: number
+  freshFrameTimer: NodeJS.Timeout | null
+  freshFrameBusy: boolean
 }
 
 function delay(ms: number): Promise<void> {
@@ -341,7 +344,9 @@ export class LoginSessionManager {
       streamClients: new Set(),
       metaBusy: false,
       metaPending: false,
-      lastMetaAt: 0
+      lastMetaAt: 0,
+      freshFrameTimer: null,
+      freshFrameBusy: false
     }
     this.sessions.set(session.id, session)
     this.attachPage(session, page)
@@ -496,6 +501,41 @@ export class LoginSessionManager {
     const packet = this.buildStreamPacket(session)
     if (!packet) return
     for (const client of session.streamClients) this.writeToClient(client, packet)
+  }
+
+  // 点击后立即补抓一帧，避免验证码的选择反馈只能等下一轮 screencast 帧。
+  private queueFreshFrame(session: LoginSession): void {
+    if (session.closed || session.streamClients.size === 0 || session.freshFrameTimer || session.freshFrameBusy) return
+    session.freshFrameTimer = setTimeout(() => {
+      session.freshFrameTimer = null
+      if (session.closed || session.streamClients.size === 0 || session.freshFrameBusy) return
+      const page = this.activePage(session)
+      if (!page || page.isClosed()) return
+      session.freshFrameBusy = true
+      const requestedAt = Date.now()
+      void page.screenshot({ type: "jpeg", quality: session.streamQuality, timeout: 5_000 })
+        .then((buffer) => {
+          if (session.closed || session.streamClients.size === 0 || page.isClosed()) return
+          const latestAt = session.latestFrame ? Date.parse(session.latestFrame.updatedAt) : 0
+          if (latestAt >= requestedAt) return
+          const frame: LoginFrameResult = {
+            id: session.id,
+            url: page.url(),
+            title: session.latestFrame?.title ?? "",
+            image: "data:image/jpeg;base64," + buffer.toString("base64"),
+            width: VIEWPORT.width,
+            height: VIEWPORT.height,
+            updatedAt: new Date().toISOString()
+          }
+          session.latestFrame = frame
+          session.latestJpeg = buffer
+          this.broadcastFrame(session)
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          session.freshFrameBusy = false
+        })
+    }, FRESH_FRAME_DELAY_MS)
   }
 
   private refreshMeta(session: LoginSession, page: Page): void {
@@ -787,6 +827,7 @@ export class LoginSessionManager {
 
     await delay(15)
     this.triggerSnapshot(session, page)
+    if (body.type === "click" || body.type === "drag") this.queueFreshFrame(session)
     return { ok: true, url: page.url(), title: await page.title().catch(() => "") }
   }
 
@@ -901,6 +942,10 @@ export class LoginSessionManager {
     if (!session) return false
     session.closed = true
     this.sessions.delete(id)
+    if (session.freshFrameTimer) {
+      clearTimeout(session.freshFrameTimer)
+      session.freshFrameTimer = null
+    }
     for (const client of session.streamClients) {
       client.closed = true
       try {
