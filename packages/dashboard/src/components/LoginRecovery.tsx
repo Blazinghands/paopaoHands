@@ -17,6 +17,18 @@ interface LoginScreenMeta {
   title: string
 }
 
+type ClickMarkerStatus = "sending" | "executed" | "rendered" | "failed"
+
+interface ClickMarker {
+  id: number
+  seq: number
+  left: number
+  top: number
+  status: ClickMarkerStatus
+  startFrameSeq: number
+  createdAt: number
+}
+
 const STREAM_QUALITY_DEFAULT = 40
 const STREAM_QUALITY_MIN = 28
 const STREAM_QUALITY_MAX = 40
@@ -362,12 +374,14 @@ function RemoteLogin({
   const [busy, setBusy] = useState<"" | "capture" | "nav">("")
   const [textInput, setTextInput] = useState("")
   const [viewerReady, setViewerReady] = useState(false)
-  const [ripples, setRipples] = useState<Array<{ id: number; left: number; top: number }>>([])
+  const [clickMarkers, setClickMarkers] = useState<ClickMarker[]>([])
   const [pendingActions, setPendingActions] = useState(0)
-  const rippleIdRef = useRef(0)
+  const markerIdRef = useRef(0)
+  const clickOrderRef = useRef({ seq: 0, at: 0 })
+  const frameSeqRef = useRef(0)
   const viewerRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLCanvasElement>(null)
-  const dragRef = useRef<{ startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null)
+  const dragRef = useRef<{ startX: number; startY: number; lastX: number; lastY: number; moved: boolean; markerId: number } | null>(null)
   const actionQueueRef = useRef<Promise<void>>(Promise.resolve())
   const pendingTextRef = useRef("")
   const textTimerRef = useRef<number | undefined>(undefined)
@@ -385,6 +399,9 @@ function RemoteLogin({
     let decoding = false
     let pending: LoginStreamFrame | null = null
     streamFrameSeenRef.current = false
+    frameSeqRef.current = 0
+    clickOrderRef.current = { seq: 0, at: 0 }
+    setClickMarkers([])
     qualityRef.current = STREAM_QUALITY_DEFAULT
     offsetRef.current = null
     latencyEmaRef.current = 0
@@ -448,6 +465,22 @@ function RemoteLogin({
       void api.setLoginStreamQuality(session.id, target).catch(() => undefined)
     }
 
+    // 新画面到达后，把已发送的点击标记从“已执行”推进到“已生效”。
+    const markFramePainted = () => {
+      const seq = ++frameSeqRef.current
+      setClickMarkers((current) => {
+        let changed = false
+        const next = current.map((marker) => {
+          if (marker.status === "executed" && marker.startFrameSeq < seq) {
+            changed = true
+            return { ...marker, status: "rendered" as const }
+          }
+          return marker
+        })
+        return changed ? next : current
+      })
+    }
+
     // 逐帧顺序解码，解码来不及时只保留最新一帧，避免旧帧堆积造成延迟
     const pump = async () => {
       if (decoding) return
@@ -465,6 +498,7 @@ function RemoteLogin({
           if (!active) return
           if (!drawn) continue
           updateScreen(next)
+          markFramePainted()
           setError("")
           reportLatency(next)
         }
@@ -489,6 +523,7 @@ function RemoteLogin({
         }
         ctx.drawImage(loader, 0, 0, canvas.width, canvas.height)
         updateScreen({ width: next.width, height: next.height, url: next.url, title: next.title })
+        markFramePainted()
         setError("")
       }
       loader.src = next.image
@@ -536,21 +571,42 @@ function RemoteLogin({
     }
   }, [session.id])
 
-  const runAction = (action: Record<string, unknown>) => {
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      setClickMarkers((current) => {
+        const next = current.filter((marker) => (
+          now - marker.createdAt < (marker.status === "sending" ? LOGIN_ACTION_TIMEOUT_MS + 1000 : 2600)
+        ))
+        return next.length === current.length ? current : next
+      })
+    }, 500)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const runAction = (action: Record<string, unknown>, markerId?: number) => {
     setPendingActions((count) => count + 1)
-    actionQueueRef.current = actionQueueRef.current
-      .then(async () => {
-        try {
-          await withActionTimeout(api.loginAction(session.id, action), LOGIN_ACTION_TIMEOUT_MS)
-        } catch (cause) {
-          setError(errorMessage(cause))
-        } finally {
-          setPendingActions((count) => Math.max(0, count - 1))
+    actionQueueRef.current = actionQueueRef.current.then(async () => {
+      try {
+        await withActionTimeout(api.loginAction(session.id, action), LOGIN_ACTION_TIMEOUT_MS)
+        if (markerId !== undefined) {
+          setClickMarkers((current) => current.map((marker) => {
+            if (marker.id !== markerId || marker.status === "failed") return marker
+            const status: ClickMarkerStatus = frameSeqRef.current > marker.startFrameSeq ? "rendered" : "executed"
+            return marker.status === status ? marker : { ...marker, status }
+          }))
         }
-      })
-      .catch(() => {
+      } catch (cause) {
+        setError(errorMessage(cause))
+        if (markerId !== undefined) {
+          setClickMarkers((current) => current.map((marker) => (
+            marker.id === markerId ? { ...marker, status: "failed" as const } : marker
+          )))
+        }
+      } finally {
         setPendingActions((count) => Math.max(0, count - 1))
-      })
+      }
+    })
   }
 
   const flushText = () => {
@@ -588,12 +644,38 @@ function RemoteLogin({
     }
   }
 
+  const removeClickMarker = (id: number) => {
+    setClickMarkers((current) => {
+      const next = current.filter((marker) => marker.id !== id)
+      return next.length === current.length ? current : next
+    })
+  }
+
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const point = pointFromEvent(event.clientX, event.clientY)
     if (!point) return
     flushWheel()
     viewerRef.current?.focus()
-    dragRef.current = { startX: point.x, startY: point.y, lastX: point.x, lastY: point.y, moved: false }
+    const viewer = viewerRef.current
+    let markerId = 0
+    if (viewer) {
+      const rect = viewer.getBoundingClientRect()
+      const now = Date.now()
+      const seq = now - clickOrderRef.current.at > 2500 ? 1 : clickOrderRef.current.seq + 1
+      clickOrderRef.current = { seq, at: now }
+      markerId = ++markerIdRef.current
+      const marker: ClickMarker = {
+        id: markerId,
+        seq,
+        left: event.clientX - rect.left,
+        top: event.clientY - rect.top,
+        status: "sending",
+        startFrameSeq: frameSeqRef.current,
+        createdAt: now
+      }
+      setClickMarkers((current) => [...current.slice(-4), marker])
+    }
+    dragRef.current = { startX: point.x, startY: point.y, lastX: point.x, lastY: point.y, moved: false, markerId }
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -609,18 +691,16 @@ function RemoteLogin({
     if (!point) return
     drag.lastX = point.x
     drag.lastY = point.y
-    if (Math.hypot(point.x - drag.startX, point.y - drag.startY) > CLICK_DRAG_THRESHOLD) drag.moved = true
+    if (!drag.moved && Math.hypot(point.x - drag.startX, point.y - drag.startY) > CLICK_DRAG_THRESHOLD) {
+      drag.moved = true
+      if (drag.markerId > 0) removeClickMarker(drag.markerId)
+    }
   }
 
-  const addRipple = (clientX: number, clientY: number) => {
-    const viewer = viewerRef.current
-    if (!viewer) return
-    const rect = viewer.getBoundingClientRect()
-    const id = ++rippleIdRef.current
-    setRipples((current) => [...current, { id, left: clientX - rect.left, top: clientY - rect.top }])
-    window.setTimeout(() => {
-      setRipples((current) => current.filter((ripple) => ripple.id !== id))
-    }, 550)
+  const onPointerCancel = () => {
+    const drag = dragRef.current
+    dragRef.current = null
+    if (drag && !drag.moved && drag.markerId > 0) removeClickMarker(drag.markerId)
   }
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -632,8 +712,7 @@ function RemoteLogin({
     if (drag.moved) {
       runAction({ type: "drag", fromX: drag.startX, fromY: drag.startY, toX: point.x, toY: point.y })
     } else {
-      addRipple(event.clientX, event.clientY)
-      runAction({ type: "click", x: point.x, y: point.y })
+      runAction({ type: "click", x: point.x, y: point.y }, drag.markerId || undefined)
     }
   }
 
@@ -742,6 +821,18 @@ function RemoteLogin({
   const currentUrl = screen?.url || session.url || siteUrl
   const title = screen?.title || session.title || t("登录页面")
   const inputDisabled = busy === "capture"
+  const latestMarker = clickMarkers.length > 0 ? clickMarkers[clickMarkers.length - 1] : null
+  let actionStatus = ""
+  let actionStatusTone: ClickMarkerStatus | "busy" = "busy"
+  if (pendingActions > 0 && (!latestMarker || latestMarker.status === "rendered" || latestMarker.status === "failed")) {
+    actionStatus = t("正在同步操作…")
+  } else if (latestMarker) {
+    actionStatusTone = latestMarker.status
+    if (latestMarker.status === "sending") actionStatus = t("点击 #{seq} 已记录，等待响应", { seq: latestMarker.seq })
+    else if (latestMarker.status === "executed") actionStatus = t("点击 #{seq} 已执行，等待画面刷新", { seq: latestMarker.seq })
+    else if (latestMarker.status === "rendered") actionStatus = t("点击 #{seq} 已生效，画面已更新", { seq: latestMarker.seq })
+    else actionStatus = t("点击 #{seq} 发送失败", { seq: latestMarker.seq })
+  }
 
   return (
     <div className="remote-login">
@@ -764,7 +855,7 @@ function RemoteLogin({
         {t("先点击画面里的输入框，再直接用键盘输入英文、数字和密码；扫码登录直接用手机扫描画面里的二维码；粘贴或输入中文可用下方输入框。登录成功后点最下面的「读取并保存登录凭证」。")}
       </p>
       <p className="remote-login-captcha-tip">
-        {t("遇到图形或文字点选验证：按提示依次点击图中的图形或文字，等「确定」按钮变亮后再点确定；点错后会自动换一题。")}
+        {t("遇到图形或文字点选验证：按提示依次点击图中的图形或文字，点击位置会显示序号和状态；等「确定」按钮变亮后再点确定，点错后会自动换一题。")}
       </p>
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -789,19 +880,24 @@ function RemoteLogin({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => { dragRef.current = null }}
+          onPointerCancel={onPointerCancel}
           onWheel={onWheel}
         />
-        {ripples.map((ripple) => (
+        {clickMarkers.map((marker) => (
           <span
-            key={ripple.id}
-            className="remote-login-click-ripple"
-            style={{ left: ripple.left, top: ripple.top }}
+            key={marker.id}
+            className={`remote-login-click-marker remote-login-click-marker-${marker.status}`}
+            style={{ left: marker.left, top: marker.top }}
             aria-hidden="true"
-          />
+          >
+            <span className="remote-login-click-marker-ring" />
+            <span className="remote-login-click-marker-badge">
+              {marker.status === "rendered" ? "✓" : marker.status === "failed" ? "!" : marker.seq}
+            </span>
+          </span>
         ))}
-        {pendingActions > 0 && screen ? (
-          <span className="remote-login-pending" role="status">{t("正在同步操作…")}</span>
+        {actionStatus && screen ? (
+          <span className={`remote-login-pending remote-login-pending--${actionStatusTone}`} role="status">{actionStatus}</span>
         ) : null}
         {!screen ? (
           <div className="remote-login-loading">

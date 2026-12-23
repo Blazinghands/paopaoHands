@@ -3075,27 +3075,86 @@
   line-height: 1.55;
 }
 
-.remote-login-click-ripple {
+.remote-login-click-marker {
   position: absolute;
-  z-index: 2;
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  z-index: 4;
+  width: 34px;
+  height: 34px;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  animation: remote-login-ripple 520ms ease-out forwards;
 }
 
-@keyframes remote-login-ripple {
+.remote-login-click-marker-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  animation: remote-login-click-pop 140ms ease-out;
+}
+
+.remote-login-click-marker-sending .remote-login-click-marker-ring {
+  animation: remote-login-click-pop 140ms ease-out, remote-login-click-pulse 900ms ease-out infinite;
+}
+
+.remote-login-click-marker-executed .remote-login-click-marker-ring {
+  border-style: dashed;
+  background: transparent;
+}
+
+.remote-login-click-marker-rendered .remote-login-click-marker-ring {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.remote-login-click-marker-failed .remote-login-click-marker-ring {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.remote-login-click-marker-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.remote-login-click-marker-rendered .remote-login-click-marker-badge {
+  background: var(--success);
+}
+
+.remote-login-click-marker-failed .remote-login-click-marker-badge {
+  background: var(--danger);
+}
+
+@keyframes remote-login-click-pop {
   from {
-    opacity: 0.95;
-    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0;
+    transform: scale(0.55);
   }
   to {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.5);
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes remote-login-click-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
   }
 }
 
@@ -3107,11 +3166,29 @@
   padding: 3px 9px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
   pointer-events: none;
+}
+
+.remote-login-pending--sending,
+.remote-login-pending--executed {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  color: var(--ink);
+}
+
+.remote-login-pending--rendered {
+  border-color: color-mix(in srgb, var(--success) 42%, var(--border));
+  background: var(--success-soft);
+  color: var(--ink);
+}
+
+.remote-login-pending--failed {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .remote-login-viewer {
