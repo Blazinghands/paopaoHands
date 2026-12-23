@@ -1201,4 +1201,7 @@ const EN: Record<string, string> = {
   "已关闭自动获取。请在下面手动更新这个登录信息（例如 Cookie、账号密码），保存后会同步到关联任务。": "Automatic capture is off. Update this sign-in info manually below (for example cookies, username and password). Saving it will sync it to the linked tasks.",
   "新的登录凭证已经加密保存，有效期已刷新，之后运行任务会直接使用。": "The new credentials are saved encrypted and the expiry has been refreshed. Future task runs will use them directly.",
   "需要先让任务使用这个登录信息，才能通过内置浏览器打开目标网站登录页。": "Link this sign-in info to a task first so the built-in browser knows which website login page to open.",
+  "遇到图形或文字点选验证：按提示依次点击图中的图形或文字，等「确定」按钮变亮后再点确定；点错后会自动换一题。": "For image or text verification: click the shapes or characters in the order shown, then click Confirm once the button lights up. A wrong answer loads a new challenge.",
+  "正在同步操作…": "Syncing action…",
+  "操作超时，请检查连接后重试": "Action timed out. Check your connection and try again.",
 }
