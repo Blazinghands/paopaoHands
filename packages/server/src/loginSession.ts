@@ -734,7 +734,14 @@ export class LoginSessionManager {
     switch (body.type) {
       case "click": {
         if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("点击坐标无效")
-        await page.mouse.click(clamp(x, 0, VIEWPORT.width), clamp(y, 0, VIEWPORT.height))
+        const clickX = clamp(x, 0, VIEWPORT.width)
+        const clickY = clamp(y, 0, VIEWPORT.height)
+        // 分步发送移动、按下、抬起，避免部分验证码组件忽略瞬时合成的点击。
+        await page.mouse.move(clickX, clickY)
+        await delay(20)
+        await page.mouse.down()
+        await delay(40)
+        await page.mouse.up()
         break
       }
       case "drag": {

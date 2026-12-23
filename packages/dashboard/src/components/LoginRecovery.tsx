@@ -20,6 +20,18 @@ interface LoginScreenMeta {
 const STREAM_QUALITY_DEFAULT = 40
 const STREAM_QUALITY_MIN = 28
 const STREAM_QUALITY_MAX = 40
+const CLICK_DRAG_THRESHOLD = 16
+const LOGIN_ACTION_TIMEOUT_MS = 15_000
+
+function withActionTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(t("操作超时，请检查连接后重试"))), timeoutMs)
+    promise.then(
+      (value) => { window.clearTimeout(timer); resolve(value) },
+      (cause) => { window.clearTimeout(timer); reject(cause) }
+    )
+  })
+}
 
 // 延迟关闭登录会话：React 严格模式会立刻重挂载，立即关闭会把刚创建的会话误关掉。
 const pendingSessionCloses = new Map<string, number>()
@@ -350,6 +362,9 @@ function RemoteLogin({
   const [busy, setBusy] = useState<"" | "capture" | "nav">("")
   const [textInput, setTextInput] = useState("")
   const [viewerReady, setViewerReady] = useState(false)
+  const [ripples, setRipples] = useState<Array<{ id: number; left: number; top: number }>>([])
+  const [pendingActions, setPendingActions] = useState(0)
+  const rippleIdRef = useRef(0)
   const viewerRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLCanvasElement>(null)
   const dragRef = useRef<{ startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null)
@@ -522,15 +537,20 @@ function RemoteLogin({
   }, [session.id])
 
   const runAction = (action: Record<string, unknown>) => {
+    setPendingActions((count) => count + 1)
     actionQueueRef.current = actionQueueRef.current
       .then(async () => {
         try {
-          await api.loginAction(session.id, action)
+          await withActionTimeout(api.loginAction(session.id, action), LOGIN_ACTION_TIMEOUT_MS)
         } catch (cause) {
           setError(errorMessage(cause))
+        } finally {
+          setPendingActions((count) => Math.max(0, count - 1))
         }
       })
-      .catch(() => undefined)
+      .catch(() => {
+        setPendingActions((count) => Math.max(0, count - 1))
+      })
   }
 
   const flushText = () => {
@@ -589,7 +609,18 @@ function RemoteLogin({
     if (!point) return
     drag.lastX = point.x
     drag.lastY = point.y
-    if (Math.hypot(point.x - drag.startX, point.y - drag.startY) > 8) drag.moved = true
+    if (Math.hypot(point.x - drag.startX, point.y - drag.startY) > CLICK_DRAG_THRESHOLD) drag.moved = true
+  }
+
+  const addRipple = (clientX: number, clientY: number) => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const rect = viewer.getBoundingClientRect()
+    const id = ++rippleIdRef.current
+    setRipples((current) => [...current, { id, left: clientX - rect.left, top: clientY - rect.top }])
+    window.setTimeout(() => {
+      setRipples((current) => current.filter((ripple) => ripple.id !== id))
+    }, 550)
   }
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -601,6 +632,7 @@ function RemoteLogin({
     if (drag.moved) {
       runAction({ type: "drag", fromX: drag.startX, fromY: drag.startY, toX: point.x, toY: point.y })
     } else {
+      addRipple(event.clientX, event.clientY)
       runAction({ type: "click", x: point.x, y: point.y })
     }
   }
@@ -731,6 +763,9 @@ function RemoteLogin({
       <p className="remote-login-guide">
         {t("先点击画面里的输入框，再直接用键盘输入英文、数字和密码；扫码登录直接用手机扫描画面里的二维码；粘贴或输入中文可用下方输入框。登录成功后点最下面的「读取并保存登录凭证」。")}
       </p>
+      <p className="remote-login-captcha-tip">
+        {t("遇到图形或文字点选验证：按提示依次点击图中的图形或文字，等「确定」按钮变亮后再点确定；点错后会自动换一题。")}
+      </p>
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
 
@@ -757,6 +792,17 @@ function RemoteLogin({
           onPointerCancel={() => { dragRef.current = null }}
           onWheel={onWheel}
         />
+        {ripples.map((ripple) => (
+          <span
+            key={ripple.id}
+            className="remote-login-click-ripple"
+            style={{ left: ripple.left, top: ripple.top }}
+            aria-hidden="true"
+          />
+        ))}
+        {pendingActions > 0 && screen ? (
+          <span className="remote-login-pending" role="status">{t("正在同步操作…")}</span>
+        ) : null}
         {!screen ? (
           <div className="remote-login-loading">
             <SpinnerIcon />
